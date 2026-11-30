@@ -11,14 +11,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { runChild } from "../run-child.mjs";
-import { GUARD_REAL_KILL, guardEnv, guardedNodeArgs, signalOwnChild } from "./guard-node.ts";
+import { GUARD_REAL_KILL, guardEnv, guardedNodeArgs, stopChild } from "./guard-node.ts";
 import { captureActivity, formatPartial, readServerSnapshot, setReportDir, startActivityLoop, writeRunning, writeSnapshot } from "../live-report.mjs";
 import LiveReporter, { resetLiveReporter } from "../vitest-live-reporter.mjs";
 
 const ROOT = resolve(__dirname, "../..");
 const dirs: string[] = [];
-type Tracked = { pid?: number; groupLeader?: boolean; kill: (signal: NodeJS.Signals) => boolean };
 type LiveKid = { pid?: number; kill: (signal: NodeJS.Signals) => boolean };
+type Tracked = { child: LiveKid };
 const kids: { child: LiveKid; groupLeader: boolean }[] = [];
 
 function trackKid(child: LiveKid, groupLeader = false) {
@@ -26,25 +26,19 @@ function trackKid(child: LiveKid, groupLeader = false) {
 }
 
 function trackedKids(): Tracked[] {
-  return kids.splice(0).map((k) => ({
-    pid: k.child.pid,
-    groupLeader: k.groupLeader,
-    kill: (signal: NodeJS.Signals) => k.child.kill(signal),
-  }));
+  return kids.splice(0).map((k) => ({ child: k.child }));
 }
 
-function signalTracked(list: Tracked[], kill: (pid: number, signal: NodeJS.Signals) => void) {
+function signalTracked(list: Tracked[]) {
   for (const k of list) {
-    if (!k.pid) continue;
-    try { kill(k.groupLeader ? -k.pid : k.pid, "SIGKILL"); } catch { /* 已結束 */ }
-    try { k.kill("SIGKILL"); } catch { /* 已結束 */ }
+    try { stopChild(k.child, "SIGKILL"); } catch { /* 已結束 */ }
   }
 }
 
 afterEach(() => {
   resetLiveReporter();
   setReportDir("reports");
-  signalTracked(trackedKids(), signalOwnChild);
+  signalTracked(trackedKids());
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -62,9 +56,8 @@ function withWorkerExec(config: string): string {
   return config.replace("test: {", `test: { execArgv: ${execArgv}, `);
 }
 
-function spawnVitest(vitestWorkerArgs: string[], env: NodeJS.ProcessEnv) {
-  // 主行程不預載 guard，vitest pool 才殺得掉 worker。guard 在 config 的 execArgv。
-  return spawnSync(process.execPath, vitestWorkerArgs, { encoding: "utf8", env, cwd: ROOT });
+function spawnVitest(args: string[], env: NodeJS.ProcessEnv) {
+  return spawnSync(process.execPath, guardedNodeArgs(args), { encoding: "utf8", env, cwd: ROOT });
 }
 
 const DRAIN_BYTES = 128 * 1024;
@@ -127,7 +120,7 @@ setInterval(() => {}, 1000);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
   trackKid(child);
   await waitUntil(() => existsSync(join(dir, "vitest-live.json")), 2000);
-  signalOwnChild(child.pid!, "SIGTERM");
+  stopChild(child, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(3000).then(() => "timeout")]);
   expect(exit).toBe(143);
   expect(text(join(dir, "vitest-live.json"))).toContain("卡住的測試");
@@ -162,7 +155,7 @@ setInterval(() => {}, 1000);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
   trackKid(child);
   expect(await waitUntil(() => existsSync(ready), 2000)).toBe(true);
-  signalOwnChild(child.pid!, "SIGTERM");
+  stopChild(child, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(4000).then(() => "timeout")]);
   expect(exit).toBe(143);
 });
@@ -252,7 +245,7 @@ setInterval(() => {}, 1000);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
   trackKid(child);
   expect(await waitUntil(() => existsSync(ready), 2000)).toBe(true);
-  signalOwnChild(child.pid!, "SIGTERM");
+  stopChild(child, "SIGTERM");
   expect(await Promise.race([once(child, "exit").then(() => true), delay(3000).then(() => false)])).toBe(true);
   const live = text(join(dir, "pg-live.json"));
   expect(live).toContain("kept-row");
@@ -261,17 +254,22 @@ setInterval(() => {}, 1000);
   expect(dumped.stdout).toContain("kept-row");
 });
 
-const TERM_CHILD = `import { writeFileSync } from "node:fs";
+const TERM_CHILD = `import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 writeFileSync(process.env.READY_FILE, "1");
-process.on("SIGTERM", () => {
+const deadline = Date.now() + 3000;
+const waitGo = new Promise((ok) => {
+  const t = setInterval(() => {
+    if (existsSync(process.env.GO_FILE) || Date.now() > deadline) { clearInterval(t); ok(); }
+  }, 10);
+});
+waitGo.then(() => {
   const pg = createRequire(process.env.REQUIRE_FROM)("pg");
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 1000 });
   client.on("error", () => {});
-  client.connect().then(() => client.query("select 1")).then(() => client.end())
-    .then(() => { writeFileSync(process.env.SNAP_FILE, "ok"); process.exit(0); })
-    .catch((err) => { writeFileSync(process.env.SNAP_FILE, "fail " + err.message); process.exit(1); });
-});
+  return client.connect().then(() => client.query("select pg_sleep(0.4)")).then(() => client.end());
+}).then(() => { writeFileSync(process.env.SNAP_FILE, "ok"); process.exit(0); })
+  .catch((err) => { writeFileSync(process.env.SNAP_FILE, "fail " + err.message); process.exit(1); });
 setInterval(() => {}, 1000);
 `;
 
@@ -279,9 +277,10 @@ it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", a
   const base = scratch();
   const snap = join(base, "snap");
   const ready = join(base, "ready");
+  const go = join(base, "go");
   const script = join(base, "child.mjs");
   writeFileSync(script, TERM_CHILD);
-  const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: base, SNAP_FILE: snap, READY_FILE: ready, REQUIRE_FROM: join(ROOT, "package.json") };
+  const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: base, SNAP_FILE: snap, READY_FILE: ready, GO_FILE: go, REQUIRE_FROM: join(ROOT, "package.json") };
   delete env.DATABASE_URL;
   const child = spawn(process.execPath, guardedNodeArgs([resolve(ROOT, "scripts/with-pg.mjs"), process.execPath, script]), {
     cwd: ROOT, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
@@ -290,7 +289,9 @@ it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", a
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", () => {});
   expect(await waitUntil(() => existsSync(ready), 20000)).toBe(true);
-  signalOwnChild(-child.pid!, "SIGTERM");
+  // 只放行自己派出的 with-pg 物件，不能再對程序群組送信號。快照先開始，SIGTERM 必須等它連完。
+  writeFileSync(go, "1");
+  stopChild(child, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(8000).then(() => "timeout")]);
   expect(exit).toBe(143);
   expect(text(snap)).toBe("ok");
@@ -328,20 +329,20 @@ function killPid(pid: number, kill: KillFn = process.kill) {
   kill(-pid, "SIGKILL");
 }
 
-// 實作後 it.fails 已改回 it()。非 group leader 送單一 pid。
-it("afterEach 只對自己建立的 group leader 送群組信號", () => {
-  const calls: number[] = [];
+// 實作後 it.fails 已改回 it()。清理呼叫子程序自己的 kill，不送負 pid。
+it("afterEach 對每個追蹤到的子程序呼叫 stopChild", () => {
+  const calls: string[] = [];
   signalTracked([
-    { pid: 10, groupLeader: false, kill: () => true },
-    { pid: 20, groupLeader: true, kill: () => true },
-  ], (pid) => { calls.push(pid); });
-  expect(calls).toEqual([10, -20]);
+    { child: { pid: 10, kill: (sig) => { calls.push(`10:${sig}`); return true; } } },
+    { child: { pid: 20, kill: (sig) => { calls.push(`20:${sig}`); return true; } } },
+  ]);
+  expect(calls).toEqual(["10:SIGKILL", "20:SIGKILL"]);
 });
 
 // 實作後 it.fails 已改回 it()。afterEach 走 signalTracked，detached 才是 group leader。
 it("afterEach 用 signalTracked，detached 子程序才標成 group leader", () => {
   const src = readFileSync(resolve(__dirname, "ci-hang.test.ts"), "utf8");
-  const wired = "signalTracked(trackedKids(), signalOwnChild)";
+  const wired = "signalTracked(trackedKids())";
   expect(src.split(wired).length).toBe(3);
   expect(src.match(/trackKid\(child, true\)/g)?.length).toBe(3);
   expect(src.match(/detached:\s+true/g)?.length).toBe(3);
@@ -361,22 +362,29 @@ it("killPid 群組殺失敗時不退回單一 pid", () => {
   expect(calls.some(([pid]) => pid === 4242)).toBe(false);
 });
 
-function killPostmaster(base: string, kill?: KillFn) {
-  void kill;
-  if (!existsSync(base)) return [] as Error[];
+function killPostmaster(base: string, kill: KillFn = process.kill): Error[] {
+  const errors: Error[] = [];
+  if (!existsSync(base)) return errors;
   for (const name of readdirSync(base)) {
     if (!name.startsWith("sd-pg-")) continue;
     const pidFile = join(base, name, "data", "postmaster.pid");
-    if (existsSync(pidFile)) {
-      const pid = Number(readFileSync(pidFile, "utf8").split("\n")[0]);
-      if (pid) killPid(pid);
+    try {
+      if (existsSync(pidFile)) {
+        const pid = Number(readFileSync(pidFile, "utf8").split("\n")[0]);
+        if (pid) killPid(pid, kill);
+      }
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      errors.push(error);
+      console.error(error);
     }
     rmSync(join(base, name), { recursive: true, force: true });
   }
-  return [] as Error[];
+  return errors;
 }
 
-it.fails("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () => {
+// 實作後 it.fails 已改回 it()。群組殺的錯記下來，不蓋掉原本的斷言，目錄仍刪。
+it("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () => {
   const base = scratch();
   for (const name of ["sd-pg-a", "sd-pg-b"]) {
     mkdirSync(join(base, name, "data"), { recursive: true });
@@ -425,14 +433,13 @@ it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => 
     postmaster = Number(readFileSync(join(base, token, "data", "postmaster.pid"), "utf8").split("\n")[0]);
     expect(postmaster).toBeGreaterThan(0);
     expect(pidAlive(postmaster)).toBe(true);
-    signalOwnChild(child.pid!, "SIGKILL");
+    stopChild(child, "SIGKILL");
     const cleaned = await waitUntil(() => {
       const left = readdirSync(base).filter((name) => name.startsWith("sd-pg-"));
       return left.length === 0 && !pidAlive(postmaster) && pidsMentioning(token).length === 0;
     }, 3000);
     expect(cleaned).toBe(true);
   } finally {
-    if (child.pid) { try { signalOwnChild(-child.pid, "SIGKILL"); } catch { /* 群組已結束 */ } }
     killPostmaster(base);
   }
 });
@@ -1123,10 +1130,11 @@ it("SIGSTOP 的 postmaster 在 5 秒內被程序群組 SIGKILL", async () => {
   trackKid(child, true);
   await once(child, "spawn");
   const exit = once(child, "exit");
-  signalOwnChild(child.pid!, "SIGSTOP");
+  stopChild(child, "SIGSTOP");
   const started = Date.now();
   await mod.stopWithin(() => new Promise(() => {}), child.pid, mod.STOP_MS, (pid: number, sig: NodeJS.Signals | number) => {
-    signalOwnChild(pid, sig);
+    if (pid !== child.pid) throw new Error(`refusing ${String(sig)} to ${String(pid)}`);
+    stopChild(child, sig);
   });
   const elapsed = Date.now() - started;
   expect(elapsed).toBeLessThan(8000);

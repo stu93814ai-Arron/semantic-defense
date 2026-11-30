@@ -2,12 +2,13 @@
 "use strict";
 
 const { ChildProcess } = require("node:child_process");
-const signals = require("node:os").constants.signals;
 
 const realProcessKill = process.kill;
 const realUnderscoreKill = process._kill;
 const realChildKill = ChildProcess.prototype.kill;
+const realChildSpawn = ChildProcess.prototype.spawn;
 const allowSelf = process.env.SD_KILL_ALLOW === "self";
+const owned = new WeakMap();
 
 function isOwnPid(pid) {
   return pid === process.pid && Number.isInteger(pid) && pid > 0;
@@ -36,41 +37,40 @@ function wrapProcessKill(real) {
   };
 }
 
+function lockPid(child, mark) {
+  if (mark.pid != null) return;
+  const pid = child.pid;
+  if (typeof pid === "number" && pid > 0) mark.pid = pid;
+}
+
+function remember(child) {
+  if (!child || owned.has(child)) return;
+  const mark = { pid: null };
+  owned.set(child, mark);
+  lockPid(child, mark);
+  if (typeof child.once === "function") child.once("spawn", () => { lockPid(child, mark); });
+}
+
+function stillRunning(child) {
+  return !!child && child.exitCode === null && child.signalCode === null;
+}
+
 function guardChildKill(signal) {
+  const mark = this && owned.get(this);
   const pid = this && this.pid;
-  const why = decision(pid, signal);
-  if (why === "probe") return realChildKill.call(this, 0);
-  if (why === "self") return realChildKill.call(this, signal);
+  if (mark && mark.pid != null && pid === mark.pid && stillRunning(this)) {
+    return realChildKill.call(this, signal);
+  }
   refuse(signal, pid);
+}
+
+function guardedChildSpawn() {
+  const result = realChildSpawn.apply(this, arguments);
+  remember(this);
+  return result;
 }
 
 process.kill = wrapProcessKill(realProcessKill);
 process._kill = wrapProcessKill(realUnderscoreKill);
 ChildProcess.prototype.kill = guardChildKill;
-
-function namedSignal(name) {
-  if (name === "SIGKILL") return signals.SIGKILL;
-  if (name === "SIGTERM") return signals.SIGTERM;
-  if (name === "SIGSTOP") return signals.SIGSTOP;
-  if (name === "SIGINT") return signals.SIGINT;
-  if (name === "SIGHUP") return signals.SIGHUP;
-  return 0;
-}
-
-function signalNumber(signal) {
-  if (signal === 0 || signal === "0") return 0;
-  if (typeof signal === "number") return signal;
-  const num = namedSignal(signalName(signal));
-  if (!num) throw new Error(`unknown signal ${signalName(signal)}`);
-  return num;
-}
-
-function rawKill(pid, signal) {
-  const err = realUnderscoreKill.call(process, pid, signalNumber(signal));
-  if (!err) return true;
-  const error = new Error(`kill ${signalName(signal)} to ${pid} failed`);
-  error.errno = err;
-  throw error;
-}
-
-globalThis[Symbol.for("semantic-defense.realKill")] = rawKill;
+ChildProcess.prototype.spawn = guardedChildSpawn;

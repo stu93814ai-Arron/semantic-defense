@@ -234,14 +234,14 @@ const BYPASS = [
   "  underKill: hit(() => process._kill(pid, \"SIGKILL\")),",
   "  underProbe: hit(() => process._kill(pid, 0)),",
   "  underDefault: hit(() => process._kill(pid)),",
-  "  childKill: hit(() => child.kill(\"SIGKILL\")),",
-  "  childProbe: hit(() => child.kill(0)),",
-  "  childDefault: hit(() => child.kill()),",
+  "  childKill: hit(() => child[\"kill\"](\"SIGKILL\")),",
+  "  childProbe: hit(() => child[\"kill\"](0)),",
+  "  childDefault: hit(() => child[\"kill\"]()),",
   "}));",
 ].join("\n");
 
-// 實作後 it.fails 已改回 it()。process._kill 與 child.kill 非 0 信號拒絕，signal 0 交給底層。
-it("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給底層", () => {
+// 實作後 it.fails 已改回 it()。process._kill 的 signal 0 交給底層；偽造的 child.kill 一律拒絕。
+it("process._kill 的 signal 0 交給底層，偽造的 child.kill 一律拒絕", () => {
   const pid = absentPid();
   withKillStub((dir) => {
     const got = spawnGuarded(dir, "", BYPASS, String(pid));
@@ -254,11 +254,11 @@ it("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給底層",
     expect(body.childKill, got.log).toBe(`refusing SIGKILL to ${pid}`);
     expect(body.underDefault, got.log).toBe(`refusing SIGTERM to ${pid}`);
     expect(body.childDefault, got.log).toBe(`refusing SIGTERM to ${pid}`);
+    expect(body.childProbe, got.log).toBe(`refusing 0 to ${pid}`);
     expect(got.log, got.stdout).not.toContain("SIGKILL");
     expect(body.underProbe, got.log).not.toContain("refusing");
-    expect(body.childProbe, got.log).not.toContain("refusing");
+    expect(got.log).not.toContain("child.kill");
     expect(got.log).toContain(`process._kill ${pid} 0`);
-    expect(got.log).toContain(`child.kill ${pid} 0`);
     expect(pidGone(pid)).toBe(true);
   });
 });
@@ -289,7 +289,6 @@ function nodeMiss(source: string, file: string): string[] {
   for (const match of source.matchAll(re)) {
     const head = match[1] ?? "";
     if (head.includes("guardedNodeArgs") || head.includes("guard-real-kill.cjs") || head.includes("GUARD_REAL_KILL")) continue;
-    if (head.includes("vitestWorkerArgs") && source.includes("execArgv:") && source.includes("GUARD_REAL_KILL")) continue;
     hits.push(`${file}: ${head.slice(0, 60).replace(/\s+/g, " ")}`);
   }
   return hits;
@@ -317,13 +316,71 @@ function missTag(raw: string): string {
   return raw;
 }
 
+function at(source: string, i: number): string {
+  return source.charAt(i);
+}
+
+function eatString(source: string, start: number): number {
+  const quote = at(source, start);
+  let i = start + 1;
+  while (i < source.length) {
+    if (at(source, i) === "\\") { i += 2; continue; }
+    if (at(source, i) === quote) return i + 1;
+    i += 1;
+  }
+  return source.length;
+}
+
+function callSpan(source: string, open: number): string {
+  let depth = 0;
+  let i = open;
+  while (i < source.length) {
+    const ch = at(source, i);
+    if (ch === "'" || ch === "\"" || ch === "`") { i = eatString(source, i); continue; }
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open, i + 1);
+    }
+    i += 1;
+  }
+  return source.slice(open);
+}
+
+function lineAt(source: string, index: number): string {
+  const lineStart = source.lastIndexOf("\n", index) + 1;
+  const lineEnd = source.indexOf("\n", index);
+  return source.slice(lineStart, lineEnd === -1 ? source.length : lineEnd);
+}
+
+function enclosing(source: string, index: number): string[] {
+  const stack: number[] = [];
+  const found: string[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = at(source, i);
+    if (ch === "'" || ch === "\"" || ch === "`") { i = eatString(source, i); continue; }
+    if (ch === "{") { stack.push(i); i += 1; continue; }
+    if (ch !== "}") { i += 1; continue; }
+    const open = stack.pop();
+    if (open !== undefined && index >= open && index <= i) found.push(source.slice(open, i + 1));
+    i += 1;
+  }
+  return found;
+}
+
+function bodyAround(source: string, index: number): string {
+  const found = enclosing(source, index);
+  return found.length > 0 ? found.join("\n") : lineAt(source, index);
+}
+
 function commandMiss(source: string, file: string): string[] {
   const hits: string[] = [];
   const execaName = "exec" + "a";
   const re = new RegExp(`(?<!\\.)\\b(execSync|${execaName}(?:\\.sync)?|exec)\\s*\\(`, "g");
   for (const match of source.matchAll(re)) {
     const at = match.index ?? 0;
-    if (hasGuard(source.slice(at, at + 120))) continue;
+    if (hasGuard(callSpan(source, source.indexOf("(", at)))) continue;
     hits.push(`${file}: miss:${missTag(match[1] ?? "")}`);
   }
   return hits;
@@ -342,10 +399,11 @@ function variableSpawnMiss(source: string, file: string): string[] {
 }
 
 function childKillMiss(source: string, file: string): string[] {
-  if (hasGuard(source)) return [];
   const hits: string[] = [];
   for (const match of source.matchAll(/(?<!process)\.kill\s*\(/g)) {
-    if (match.index !== undefined) hits.push(`${file}: miss:child.kill`);
+    const at = match.index ?? 0;
+    if (hasGuard(bodyAround(source, at))) continue;
+    hits.push(`${file}: miss:child.kill`);
   }
   return hits;
 }
@@ -392,7 +450,7 @@ it("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
   }
 });
 
-it.fails("自己派出的活子程序 child.kill 會成功", async () => {
+it("自己派出的活子程序 child.kill 會成功", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
   await once(child, "spawn");
   expect(child.kill("SIGKILL")).toBe(true);
@@ -418,13 +476,13 @@ it("偽造的物件或被改過的 pid 不能 child.kill", async () => {
   expect(pidGone(pid)).toBe(false);
 });
 
-it.fails("globalThis 沒有 realKill symbol", () => {
+it("globalThis 沒有 realKill symbol", () => {
   expect(Reflect.get(globalThis, Symbol.for("semantic-defense.realKill"))).toBeUndefined();
   const descriptions = Object.getOwnPropertySymbols(globalThis).map((sym) => sym.description ?? "");
   expect(descriptions.some((name) => /real-?kill|rawKill/i.test(name))).toBe(false);
 });
 
-it.fails("檔案別處的 guard 字樣不能讓 child.kill 整檔放行", () => {
+it("檔案別處的 guard 字樣不能讓 child.kill 整檔放行", () => {
   const src = [
     "import { guardedNodeArgs } from \"./guard-node.ts\";",
     "function sample(child) {",
@@ -444,12 +502,12 @@ it("呼叫點所在函式有 guard 就不算 child.kill 漏網", () => {
   expect(childKillMiss(src, "ok.ts")).toEqual([]);
 });
 
-it.fails("exec 的 guard 寫在參數 120 字之後仍算有掛", () => {
+it("exec 的 guard 寫在參數 120 字之後仍算有掛", () => {
   const pad = "y".repeat(140);
   expect(commandMiss(`exec("node ${pad} guard-real-kill.cjs")`, "long.ts")).toEqual([]);
 });
 
-it.fails("exec 參數結束後的 guard 字樣不算這次呼叫", () => {
+it("exec 參數結束後的 guard 字樣不算這次呼叫", () => {
   const src = "exec(\"node -e 1\"); const mark = \"guard-real-kill.cjs\";";
   expect(commandMiss(src, "after.ts").join("\n")).toContain("miss:bare-exec");
 });
