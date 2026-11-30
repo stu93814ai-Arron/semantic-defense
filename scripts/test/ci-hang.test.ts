@@ -460,7 +460,8 @@ setInterval(() => { if (process.ppid !== parent || Date.now() > endBy) process.e
     stopChild(child, "SIGKILL");
     const cleaned = await waitUntil(() => {
       const left = readdirSync(base).filter((name) => name.startsWith("sd-pg-"));
-      return left.length === 0 && !pidAlive(postmaster) && pidsMentioning(token).length === 0;
+      const innerDead = inner.every((pid) => !pidAlive(Number(pid)));
+      return left.length === 0 && !pidAlive(postmaster) && pidsMentioning(token).length === 0 && innerDead;
     }, 3000);
     expect(cleaned).toBe(true);
     for (const pid of inner) expect(pidAlive(Number(pid))).toBe(false);
