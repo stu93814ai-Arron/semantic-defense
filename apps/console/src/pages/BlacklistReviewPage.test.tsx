@@ -177,6 +177,37 @@ describe("BlacklistReviewPage 核准與退回", () => {
   });
 });
 
+describe("BlacklistReviewPage busyId 逐列鎖定", () => {
+  it("A 列進行中時點 B 列：B 可送出，A 仍鎖定直到 A 自己完成", async () => {
+    const B = "22222222-2222-4222-8222-222222222222";
+    const release = new Map<string, () => void>();
+    approve.mockImplementation(
+      (id: string) =>
+        new Promise((resolve) => {
+          release.set(id, () => resolve({ ok: true, value: undefined as never }));
+        }),
+    );
+    listPending.mockResolvedValue({ ok: true, value: [item(), item({ case_id: B })] });
+    await renderReview();
+    const aApprove = screen.getByTestId(`approve-${CASE}`) as HTMLButtonElement;
+    const bApprove = screen.getByTestId(`approve-${B}`) as HTMLButtonElement;
+    fireEvent.click(aApprove);
+    await waitFor(() => expect(aApprove.disabled).toBe(true));
+    expect(bApprove.disabled).toBe(false);
+    fireEvent.click(bApprove);
+    await waitFor(() => expect(approve).toHaveBeenCalledWith(B));
+    expect(aApprove.disabled).toBe(true);
+    expect(bApprove.disabled).toBe(true);
+    release.get(B)!();
+    await waitFor(() => expect(bApprove.disabled).toBe(false));
+    expect(aApprove.disabled).toBe(true);
+    fireEvent.click(aApprove);
+    expect(approve).toHaveBeenCalledTimes(2);
+    release.get(CASE)!();
+    await waitFor(() => expect(aApprove.disabled).toBe(false));
+  });
+});
+
 describe("BlacklistReviewPage 決策訊息", () => {
   // 實作後 it.fails 已改回 it()。重整完成後「已核准」與 409 後端原文仍在。
   it("核准後清單重整完成仍顯示已核准", async () => {
