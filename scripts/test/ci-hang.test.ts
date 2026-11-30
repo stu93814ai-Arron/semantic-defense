@@ -17,7 +17,16 @@ import LiveReporter, { resetLiveReporter } from "../vitest-live-reporter.mjs";
 
 const ROOT = resolve(__dirname, "../..");
 const dirs: string[] = [];
+type Tracked = { pid?: number; groupLeader?: boolean; kill: (signal: NodeJS.Signals) => boolean };
 const kids: { pid?: number; kill: (s: NodeJS.Signals) => boolean }[] = [];
+
+function signalTracked(list: Tracked[], kill: (pid: number, signal: NodeJS.Signals) => void) {
+  for (const k of list) {
+    if (k.pid) { try { kill(-k.pid, "SIGKILL"); } catch { /* 程序群組已結束 */ } }
+    try { k.kill("SIGKILL"); } catch { /* 已結束 */ }
+  }
+}
+
 afterEach(() => {
   resetLiveReporter();
   setReportDir("reports");
@@ -291,11 +300,43 @@ function pidsMentioning(token: string): string[] {
   return hits;
 }
 
-function killPid(pid: number) {
-  try { process.kill(-pid, "SIGKILL"); } catch {
-    try { process.kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
+type KillFn = (pid: number, signal?: NodeJS.Signals | number) => void;
+
+function killPid(pid: number, kill: KillFn = process.kill) {
+  try { kill(-pid, "SIGKILL"); } catch {
+    try { kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
   }
 }
+
+it.fails("afterEach 只對自己建立的 group leader 送群組信號", () => {
+  const calls: number[] = [];
+  signalTracked([
+    { pid: 10, groupLeader: false, kill: () => true },
+    { pid: 20, groupLeader: true, kill: () => true },
+  ], (pid) => { calls.push(pid); });
+  expect(calls).toEqual([10, -20]);
+});
+
+it.fails("afterEach 用 signalTracked，detached 子程序才標成 group leader", () => {
+  const src = readFileSync(resolve(__dirname, "ci-hang.test.ts"), "utf8");
+  const wired = "signalTracked(trackedKids(), signalOwnChild)";
+  expect(src.split(wired).length).toBe(3);
+  expect(src.match(/trackKid\(child, true\)/g)?.length).toBe(3);
+  expect(src.match(/detached:\s+true/g)?.length).toBe(3);
+});
+
+it.fails("killPid 群組殺失敗時不退回單一 pid", () => {
+  const calls: Array<[number, NodeJS.Signals | number | undefined]> = [];
+  const kill: KillFn = (pid, signal) => {
+    calls.push([pid, signal]);
+    if (signal === "SIGKILL") throw new Error("group-fail");
+  };
+  let thrown = "";
+  try { killPid(4242, kill); } catch (err) { thrown = err instanceof Error ? err.message : String(err); }
+  expect(calls).toEqual([[-4242, 0], [-4242, "SIGKILL"]]);
+  expect(thrown).toContain("group-fail");
+  expect(calls.some(([pid]) => pid === 4242)).toBe(false);
+});
 
 function killPostmaster(base: string) {
   if (!existsSync(base)) return;
