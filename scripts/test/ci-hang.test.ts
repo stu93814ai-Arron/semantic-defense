@@ -43,6 +43,21 @@ afterEach(() => {
 });
 
 const scratch = () => { const d = mkdtempSync(join(tmpdir(), "sd-hang-")); dirs.push(d); return d; };
+// 父目錄不存在時先建立再 mkdtemp。暫存目錄由 afterEach 刪除。
+function scratchReports(prefix: string, base = join(ROOT, "reports")) {
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, prefix));
+  dirs.push(dir);
+  return dir;
+}
+
+it("reports 父目錄不存在時仍能建立暫存目錄", () => {
+  const parent = join(scratch(), "reports");
+  expect(existsSync(parent)).toBe(false);
+  const dir = scratchReports("unhandled-", parent);
+  expect(existsSync(dir)).toBe(true);
+});
+
 const text = (p: string) => (existsSync(p) ? readFileSync(p, "utf8") : "");
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function waitUntil(fn: () => boolean, ms: number) {
@@ -737,8 +752,7 @@ it("第 1 輪 passed、第 2 輪缺席或 skipped 不寫入 FLAKY", async () => 
 });
 
 function unhandledFixture() {
-  const root = mkdtempSync(join(ROOT, "reports", "unhandled-"));
-  dirs.push(root);
+  const root = scratchReports("unhandled-");
   writeFileSync(join(root, "leak.test.ts"), "import { expect, it } from \"vitest\";\nit(\"ok\", () => { expect(1).toBe(1); });\nPromise.reject(new Error(\"boom-top\"));\n");
   writeFileSync(join(root, "vitest.config.ts"), withWorkerExec("import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"leak.test.ts\"], watch: false, fileParallelism: false } });\n"));
   const countFile = join(root, "live", "unhandled.json");
@@ -1169,8 +1183,7 @@ it("停 postgres 逾時會對程序群組 SIGKILL", () => {
 });
 
 function writeFlakyProject(hook: boolean | string, coverageDir = "cov") {
-  const root = mkdtempSync(join(ROOT, "reports", "flaky-"));
-  dirs.push(root);
+  const root = scratchReports("flaky-");
   writeFileSync(join(root, "covered.ts"), "export function covered(n: number) { return n + 1; }\n");
   const hookLine = hook === true
     ? "afterAll(() => { if (process.env.HOOK === \"1\") throw new Error(\"hook-boom\"); });\n"
@@ -1247,8 +1260,7 @@ it("第 1 輪 afterAll 拋錯加上一筆 FLAKY 時退出碼不是 0", async () 
 });
 
 function writeSuiteProbe(source: string) {
-  const root = mkdtempSync(join(ROOT, "reports", "suite-"));
-  dirs.push(root);
+  const root = scratchReports("suite-");
   writeFileSync(join(root, "x.test.ts"), source);
   writeFileSync(join(root, "vitest.config.ts"), withWorkerExec("import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"x.test.ts\"], watch: false, fileParallelism: false } });\n"));
   return root;
@@ -1449,9 +1461,7 @@ it("開跑前刪掉舊的 vitest 報告", async () => {
 });
 
 it("json reporter 與 live reporter 可同時跑", async () => {
-  mkdirSync(join(ROOT, "reports"), { recursive: true });
-  const dir = mkdtempSync(join(ROOT, "reports", "live-"));
-  dirs.push(dir);
+  const dir = scratchReports("live-");
   writeFileSync(join(dir, "ok.test.ts"), 'import { expect, it } from "vitest";\nit("活報告", () => { expect(1).toBe(1); });\n');
   writeFileSync(join(dir, "vitest.config.ts"), withWorkerExec('import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ["ok.test.ts"], watch: false, fileParallelism: false } });\n'));
   const json = join(dir, "out.json");
