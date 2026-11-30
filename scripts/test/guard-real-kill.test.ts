@@ -1,9 +1,11 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 掃描測試檔與讀 pid_max，路徑不是使用者輸入 */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { guardedNodeArgs } from "./guard-node.ts";
 
 const ROOT = resolve(__dirname, "../..");
 const GUARD = join(__dirname, "guard-real-kill.cjs");
@@ -366,10 +368,10 @@ function unguarded(): string[] {
   return hits;
 }
 
-const FIXTURE = "unguarded-kill.fixture.test.ts";
+const FIXTURE = join(__dirname, "fixtures/unguarded-kill.fixture.ts");
 
 function fixtureHits(): string[] {
-  return unguarded().filter((hit) => hit.includes(FIXTURE));
+  return fileMisses(readFileSync(FIXTURE, "utf8"), FIXTURE);
 }
 
 it("每個會派 node 或 bash 子程序的測試都帶上 guard-real-kill", () => {
@@ -388,6 +390,68 @@ it("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
   for (const tag of ["miss:bare-exec", "miss:execSync", "miss:execa", "miss:spawn-var", "miss:child.kill"]) {
     expect(hits, tag).toContain(tag);
   }
+});
+
+it.fails("自己派出的活子程序 child.kill 會成功", async () => {
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
+  await once(child, "spawn");
+  expect(child.kill("SIGKILL")).toBe(true);
+  expect((await once(child, "exit"))[1]).toBe("SIGKILL");
+});
+
+it("子程序已結束後 child.kill 不會再送信號", async () => {
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "process.exit(0)"]), { stdio: "ignore" });
+  await once(child, "exit");
+  expect(() => child.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+});
+
+it("偽造的物件或被改過的 pid 不能 child.kill", async () => {
+  const { ChildProcess } = await import("node:child_process");
+  const fake = Object.create(ChildProcess.prototype) as { pid: number; kill: (signal: string) => boolean };
+  fake.pid = absentPid();
+  expect(() => fake.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
+  await once(child, "spawn");
+  const pid = child.pid ?? 0;
+  child.pid = pid + 1;
+  expect(() => child.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  expect(pidGone(pid)).toBe(false);
+});
+
+it.fails("globalThis 沒有 realKill symbol", () => {
+  expect(Reflect.get(globalThis, Symbol.for("semantic-defense.realKill"))).toBeUndefined();
+  const descriptions = Object.getOwnPropertySymbols(globalThis).map((sym) => sym.description ?? "");
+  expect(descriptions.some((name) => /real-?kill|rawKill/i.test(name))).toBe(false);
+});
+
+it.fails("檔案別處的 guard 字樣不能讓 child.kill 整檔放行", () => {
+  const src = [
+    "import { guardedNodeArgs } from \"./guard-node.ts\";",
+    "function sample(child) {",
+    "  child.kill(\"SIGKILL\");",
+    "}",
+  ].join("\n");
+  expect(childKillMiss(src, "x.ts").join("\n")).toContain("miss:child.kill");
+});
+
+it("呼叫點所在函式有 guard 就不算 child.kill 漏網", () => {
+  const src = [
+    "function sample(child) {",
+    "  spawn(process.execPath, guardedNodeArgs([\"-e\", \"0\"]));",
+    "  child.kill(\"SIGKILL\");",
+    "}",
+  ].join("\n");
+  expect(childKillMiss(src, "ok.ts")).toEqual([]);
+});
+
+it.fails("exec 的 guard 寫在參數 120 字之後仍算有掛", () => {
+  const pad = "y".repeat(140);
+  expect(commandMiss(`exec("node ${pad} guard-real-kill.cjs")`, "long.ts")).toEqual([]);
+});
+
+it.fails("exec 參數結束後的 guard 字樣不算這次呼叫", () => {
+  const src = "exec(\"node -e 1\"); const mark = \"guard-real-kill.cjs\";";
+  expect(commandMiss(src, "after.ts").join("\n")).toContain("miss:bare-exec");
 });
 
 it("guardedNodeArgs 與 guardEnv 一定預載 guard-real-kill", async () => {

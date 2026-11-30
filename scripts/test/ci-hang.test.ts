@@ -361,8 +361,9 @@ it("killPid 群組殺失敗時不退回單一 pid", () => {
   expect(calls.some(([pid]) => pid === 4242)).toBe(false);
 });
 
-function killPostmaster(base: string) {
-  if (!existsSync(base)) return;
+function killPostmaster(base: string, kill?: KillFn) {
+  void kill;
+  if (!existsSync(base)) return [] as Error[];
   for (const name of readdirSync(base)) {
     if (!name.startsWith("sd-pg-")) continue;
     const pidFile = join(base, name, "data", "postmaster.pid");
@@ -372,7 +373,33 @@ function killPostmaster(base: string) {
     }
     rmSync(join(base, name), { recursive: true, force: true });
   }
+  return [] as Error[];
 }
+
+it.fails("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () => {
+  const base = scratch();
+  for (const name of ["sd-pg-a", "sd-pg-b"]) {
+    mkdirSync(join(base, name, "data"), { recursive: true });
+    writeFileSync(join(base, name, "data", "postmaster.pid"), "4242\n");
+  }
+  const kill: KillFn = (_pid, signal) => {
+    if (signal === "SIGKILL") throw new Error("group-fail");
+  };
+  let seen = "";
+  try {
+    try { throw new Error("assertion-failed"); }
+    finally {
+      const errors = killPostmaster(base, kill);
+      expect(errors).toHaveLength(2);
+      expect(errors.every((err) => err.message === "group-fail")).toBe(true);
+    }
+  } catch (err) {
+    seen = err instanceof Error ? err.message : String(err);
+  }
+  expect(seen).toBe("assertion-failed");
+  expect(existsSync(join(base, "sd-pg-a"))).toBe(false);
+  expect(existsSync(join(base, "sd-pg-b"))).toBe(false);
+});
 
 // 實作後 it.fails 已改回 it()。SIGKILL 沒有 hook，由守望行程清目錄與 postmaster。
 it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => {

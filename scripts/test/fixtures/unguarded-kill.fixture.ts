@@ -1,9 +1,8 @@
 import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from "node:child_process";
-import { expect, it } from "vitest";
 
 declare function execa(file: string, args: readonly string[]): unknown;
 
-/** 刻意不預載 guard。只給掃描讀，測試不得呼叫。 */
+/** 刻意不預載 guard。只給掃描讀，呼叫端不得執行。 */
 export function unguardedSample(cmd: string): void {
   spawn(process.execPath, ["-e", "1"]);
   spawnSync("node", ["-e", "1"]);
@@ -18,7 +17,3 @@ export function unguardedSample(cmd: string): void {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
   child.kill("SIGKILL");
 }
-
-it("固定樣本不在這裡派子程序", () => {
-  expect(typeof unguardedSample).toBe("function");
-});
