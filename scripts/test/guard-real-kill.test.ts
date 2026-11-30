@@ -85,10 +85,14 @@ it("allowlist 只放行子程序自己的 pid，自我 SIGKILL 仍送得出去",
 const FAKE_UNDERLYING = [
   '"use strict";',
   'const fs = require("fs");',
-  "process.kill = function fakeUnderlyingKill(pid, signal) {",
-  '  fs.appendFileSync(process.env.SD_FAKE_KILL_LOG, String(pid) + " " + String(signal) + "\\n");',
+  'const { ChildProcess } = require("node:child_process");',
+  "function record(kind, pid, signal) {",
+  '  fs.appendFileSync(process.env.SD_FAKE_KILL_LOG, kind + " " + String(pid) + " " + String(signal) + "\\n");',
   '  throw new Error("fake-kill");',
-  "};",
+  "}",
+  "process.kill = function fakeUnderlyingKill(pid, signal) { record(\"process.kill\", pid, signal); };",
+  "process._kill = function fakeUnderscoreKill(pid, signal) { record(\"process._kill\", pid, signal); };",
+  "ChildProcess.prototype.kill = function fakeChildKill(signal) { record(\"child.kill\", this && this.pid, signal); };",
   "",
 ].join("\n");
 
@@ -182,6 +186,90 @@ it("SD_KILL_ALLOW 設成 4242 或 -4242 也不放行", () => {
   });
 });
 
+const OWN_PID = [
+  "try { process.kill(process.pid, \"SIGKILL\"); process.stdout.write(\"sent\"); }",
+  "catch (err) { process.stdout.write(String((err && err.message) || err)); }",
+].join("\n");
+
+it("SD_KILL_ALLOW 不是 self 時連自己的 pid 也拒絕", () => {
+  withKillStub((dir) => {
+    for (const allow of ["nope", "self,4242"]) {
+      const got = spawnGuarded(dir, allow, OWN_PID, "0");
+      expect(got.status, got.stderr).toBe(0);
+      expect(got.log, `${allow} ${got.stdout}`).toBe("");
+      expect(got.stdout, got.stderr).toMatch(/^refusing SIGKILL to \d+$/);
+    }
+  });
+});
+
+const NO_SIGNAL = [
+  "const target = Number(process.env.SD_KILL_TARGET);",
+  "try { process.kill(target); process.stdout.write(\"sent\"); }",
+  "catch (err) { process.stdout.write(String((err && err.message) || err)); }",
+].join("\n");
+
+it("沒寫 signal 時預設 SIGTERM 也要拒絕", () => {
+  const foreign = absentPid();
+  withKillStub((dir) => {
+    const got = spawnGuarded(dir, "self", NO_SIGNAL, String(foreign));
+    expect(got.status, got.stderr).toBe(0);
+    expect(got.log, got.stdout).toBe("");
+    expect(got.stdout, got.stderr).toBe(`refusing SIGTERM to ${foreign}`);
+    expect(pidGone(foreign)).toBe(true);
+  });
+});
+
+const BYPASS = [
+  'const { ChildProcess } = require("node:child_process");',
+  "const pid = Number(process.env.SD_KILL_TARGET);",
+  "function hit(fn) {",
+  "  try { fn(); return \"sent\"; }",
+  "  catch (err) { return String((err && err.message) || err); }",
+  "}",
+  "const child = Object.create(ChildProcess.prototype);",
+  "child.pid = pid;",
+  "process.stdout.write(JSON.stringify({",
+  "  underKill: hit(() => process._kill(pid, \"SIGKILL\")),",
+  "  underProbe: hit(() => process._kill(pid, 0)),",
+  "  underDefault: hit(() => process._kill(pid)),",
+  "  childKill: hit(() => child.kill(\"SIGKILL\")),",
+  "  childProbe: hit(() => child.kill(0)),",
+  "  childDefault: hit(() => child.kill()),",
+  "}));",
+].join("\n");
+
+it.fails("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給底層", () => {
+  const pid = absentPid();
+  withKillStub((dir) => {
+    const got = spawnGuarded(dir, "", BYPASS, String(pid));
+    expect(got.status, got.stderr).toBe(0);
+    const body = JSON.parse(got.stdout) as {
+      underKill: string; underProbe: string; underDefault: string;
+      childKill: string; childProbe: string; childDefault: string;
+    };
+    expect(body.underKill, got.log).toBe(`refusing SIGKILL to ${pid}`);
+    expect(body.childKill, got.log).toBe(`refusing SIGKILL to ${pid}`);
+    expect(body.underDefault, got.log).toBe(`refusing SIGTERM to ${pid}`);
+    expect(body.childDefault, got.log).toBe(`refusing SIGTERM to ${pid}`);
+    expect(got.log, got.stdout).not.toContain("SIGKILL");
+    expect(body.underProbe, got.log).not.toContain("refusing");
+    expect(body.childProbe, got.log).not.toContain("refusing");
+    expect(got.log).toContain(`process._kill ${pid} 0`);
+    expect(got.log).toContain(`child.kill ${pid} 0`);
+    expect(pidGone(pid)).toBe(true);
+  });
+});
+
+it.fails("vitest worker 拒絕對別的 pid 送 SIGKILL", () => {
+  const pid = absentPid();
+  let message = "sent";
+  try { process.kill(pid, "SIGKILL"); } catch (err) { message = err instanceof Error ? err.message : String(err); }
+  expect(message).toBe(`refusing SIGKILL to ${pid}`);
+  expect(process.execArgv.join(" ")).toContain("guard-real-kill.cjs");
+  expect(pidGone(pid)).toBe(true);
+  expect(groupGone(pid)).toBe(true);
+});
+
 function listTests(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
@@ -222,8 +310,27 @@ function unguarded(): string[] {
   return hits;
 }
 
+const FIXTURE = "unguarded-kill.fixture.test.ts";
+
+function fixtureHits(): string[] {
+  return unguarded().filter((hit) => hit.includes(FIXTURE));
+}
+
 it("每個會派 node 或 bash 子程序的測試都帶上 guard-real-kill", () => {
-  expect(unguarded()).toEqual([]);
+  expect(unguarded().filter((hit) => !hit.includes(FIXTURE))).toEqual([]);
+});
+
+it("掃描會抓到刻意未掛 guard 的固定樣本", () => {
+  const hits = fixtureHits();
+  expect(hits.some((hit) => hit.includes("-e"))).toBe(true);
+  expect(hits.some((hit) => hit.endsWith(": bash"))).toBe(true);
+});
+
+it.fails("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
+  const hits = fixtureHits().join("\n");
+  for (const tag of ["miss:bare-exec", "miss:execSync", "miss:execa", "miss:spawn-var", "miss:child.kill"]) {
+    expect(hits, tag).toContain(tag);
+  }
 });
 
 it("guardedNodeArgs 與 guardEnv 一定預載 guard-real-kill", async () => {
