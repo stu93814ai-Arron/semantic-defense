@@ -250,11 +250,29 @@ describe("BlacklistReviewPage 決策訊息", () => {
   });
 });
 
+describe("BlacklistReviewPage 動作成功後重整失敗", () => {
+  it("核准成功後清單重整失敗：成功訊息保留，重整錯誤另行顯示", async () => {
+    listPending
+      .mockResolvedValueOnce({ ok: true, value: [item()] })
+      .mockResolvedValueOnce(apiErr("client_error", "list-reload-error-fixture", 400));
+    await renderReview();
+    fireEvent.click(screen.getByTestId(`approve-${CASE}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("review-list-error").textContent).toBe("list-reload-error-fixture"),
+    );
+    expect(screen.getByTestId("review-status").textContent).toBe("已核准");
+    expect(screen.getByTestId("review-list-error").getAttribute("role")).toBe("alert");
+  });
+});
+
 describe("BlacklistReviewPage 錯誤狀態", () => {
   it("401 與未知 4xx 顯示後端訊息，不拿 demo 頂替", async () => {
-    listPending.mockResolvedValue(apiErr("unauthorized", "未登入", 401));
+    listPending.mockResolvedValue(apiErr("unauthorized", "list-401-fixture", 401));
     await renderReview();
-    await waitFor(() => expect(screen.getByTestId("review-status").textContent).toBe("未登入"));
+    await waitFor(() =>
+      expect(screen.getByTestId("review-list-error").textContent).toBe("list-401-fixture"),
+    );
+    expect(screen.queryByTestId("review-status")).toBeNull();
     expect(screen.queryByTestId("blacklist-pending-list")).toBeNull();
 
     cleanup();

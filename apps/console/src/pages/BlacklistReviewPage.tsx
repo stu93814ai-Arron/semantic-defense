@@ -73,6 +73,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   const { user } = useAuth();
   const [tick, setTick] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [items, setItems] = useState<PendingCandidate[]>([]);
   // 逐列鎖定：每個進行中的案件各自鎖定，其他列仍可操作。
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -85,7 +86,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
     void reviewSource.listPending().then((pending) => {
       if (cancelled) return;
       setItems(pending.ok ? pending.value : []);
-      if (!pending.ok) setMessage(pending.message);
+      setListError(pending.ok ? null : pending.message);
     });
     return () => {
       cancelled = true;
@@ -131,7 +132,12 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
         <span>信心範圍尚未接線。</span>
         <span data-testid="review-ai-status">AI 尚未啟用</span>
       </p>
-      <ReviewAlerts message={message} unreachable={unreachable} empty={items.length === 0} />
+      <ReviewAlerts
+        message={message}
+        listError={listError}
+        unreachable={unreachable}
+        empty={items.length === 0}
+      />
       <PendingList
         items={items}
         hidden={unreachable}
@@ -145,8 +151,10 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
 }
 
 
+/** 動作結果（review-status）與清單載入／重整錯誤（review-list-error）分開顯示，互不覆蓋。 */
 function ReviewAlerts(props: {
   message: string | null;
+  listError: string | null;
   unreachable: boolean;
   empty: boolean;
 }) {
@@ -155,6 +163,11 @@ function ReviewAlerts(props: {
       {props.message ? (
         <p role="status" data-testid="review-status">
           {props.message}
+        </p>
+      ) : null}
+      {props.listError && !props.unreachable ? (
+        <p role="alert" data-testid="review-list-error">
+          {props.listError}
         </p>
       ) : null}
       {props.unreachable ? (

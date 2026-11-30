@@ -794,3 +794,7 @@ main.login-page {
   justify-content: flex-end;
   gap: var(--space-4);
 }
+
+[data-testid="review-list-error"] {
+  color: var(--color-danger);
+}
