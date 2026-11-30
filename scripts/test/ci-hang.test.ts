@@ -11,18 +11,32 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { runChild } from "../run-child.mjs";
-import { guardEnv, guardedNodeArgs } from "./guard-node.ts";
+import { GUARD_REAL_KILL, guardEnv, guardedNodeArgs, signalOwnChild } from "./guard-node.ts";
 import { captureActivity, formatPartial, readServerSnapshot, setReportDir, startActivityLoop, writeRunning, writeSnapshot } from "../live-report.mjs";
 import LiveReporter, { resetLiveReporter } from "../vitest-live-reporter.mjs";
 
 const ROOT = resolve(__dirname, "../..");
 const dirs: string[] = [];
 type Tracked = { pid?: number; groupLeader?: boolean; kill: (signal: NodeJS.Signals) => boolean };
-const kids: { pid?: number; kill: (s: NodeJS.Signals) => boolean }[] = [];
+type LiveKid = { pid?: number; kill: (signal: NodeJS.Signals) => boolean };
+const kids: { child: LiveKid; groupLeader: boolean }[] = [];
+
+function trackKid(child: LiveKid, groupLeader = false) {
+  kids.push({ child, groupLeader });
+}
+
+function trackedKids(): Tracked[] {
+  return kids.splice(0).map((k) => ({
+    pid: k.child.pid,
+    groupLeader: k.groupLeader,
+    kill: (signal: NodeJS.Signals) => k.child.kill(signal),
+  }));
+}
 
 function signalTracked(list: Tracked[], kill: (pid: number, signal: NodeJS.Signals) => void) {
   for (const k of list) {
-    if (k.pid) { try { kill(-k.pid, "SIGKILL"); } catch { /* 程序群組已結束 */ } }
+    if (!k.pid) continue;
+    try { kill(k.groupLeader ? -k.pid : k.pid, "SIGKILL"); } catch { /* 已結束 */ }
     try { k.kill("SIGKILL"); } catch { /* 已結束 */ }
   }
 }
@@ -30,10 +44,7 @@ function signalTracked(list: Tracked[], kill: (pid: number, signal: NodeJS.Signa
 afterEach(() => {
   resetLiveReporter();
   setReportDir("reports");
-  for (const k of kids.splice(0)) {
-    if (k.pid) { try { process.kill(-k.pid, "SIGKILL"); } catch { /* 程序群組已結束 */ } }
-    try { k.kill("SIGKILL"); } catch { /* 已結束 */ }
-  }
+  signalTracked(trackedKids(), signalOwnChild);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -46,6 +57,16 @@ async function waitUntil(fn: () => boolean, ms: number) {
   return false;
 }
 
+function withWorkerExec(config: string): string {
+  const execArgv = JSON.stringify(["--require", GUARD_REAL_KILL]);
+  return config.replace("test: {", `test: { execArgv: ${execArgv}, `);
+}
+
+function spawnVitest(vitestWorkerArgs: string[], env: NodeJS.ProcessEnv) {
+  // 主行程不預載 guard，vitest pool 才殺得掉 worker。guard 在 config 的 execArgv。
+  return spawnSync(process.execPath, vitestWorkerArgs, { encoding: "utf8", env, cwd: ROOT });
+}
+
 const DRAIN_BYTES = 128 * 1024;
 const LOGGER = `const chunk = Buffer.alloc(1024, 97); let left = 128;
 function write(){ while (left > 0) { left -= 1; if (!process.stderr.write(Buffer.from(chunk))) { process.stderr.once("drain", write); return; } } process.stderr.end(); }
@@ -56,7 +77,7 @@ const sleeperUntil = (flag: string) => `const fs=require("fs"); const f=${JSON.s
 it("子行程執行期間仍排空其他 stderr，寫滿管道也不會堵住", async () => {
   const flag = join(scratch(), "drained");
   const logger = spawn(process.execPath, guardedNodeArgs(["-e", LOGGER]), { stdio: ["ignore", "ignore", "pipe"] });
-  kids.push(logger);
+  trackKid(logger);
   if (!logger.stderr) throw new Error("logger stderr missing");
   let bytes = 0;
   logger.stderr.on("data", (c: Buffer) => { bytes += c.length; if (bytes >= DRAIN_BYTES) writeFileSync(flag, "1"); });
@@ -104,9 +125,9 @@ writeRunning(${JSON.stringify(dir)}, ["apps/control-api/test/judge-tick.test.ts 
 setInterval(() => {}, 1000);
 `);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
-  kids.push(child);
+  trackKid(child);
   await waitUntil(() => existsSync(join(dir, "vitest-live.json")), 2000);
-  child.kill("SIGTERM");
+  signalOwnChild(child.pid!, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(3000).then(() => "timeout")]);
   expect(exit).toBe(143);
   expect(text(join(dir, "vitest-live.json"))).toContain("卡住的測試");
@@ -139,9 +160,9 @@ writeFileSync(${JSON.stringify(ready)}, "1");
 setInterval(() => {}, 1000);
 `);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
-  kids.push(child);
+  trackKid(child);
   expect(await waitUntil(() => existsSync(ready), 2000)).toBe(true);
-  child.kill("SIGTERM");
+  signalOwnChild(child.pid!, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(4000).then(() => "timeout")]);
   expect(exit).toBe(143);
 });
@@ -171,7 +192,7 @@ it("週期快照的計時器不留住行程", async () => {
 startActivityLoop(${JSON.stringify(dir)}, async () => ({ activity: [], locks: [] }));
 `);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
-  kids.push(child);
+  trackKid(child);
   const exited = await Promise.race([once(child, "exit").then(() => true), delay(2000).then(() => false)]);
   expect(exited).toBe(true);
 });
@@ -229,9 +250,9 @@ writeFileSync(${JSON.stringify(ready)}, "1");
 setInterval(() => {}, 1000);
 `);
   const child = spawn(process.execPath, guardedNodeArgs([childPath]), { stdio: "ignore" });
-  kids.push(child);
+  trackKid(child);
   expect(await waitUntil(() => existsSync(ready), 2000)).toBe(true);
-  child.kill("SIGTERM");
+  signalOwnChild(child.pid!, "SIGTERM");
   expect(await Promise.race([once(child, "exit").then(() => true), delay(3000).then(() => false)])).toBe(true);
   const live = text(join(dir, "pg-live.json"));
   expect(live).toContain("kept-row");
@@ -265,11 +286,11 @@ it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", a
   const child = spawn(process.execPath, guardedNodeArgs([resolve(ROOT, "scripts/with-pg.mjs"), process.execPath, script]), {
     cwd: ROOT, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
-  kids.push(child);
+  trackKid(child, true);
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", () => {});
   expect(await waitUntil(() => existsSync(ready), 20000)).toBe(true);
-  process.kill(-child.pid!, "SIGTERM");
+  signalOwnChild(-child.pid!, "SIGTERM");
   const exit = await Promise.race([once(child, "exit").then(([code]) => code), delay(8000).then(() => "timeout")]);
   expect(exit).toBe(143);
   expect(text(snap)).toBe("ok");
@@ -303,12 +324,12 @@ function pidsMentioning(token: string): string[] {
 type KillFn = (pid: number, signal?: NodeJS.Signals | number) => void;
 
 function killPid(pid: number, kill: KillFn = process.kill) {
-  try { kill(-pid, "SIGKILL"); } catch {
-    try { kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
-  }
+  try { kill(-pid, 0); } catch { return; }
+  kill(-pid, "SIGKILL");
 }
 
-it.fails("afterEach 只對自己建立的 group leader 送群組信號", () => {
+// 實作後 it.fails 已改回 it()。非 group leader 送單一 pid。
+it("afterEach 只對自己建立的 group leader 送群組信號", () => {
   const calls: number[] = [];
   signalTracked([
     { pid: 10, groupLeader: false, kill: () => true },
@@ -317,7 +338,8 @@ it.fails("afterEach 只對自己建立的 group leader 送群組信號", () => {
   expect(calls).toEqual([10, -20]);
 });
 
-it.fails("afterEach 用 signalTracked，detached 子程序才標成 group leader", () => {
+// 實作後 it.fails 已改回 it()。afterEach 走 signalTracked，detached 才是 group leader。
+it("afterEach 用 signalTracked，detached 子程序才標成 group leader", () => {
   const src = readFileSync(resolve(__dirname, "ci-hang.test.ts"), "utf8");
   const wired = "signalTracked(trackedKids(), signalOwnChild)";
   expect(src.split(wired).length).toBe(3);
@@ -325,7 +347,8 @@ it.fails("afterEach 用 signalTracked，detached 子程序才標成 group leader
   expect(src.match(/detached:\s+true/g)?.length).toBe(3);
 });
 
-it.fails("killPid 群組殺失敗時不退回單一 pid", () => {
+// 實作後 it.fails 已改回 it()。群組殺失敗就丟出，不退回殺單一 pid。
+it("killPid 群組殺失敗時不退回單一 pid", () => {
   const calls: Array<[number, NodeJS.Signals | number | undefined]> = [];
   const kill: KillFn = (pid, signal) => {
     calls.push([pid, signal]);
@@ -362,7 +385,7 @@ it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => 
   const child = spawn(process.execPath, guardedNodeArgs([resolve(ROOT, "scripts/with-pg.mjs"), process.execPath, script]), {
     cwd: ROOT, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
-  kids.push(child);
+  trackKid(child, true);
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", () => {});
   let token = "";
@@ -375,14 +398,14 @@ it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => 
     postmaster = Number(readFileSync(join(base, token, "data", "postmaster.pid"), "utf8").split("\n")[0]);
     expect(postmaster).toBeGreaterThan(0);
     expect(pidAlive(postmaster)).toBe(true);
-    process.kill(child.pid!, "SIGKILL");
+    signalOwnChild(child.pid!, "SIGKILL");
     const cleaned = await waitUntil(() => {
       const left = readdirSync(base).filter((name) => name.startsWith("sd-pg-"));
       return left.length === 0 && !pidAlive(postmaster) && pidsMentioning(token).length === 0;
     }, 3000);
     expect(cleaned).toBe(true);
   } finally {
-    if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch { /* 群組已結束 */ } }
+    if (child.pid) { try { signalOwnChild(-child.pid, "SIGKILL"); } catch { /* 群組已結束 */ } }
     killPostmaster(base);
   }
 });
@@ -673,14 +696,14 @@ function unhandledFixture() {
   const root = mkdtempSync(join(ROOT, "reports", "unhandled-"));
   dirs.push(root);
   writeFileSync(join(root, "leak.test.ts"), "import { expect, it } from \"vitest\";\nit(\"ok\", () => { expect(1).toBe(1); });\nPromise.reject(new Error(\"boom-top\"));\n");
-  writeFileSync(join(root, "vitest.config.ts"), "import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"leak.test.ts\"], watch: false, fileParallelism: false } });\n");
+  writeFileSync(join(root, "vitest.config.ts"), withWorkerExec("import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"leak.test.ts\"], watch: false, fileParallelism: false } });\n"));
   const countFile = join(root, "live", "unhandled.json");
   const json = join(root, "out.json");
   const started = Date.now();
-  const r = spawnSync(process.execPath, guardedNodeArgs([
+  const r = spawnVitest([
     resolve(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", root, "--config", join(root, "vitest.config.ts"),
     "--reporter=json", `--reporter=${resolve(__dirname, "../vitest-live-reporter.mjs")}`, `--outputFile=${json}`,
-  ]), { encoding: "utf8", env: { ...process.env, LIVE_REPORT_DIR: join(root, "live"), UNHANDLED_REPORT: countFile }, cwd: ROOT });
+  ], { ...process.env, LIVE_REPORT_DIR: join(root, "live"), UNHANDLED_REPORT: countFile });
   return { r, json, countFile, started };
 }
 
@@ -1070,12 +1093,14 @@ it("停不住的 postmaster 會在時限內收到 SIGKILL", async () => {
 it("SIGSTOP 的 postmaster 在 5 秒內被程序群組 SIGKILL", async () => {
   const mod = await import("../pg-lifecycle.mjs");
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setInterval(() => {}, 1000)"]), { detached: true, stdio: "ignore" });
-  kids.push(child);
+  trackKid(child, true);
   await once(child, "spawn");
   const exit = once(child, "exit");
-  process.kill(child.pid!, "SIGSTOP");
+  signalOwnChild(child.pid!, "SIGSTOP");
   const started = Date.now();
-  await mod.stopWithin(() => new Promise(() => {}), child.pid);
+  await mod.stopWithin(() => new Promise(() => {}), child.pid, mod.STOP_MS, (pid: number, sig: NodeJS.Signals | number) => {
+    signalOwnChild(pid, sig);
+  });
   const elapsed = Date.now() - started;
   expect(elapsed).toBeLessThan(8000);
   expect(elapsed).toBeGreaterThan(4000);
@@ -1109,7 +1134,7 @@ function writeFlakyProject(hook: boolean | string, coverageDir = "cov") {
   writeFileSync(join(root, "flaky.test.ts"), `import { ${imports} } from "vitest";\nimport { covered } from "./covered";\nit("steady", () => { expect(covered(0)).toBe(1); });\nit("case", () => { expect(covered(1)).toBe(process.env.ROUND === "1" ? 1 : 2); });\n${hookLine}`);
   const cov = JSON.stringify(join(root, coverageDir));
   const configPath = JSON.stringify(join(ROOT, "vitest.config.ts"));
-  writeFileSync(join(root, "vitest.config.ts"), `import { defineConfig } from "vitest/config";\nimport rootConfig from ${configPath};\nconst base = rootConfig.test.coverage;\nexport default defineConfig({ test: { include: ["flaky.test.ts"], watch: false, fileParallelism: false,\n  coverage: { ...base, include: ["covered.ts"], reportsDirectory: ${cov}, reporter: ["json-summary"] } } });\n`);
+  writeFileSync(join(root, "vitest.config.ts"), withWorkerExec(`import { defineConfig } from "vitest/config";\nimport rootConfig from ${configPath};\nconst base = rootConfig.test.coverage;\nexport default defineConfig({ test: { include: ["flaky.test.ts"], watch: false, fileParallelism: false,\n  coverage: { ...base, include: ["covered.ts"], reportsDirectory: ${cov}, reporter: ["json-summary"] } } });\n`));
   return root;
 }
 
@@ -1118,7 +1143,7 @@ function runFixture(root: string, env: Record<string, string>, outName: string, 
   const args = [resolve(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", root, "--config", join(root, "vitest.config.ts")];
   if (coverage) args.push("--coverage");
   args.push("--reporter=json", `--outputFile=${json}`);
-  const r = spawnSync(process.execPath, guardedNodeArgs(args), { encoding: "utf8", env: { ...process.env, ...env, LIVE_REPORT_DIR: join(root, "live") }, cwd: ROOT });
+  const r = spawnVitest(args, { ...process.env, ...env, LIVE_REPORT_DIR: join(root, "live") });
   return { r, json };
 }
 
@@ -1180,17 +1205,17 @@ function writeSuiteProbe(source: string) {
   const root = mkdtempSync(join(ROOT, "reports", "suite-"));
   dirs.push(root);
   writeFileSync(join(root, "x.test.ts"), source);
-  writeFileSync(join(root, "vitest.config.ts"), "import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"x.test.ts\"], watch: false, fileParallelism: false } });\n");
+  writeFileSync(join(root, "vitest.config.ts"), withWorkerExec("import { defineConfig } from \"vitest/config\";\nexport default defineConfig({ test: { include: [\"x.test.ts\"], watch: false, fileParallelism: false } });\n"));
   return root;
 }
 
 function runSuiteProbe(root: string) {
   const suiteFile = join(root, "suite.json");
   const json = join(root, "out.json");
-  const r = spawnSync(process.execPath, guardedNodeArgs([
+  const r = spawnVitest([
     resolve(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", root, "--config", join(root, "vitest.config.ts"),
     "--reporter=json", `--reporter=${resolve(__dirname, "../vitest-live-reporter.mjs")}`, `--outputFile=${json}`,
-  ]), { encoding: "utf8", env: { ...process.env, LIVE_REPORT_DIR: join(root, "live"), SUITE_REPORT: suiteFile }, cwd: ROOT });
+  ], { ...process.env, LIVE_REPORT_DIR: join(root, "live"), SUITE_REPORT: suiteFile });
   return { r, json, suiteFile };
 }
 
@@ -1250,14 +1275,10 @@ it("同檔 afterAll 丟空 message，且第 1 輪只有一筆 FLAKY 時，閘門
     const runRound = (round: string) => {
       const json = join(root, `gate-${round}.json`);
       const suiteFile = join(root, `suite-${round}.json`);
-      const r = spawnSync(process.execPath, guardedNodeArgs([
+      const r = spawnVitest([
         resolve(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", root, "--config", join(root, "vitest.config.ts"),
         "--reporter=json", `--reporter=${resolve(__dirname, "../vitest-live-reporter.mjs")}`, `--outputFile=${json}`,
-      ]), {
-        encoding: "utf8",
-        cwd: ROOT,
-        env: { ...process.env, ROUND: round, LIVE_REPORT_DIR: join(root, "live"), SUITE_REPORT: suiteFile, UNHANDLED_REPORT: join(root, `unhandled-${round}.json`) },
-      });
+      ], { ...process.env, ROUND: round, LIVE_REPORT_DIR: join(root, "live"), SUITE_REPORT: suiteFile, UNHANDLED_REPORT: join(root, `unhandled-${round}.json`) });
       return { r, json, suiteFile };
     };
     const first = runRound("1");
@@ -1387,13 +1408,13 @@ it("json reporter 與 live reporter 可同時跑", async () => {
   const dir = mkdtempSync(join(ROOT, "reports", "live-"));
   dirs.push(dir);
   writeFileSync(join(dir, "ok.test.ts"), 'import { expect, it } from "vitest";\nit("活報告", () => { expect(1).toBe(1); });\n');
-  writeFileSync(join(dir, "vitest.config.ts"), 'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ["ok.test.ts"], watch: false, fileParallelism: false } });\n');
+  writeFileSync(join(dir, "vitest.config.ts"), withWorkerExec('import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ["ok.test.ts"], watch: false, fileParallelism: false } });\n'));
   const json = join(dir, "out.json");
   const live = join(dir, "live");
-  const r = spawnSync(process.execPath, guardedNodeArgs([
+  const r = spawnVitest([
     resolve(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", dir, "--config", join(dir, "vitest.config.ts"),
     "--reporter=json", `--reporter=${resolve(__dirname, "../vitest-live-reporter.mjs")}`, `--outputFile=${json}`,
-  ]), { encoding: "utf8", env: { ...process.env, LIVE_REPORT_DIR: live }, cwd: ROOT });
+  ], { ...process.env, LIVE_REPORT_DIR: live });
   expect(r.status, r.stdout + r.stderr).toBe(0);
   expect(text(json)).toContain("活報告");
   expect(text(join(live, "vitest-live.json"))).toContain("\"running\"");

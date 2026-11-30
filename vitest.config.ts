@@ -1,4 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+const GUARD_REAL_KILL = fileURLToPath(new URL("./scripts/test/guard-real-kill.cjs", import.meta.url));
 
 // 核心邏輯覆蓋率清單（契約、回放、簽名、授權）。路徑不存在時不計；程式出現即納入 70% 門檻。
 // 之後加 packages/gate（回放）、簽名等，在此擴充。
@@ -23,6 +26,7 @@ export const CORE_COVERAGE_INCLUDE = [
 const E2E = ["**/e2e/**", "**/*.e2e.*", "**/node_modules/**", "**/dist/**"];
 export default defineConfig({
   test: {
+    execArgv: ["--require", GUARD_REAL_KILL],
     passWithNoTests: false,
     projects: [
       { extends: true, test: { name: "node", environment: "node", exclude: [...E2E, "packages/flow-store/**"], testTimeout: 60_000, hookTimeout: 60_000, // 與 apps/control-api/vitest.config.ts 一致（Postgres 啟動）

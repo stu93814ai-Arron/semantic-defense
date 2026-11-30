@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { writeFileSync } from "node:fs";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,11 +12,28 @@ const CN = "webhook.test";
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), "helpers", "send-webhook-once.mjs");
 const GUARD_REAL_KILL = join(dirname(fileURLToPath(import.meta.url)), "../../../scripts/test/guard-real-kill.cjs");
 
+function signalOwnChild(pid: number, signal: NodeJS.Signals): void {
+  let ppid = 0;
+  try {
+    // pid 是這個測試剛派生子程序的數字。
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- /proc/<pid> 只讀自己的子程序
+    const status = readFileSync(`/proc/${pid}/status`, "utf8");
+    ppid = Number(status.match(/^PPid:\s+(\d+)/m)?.[1]);
+  } catch { /* 已結束 */ }
+  if (ppid !== process.pid) return;
+  const fn = Reflect.get(globalThis, Symbol.for("semantic-defense.realKill")) as
+    ((target: number, sig: NodeJS.Signals) => boolean) | undefined;
+  if (typeof fn === "function") fn(pid, signal);
+}
+
 function spawnWebhook(env: NodeJS.ProcessEnv): Promise<{ status: number | null }> {
   const register = join(dirname(fileURLToPath(import.meta.url)), "helpers", "register-ts.mjs");
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ["--require", GUARD_REAL_KILL, "--experimental-transform-types", "--import", register, CHILD], { env });
-    const t = setTimeout(() => { child.kill("SIGTERM"); }, 15_000);
+    const t = setTimeout(() => {
+      if (!child.pid) return;
+      try { signalOwnChild(child.pid, "SIGTERM"); } catch { /* 已結束 */ }
+    }, 15_000);
     child.on("exit", (status) => { clearTimeout(t); resolve({ status }); });
   });
 }

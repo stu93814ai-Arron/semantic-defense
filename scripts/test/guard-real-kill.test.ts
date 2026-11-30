@@ -238,7 +238,8 @@ const BYPASS = [
   "}));",
 ].join("\n");
 
-it.fails("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給底層", () => {
+// 實作後 it.fails 已改回 it()。process._kill 與 child.kill 非 0 信號拒絕，signal 0 交給底層。
+it("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給底層", () => {
   const pid = absentPid();
   withKillStub((dir) => {
     const got = spawnGuarded(dir, "", BYPASS, String(pid));
@@ -260,7 +261,8 @@ it.fails("process._kill 與 child.kill 擋下非 0 信號，signal 0 仍交給�
   });
 });
 
-it.fails("vitest worker 拒絕對別的 pid 送 SIGKILL", () => {
+// 實作後 it.fails 已改回 it()。vitest worker 以 execArgv 預載同一個 hook。
+it("vitest worker 拒絕對別的 pid 送 SIGKILL", () => {
   const pid = absentPid();
   let message = "sent";
   try { process.kill(pid, "SIGKILL"); } catch (err) { message = err instanceof Error ? err.message : String(err); }
@@ -285,6 +287,7 @@ function nodeMiss(source: string, file: string): string[] {
   for (const match of source.matchAll(re)) {
     const head = match[1] ?? "";
     if (head.includes("guardedNodeArgs") || head.includes("guard-real-kill.cjs") || head.includes("GUARD_REAL_KILL")) continue;
+    if (head.includes("vitestWorkerArgs") && source.includes("execArgv:") && source.includes("GUARD_REAL_KILL")) continue;
     hits.push(`${file}: ${head.slice(0, 60).replace(/\s+/g, " ")}`);
   }
   return hits;
@@ -299,14 +302,67 @@ function bashMiss(source: string, file: string): string[] {
   return hits;
 }
 
+function hasGuard(head: string): boolean {
+  return head.includes("guardedNodeArgs")
+    || head.includes("guard-real-kill.cjs")
+    || head.includes("GUARD_REAL_KILL")
+    || head.includes("guardEnv");
+}
+
+function missTag(raw: string): string {
+  if (raw === "exec") return "bare-exec";
+  if (raw.startsWith("execa")) return "execa";
+  return raw;
+}
+
+function commandMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const execaName = "exec" + "a";
+  const re = new RegExp(`(?<!\\.)\\b(execSync|${execaName}(?:\\.sync)?|exec)\\s*\\(`, "g");
+  for (const match of source.matchAll(re)) {
+    const at = match.index ?? 0;
+    if (hasGuard(source.slice(at, at + 120))) continue;
+    hits.push(`${file}: miss:${missTag(match[1] ?? "")}`);
+  }
+  return hits;
+}
+
+function variableSpawnMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /\b(spawnSync|spawn)\(\s*([A-Za-z_$][\w$]*)\s*,/g;
+  for (const match of source.matchAll(re)) {
+    if (match[2] === "process") continue;
+    const at = match.index ?? 0;
+    if (hasGuard(source.slice(at, at + 160))) continue;
+    hits.push(`${file}: miss:spawn-var`);
+  }
+  return hits;
+}
+
+function childKillMiss(source: string, file: string): string[] {
+  if (hasGuard(source)) return [];
+  const hits: string[] = [];
+  for (const match of source.matchAll(/(?<!process)\.kill\s*\(/g)) {
+    if (match.index !== undefined) hits.push(`${file}: miss:child.kill`);
+  }
+  return hits;
+}
+
+function fileMisses(source: string, file: string): string[] {
+  return [
+    ...nodeMiss(source, file),
+    ...bashMiss(source, file),
+    ...commandMiss(source, file),
+    ...variableSpawnMiss(source, file),
+    ...childKillMiss(source, file),
+  ];
+}
+
 function unguarded(): string[] {
   const files: string[] = [];
   listTests(ROOT, files);
   const hits: string[] = [];
-  for (const file of files) {
-    const source = readFileSync(file, "utf8");
-    hits.push(...nodeMiss(source, file), ...bashMiss(source, file));
-  }
+  for (const file of files) hits.push(...fileMisses(readFileSync(file, "utf8"), file));
   return hits;
 }
 
@@ -326,7 +382,8 @@ it("掃描會抓到刻意未掛 guard 的固定樣本", () => {
   expect(hits.some((hit) => hit.endsWith(": bash"))).toBe(true);
 });
 
-it.fails("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
+// 實作後 it.fails 已改回 it()。掃描補上 exec、execSync、execa、變數 spawn 與 child.kill。
+it("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
   const hits = fixtureHits().join("\n");
   for (const tag of ["miss:bare-exec", "miss:execSync", "miss:execa", "miss:spawn-var", "miss:child.kill"]) {
     expect(hits, tag).toContain(tag);
