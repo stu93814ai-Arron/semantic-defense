@@ -208,6 +208,30 @@ describe("BlacklistReviewPage busyId 逐列鎖定", () => {
   });
 });
 
+describe("BlacklistReviewPage K5：已取消（cancelled）的舊重整結果", () => {
+  it("較早的重整晚回來（失敗）時被丟棄，不覆蓋較新的清單與訊息", async () => {
+    const B = "22222222-2222-4222-8222-222222222222";
+    let releaseStale!: () => void;
+    const stale = new Promise<AdminApiErr>((resolve) => {
+      releaseStale = () => resolve(apiErr("client_error", "stale-list-error-fixture", 400));
+    });
+    listPending
+      .mockResolvedValueOnce({ ok: true, value: [item(), item({ case_id: B })] })
+      .mockImplementationOnce(() => stale)
+      .mockResolvedValueOnce({ ok: true, value: [] });
+    await renderReview();
+    fireEvent.click(screen.getByTestId(`approve-${CASE}`));
+    await waitFor(() => expect(listPending).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByTestId(`approve-${B}`));
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeTruthy());
+    releaseStale();
+    await stale;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByTestId("empty-state")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("stale-list-error-fixture");
+  });
+});
+
 describe("BlacklistReviewPage 決策訊息", () => {
   // 實作後 it.fails 已改回 it()。重整完成後「已核准」與 409 後端原文仍在。
   it("核准後清單重整完成仍顯示已核准", async () => {
