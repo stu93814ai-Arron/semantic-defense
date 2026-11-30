@@ -26,6 +26,28 @@ function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
+function cleanupSleep(pid: number | undefined, kill?: (pid: number, signal: NodeJS.Signals) => void): void {
+  void kill;
+  if (!pid) return;
+  try { process.kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
+}
+
+it.fails("sleep cleanup 走注入的 kill", () => {
+  const injected: Array<[number, string]> = [];
+  const viaProcess: string[] = [];
+  const real = process.kill;
+  process.kill = ((pid: number, signal?: NodeJS.Signals | number) => {
+    viaProcess.push(`${pid}:${String(signal)}`);
+  }) as typeof process.kill;
+  try {
+    cleanupSleep(4242, (pid, signal) => { injected.push([pid, String(signal)]); });
+    expect(viaProcess).toEqual([]);
+    expect(injected).toEqual([[4242, "SIGKILL"]]);
+  } finally {
+    process.kill = real;
+  }
+});
+
 function hookEnv(log: string): NodeJS.ProcessEnv {
   const env = { ...process.env, KILL_LOG: log };
   delete env.NODE_OPTIONS;
