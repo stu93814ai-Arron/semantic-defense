@@ -1,6 +1,6 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試夾具：路徑來自 mkdtemp */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -173,6 +173,7 @@ type ReapOutcome = { kills: KillCall[]; error: string | null };
 type ReapHooks = {
   cmdline?: (pid: number) => Buffer | null;
   pgid?: (pid: number) => number | null;
+  stat?: (pid: number) => string | null;
 };
 
 function postgresArgv(argv0: string, dataDir: string): Buffer {
@@ -338,4 +339,278 @@ it("symlink 目錄只解除連結，不刪目標內容，也不殺程序", () =>
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+const LEADER = 4242;
+
+function procStat(pgid: number, start: string, pid = LEADER): string {
+  const head = ["S", "1", String(pgid)];
+  const mid = Array.from({ length: 16 }, () => "0");
+  return `${pid} (post gres) ${[...head, ...mid, start].join(" ")}`;
+}
+
+function withBase(body: (base: string) => void): void {
+  const base = mkdtempSync(join(tmpdir(), "sd-reaper-"));
+  try { body(base); } finally { rmSync(base, { recursive: true, force: true }); }
+}
+
+function ours(base: string, name: string, pid = LEADER): string {
+  const dir = join(base, name);
+  writePid(dir, `${pid}\n`);
+  return dir;
+}
+
+function expectGroup(got: ReapOutcome, pid = LEADER): void {
+  expect(got.error).toBeNull();
+  expect(got.kills).toEqual([[-pid, "SIGKILL"]]);
+}
+
+function ownCmd(dir: string): Buffer {
+  return postgresArgv("postgres", join(dir, "data"));
+}
+
+// 實作後 it.fails 改回 it()。現行程式忽略 stat，仍會殺。
+it.fails("stat 的 starttime 前後不一致就不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "flip");
+    let n = 0;
+    const got = reapKills(dir, {
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+      stat: () => procStat(LEADER, n++ === 0 ? "100" : "200"),
+    });
+    expectNoSignal(got, "flip");
+  });
+});
+
+// 實作後 it.fails 改回 it()。stat 失敗時現行程式仍依 pgid 殺。
+it.fails("stat 讀不到或讀取丟錯就不呼叫 kill", () => {
+  withBase((base) => {
+    const missing = ours(base, "none");
+    const blew = ours(base, "throw");
+    const none = reapKills(missing, { cmdline: () => ownCmd(missing), pgid: () => LEADER, stat: () => null });
+    const thrown = reapKills(blew, {
+      cmdline: () => ownCmd(blew),
+      pgid: () => LEADER,
+      stat: () => { throw new Error("stat unreadable"); },
+    });
+    const bad = [none, thrown].filter((got) => got.kills.length > 0 || (got.error ?? "").includes("refusing"));
+    expect(bad).toEqual([]);
+  });
+});
+
+// 實作後 it.fails 改回 it()。現行程式不看 stat，pgid hook 為 50 時改殺單一 pid。
+it.fails("starttime 穩定且 cmdline 是我們的 postgres 時，只殺該程序群", () => {
+  withBase((base) => {
+    const dir = ours(base, "stable");
+    expectGroup(reapKills(dir, {
+      cmdline: () => ownCmd(dir),
+      pgid: () => 50,
+      stat: () => procStat(LEADER, "100"),
+    }));
+  });
+});
+
+// 實作後 it.fails 改回 it()。兩次 pgid 不一致仍被 pgid hook 殺整群。
+it.fails("兩次 stat 的 pgid 不一致時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "pgid-flip");
+    let n = 0;
+    const got = reapKills(dir, {
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+      stat: () => procStat(n++ === 0 ? LEADER : 50, "100"),
+    });
+    expectNoSignal(got, "pgid-flip");
+  });
+});
+
+it("真實程序群首領的 starttime 沒變時，注入的 kill 只收到該負 pid", () => {
+  withBase((base) => {
+    const child = spawn("sleep", ["30"], { detached: true, stdio: "ignore" });
+    const pid = child.pid ?? 0;
+    const dir = ours(base, "live", pid);
+    try {
+      const got = reapKills(dir, { cmdline: () => ownCmd(dir) });
+      expect(pid).toBeGreaterThan(1);
+      expectGroup(got, pid);
+      expect(pidAlive(pid)).toBe(true);
+    } finally {
+      stopChild(child, "SIGKILL");
+    }
+  });
+});
+
+// 實作後 it.fails 改回 it()。resolve 不看 symlink，自連會被當成同一路徑而殺掉。
+it.fails("資料目錄無法 realpath 時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "loop");
+    const got = reapKills(dir, {
+      cmdline: () => {
+        const data = join(dir, "data");
+        renameSync(data, join(dir, "saved"));
+        symlinkSync(data, data);
+        return postgresArgv("postgres", data);
+      },
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "loop");
+  });
+});
+
+// 實作後 it.fails 改回 it()。resolve 不跟隨 symlink，現在不會殺。
+it.fails("-D 經 symlink 指到我們的資料目錄時仍殺該程序群", () => {
+  withBase((base) => {
+    const dir = ours(base, "real");
+    const link = join(base, "via");
+    symlinkSync(join(dir, "data"), link);
+    expectGroup(reapKills(dir, { cmdline: () => postgresArgv("postgres", link), pgid: () => LEADER }));
+  });
+});
+
+// 實作後 it.fails 改回 it()。readFileSync 會跟隨 symlink。
+it.fails("postmaster.pid 是 symlink 時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "sym");
+    const file = join(dir, "data", "postmaster.pid");
+    const held = join(dir, "data", "pid.txt");
+    renameSync(file, held);
+    symlinkSync(held, file);
+    expectNoSignal(reapKills(dir, { cmdline: () => ownCmd(dir), pgid: () => LEADER }), "symlink");
+  });
+});
+
+// 實作後 it.fails 改回 it()。data 指到目錄外時，現行程式仍讀 pid 並殺。
+it.fails("postmaster.pid 不在預期目錄內時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = join(base, "ours");
+    mkdirSync(dir);
+    const outside = ours(base, "out");
+    symlinkSync(join(outside, "data"), join(dir, "data"));
+    expectNoSignal(reapKills(dir, { cmdline: () => ownCmd(dir), pgid: () => LEADER }), "outside");
+  });
+});
+
+// 實作後 it.fails 改回 it()。目錄會讓 readFileSync 丟 EISDIR。
+it.fails("postmaster.pid 不是一般檔案時不呼叫 kill，也不丟錯", () => {
+  withBase((base) => {
+    const dir = ours(base, "dirfile");
+    rmSync(join(dir, "data", "postmaster.pid"));
+    mkdirSync(join(dir, "data", "postmaster.pid"));
+    const got = reapKills(dir, { cmdline: () => ownCmd(dir), pgid: () => LEADER });
+    expect(got.error).toBeNull();
+    expect(got.kills).toEqual([]);
+  });
+});
+
+it("一般檔 postmaster.pid 且 -D 就是資料目錄時，仍殺該程序群", () => {
+  withBase((base) => {
+    const dir = ours(base, "plain");
+    expectGroup(reapKills(dir, { cmdline: () => ownCmd(dir), pgid: () => LEADER }));
+  });
+});
+
+// 實作後 it.fails 改回 it()。pgid hook 仍是首領，現行程式會殺整群。
+it.fails("pgid 不等於已驗證的 pid 時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "member");
+    const got = reapKills(dir, {
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+      stat: () => procStat(50, "100"),
+    });
+    expectNoSignal(got, "member");
+  });
+});
+
+// 實作後 it.fails 改回 it()。群組殺丟錯後會再殺正的 pid。
+it.fails("程序群殺失敗時不退回單一 pid 或廣播", () => {
+  withBase((base) => {
+    const dir = ours(base, "fallback");
+    const kills: KillCall[] = [];
+    let error: string | null = null;
+    try {
+      guardRealKill(() => {
+        reapDir(dir, {
+          kill: (pid: number, sig: string) => {
+            kills.push([pid, String(sig)]);
+            if (pid < 0) throw new Error("group-fail");
+          },
+          cmdline: () => ownCmd(dir),
+          pgid: () => LEADER,
+          stat: () => procStat(LEADER, "100"),
+        });
+      });
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+    expect(error).toBeNull();
+    expect(kills).toEqual([[-LEADER, "SIGKILL"]]);
+  });
+});
+
+// 實作後 it.fails 改回 it()。現行程式只看第一個 -D。
+it.fails("多個不同的 -D 時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "multi");
+    const other = join(base, "other");
+    mkdirSync(other);
+    const data = join(dir, "data");
+    const got = reapKills(dir, {
+      cmdline: () => Buffer.from(`postgres\0-D\0${data}\0-D\0${other}\0`),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "first-ours");
+  });
+});
+
+it("前一個 -D 指向別處、最後一個才是我們的目錄時也不殺", () => {
+  withBase((base) => {
+    const dir = ours(base, "last");
+    const other = join(base, "other");
+    mkdirSync(other);
+    const data = join(dir, "data");
+    const got = reapKills(dir, {
+      cmdline: () => Buffer.from(`postgres\0-D\0${other}\0-D\0${data}\0`),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "last-ours");
+  });
+});
+
+it("-D 重複且 realpath 相同時仍殺該程序群", () => {
+  withBase((base) => {
+    const dir = ours(base, "same");
+    const link = join(base, "link");
+    symlinkSync(join(dir, "data"), link);
+    const data = join(dir, "data");
+    expectGroup(reapKills(dir, {
+      cmdline: () => Buffer.from(`postgres\0-D\0${data}\0-D\0${link}\0`),
+      pgid: () => LEADER,
+    }));
+  });
+});
+
+// 實作後 it.fails 改回 it()。第一個 -D 已夠，後面的懸空 -D 被忽略。
+it.fails("懸空的 -D 沒有路徑時不呼叫 kill", () => {
+  withBase((base) => {
+    const dir = ours(base, "dangling");
+    const data = join(dir, "data");
+    const got = reapKills(dir, {
+      cmdline: () => Buffer.from(`postgres\0-D\0${data}\0-D\0`),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "dangling");
+  });
+});
+
+it("-D 跟路徑寫在同一個參數、且就是資料目錄時，仍殺該程序群", () => {
+  withBase((base) => {
+    const dir = ours(base, "attached");
+    const data = join(dir, "data");
+    expectGroup(reapKills(dir, {
+      cmdline: () => Buffer.from(`postgres\0-D${data}\0`),
+      pgid: () => LEADER,
+    }));
+  });
 });
