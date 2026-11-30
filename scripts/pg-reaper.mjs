@@ -1,7 +1,11 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 目錄是 with-pg 剛建立的暫存路徑 */
-import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { closeSync, constants, lstatSync, openSync, readFileSync, readSync, realpathSync, rmSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
+const PID_NAME = "postmaster.pid";
+// Node 22 沒有 pidfd_open。O_NOFOLLOW 擋最終元件是連結；O_NONBLOCK 避免途中被換成 fifo 時卡住。
+const READ_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_CLOEXEC | constants.O_NONBLOCK;
 
 /** 只接受大於 1 的十進位整數。0、1、負數、小數、空白都不是 postmaster。 */
 export function postmasterPid(text) {
@@ -11,35 +15,125 @@ export function postmasterPid(text) {
   return pid > 1 ? pid : null;
 }
 
-function pointedData(argv) {
-  let nextIsData = false;
+function collectDataArgs(argv) {
+  const found = [];
+  let next = false;
   for (const arg of argv) {
-    if (nextIsData) return arg;
-    if (arg === "-D") { nextIsData = true; continue; }
-    if (arg.startsWith("-D") && arg.length > 2) return arg.slice(2);
+    if (next) { found.push(arg); next = false; continue; }
+    if (arg === "-D") { next = true; continue; }
+    if (arg.startsWith("-D") && arg.length > 2) found.push(arg.slice(2));
   }
-  return "";
+  return next ? null : found;
 }
 
-function isOurPostmaster(pid, dir, cmdline) {
+function canonicalData(paths, realpath) {
+  let only = "";
+  for (const p of paths) {
+    if (!p) return "";
+    let resolved = "";
+    try { resolved = realpath(p); } catch { return ""; }
+    if (!only) only = resolved;
+    else if (resolved !== only) return "";
+  }
+  return only;
+}
+
+function isPostgresBin(bin) {
+  return bin === "postgres" || bin.endsWith("/postgres");
+}
+
+function isOurPostmaster(pid, dir, cmdline, realpath) {
   const raw = cmdline(pid);
   if (!raw) return false;
   const argv = String(raw).split("\0").filter(Boolean);
-  const bin = argv[0] ?? "";
-  if (bin !== "postgres" && !bin.endsWith("/postgres")) return false;
-  const pointed = pointedData(argv);
-  return pointed !== "" && resolve(pointed) === resolve(dir, "data");
+  if (!isPostgresBin(argv[0] ?? "")) return false;
+  const args = collectDataArgs(argv);
+  if (!args) return false;
+  const pointed = canonicalData(args, realpath);
+  if (!pointed) return false;
+  try { return pointed === realpath(join(dir, "data")); } catch { return false; }
 }
 
-function readPgid(pid) {
+function regularFile(path) {
   try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    const rest = stat.slice(stat.lastIndexOf(")") + 2).trim().split(/\s+/);
-    const pgid = Number(rest[2]);
-    return Number.isInteger(pgid) ? pgid : null;
-  } catch {
-    return null;
-  }
+    const st = lstatSync(path);
+    return st.isFile() === true && st.isSymbolicLink() === false;
+  } catch { return false; }
+}
+
+function closeFd(fd) {
+  if (fd === null) return;
+  try { closeSync(fd); } catch { /* 已關 */ }
+}
+
+function readPidText(path, expected) {
+  let fd = null;
+  try {
+    fd = openSync(path, READ_FLAGS);
+    if (realpathSync(`/proc/self/fd/${fd}`) !== expected) return null;
+    const buf = Buffer.alloc(64);
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    return buf.toString("utf8", 0, n);
+  } catch { return null; } finally { closeFd(fd); }
+}
+
+function readOwnedPid(dir, realpath) {
+  const pidFile = join(dir, "data", PID_NAME);
+  if (!regularFile(pidFile)) return null;
+  let expected = "";
+  try { expected = join(realpath(dir), "data", PID_NAME); } catch { return null; }
+  let actual = "";
+  try { actual = realpath(pidFile); } catch { return null; }
+  if (actual !== expected) return null;
+  const text = readPidText(pidFile, expected);
+  return text === null ? null : postmasterPid(text);
+}
+
+function defaultStat(pid) {
+  try { return readFileSync(`/proc/${pid}/stat`, "utf8"); } catch { return null; }
+}
+
+function parseProcStat(text) {
+  if (typeof text !== "string") return null;
+  const end = text.lastIndexOf(")");
+  if (end < 1) return null;
+  const rest = text.slice(end + 2).trim().split(/\s+/);
+  const pgid = Number(rest[2]);
+  const start = rest[19];
+  if (!Number.isInteger(pgid)) return null;
+  if (typeof start !== "string" || !/^[0-9]+$/.test(start)) return null;
+  return { pgid, starttime: start };
+}
+
+function readParsed(stat, pid) {
+  try { return parseProcStat(stat(pid)); } catch { return null; }
+}
+
+function synthStat(pid, pgid) {
+  const head = ["S", "1", String(pgid)];
+  const mid = new Array(16).fill("0");
+  return `${pid} (hook) ${[...head, ...mid, "1"].join(" ")}`;
+}
+
+/** 正式路徑讀 /proc。測試只注入 pgid 時，把啟動時間視為不變。有 stat 就以 stat 為準。 */
+function statReader(hooks) {
+  if (typeof hooks.stat === "function") return hooks.stat;
+  if (typeof hooks.pgid !== "function") return defaultStat;
+  return (pid) => {
+    const pgid = hooks.pgid(pid);
+    return Number.isInteger(pgid) ? synthStat(pid, pgid) : null;
+  };
+}
+
+function groupOwned(pid, before, after) {
+  if (!before || !after) return false;
+  if (before.starttime !== after.starttime) return false;
+  return before.pgid === pid && after.pgid === pid;
+}
+
+function signalGroup(kill, pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return;
+  try { kill(-pid, "SIGKILL"); } catch { /* 不退回殺單一 pid，也不廣播 */ }
 }
 
 function defaultKill(pid, sig) { process.kill(pid, sig); }
@@ -48,23 +142,21 @@ function defaultCmdline(pid) {
   try { return readFileSync(`/proc/${pid}/cmdline`); } catch { return null; }
 }
 
-function signalVerified(kill, pid, pgid) {
-  if (pgid === pid) {
-    try { kill(-pid, "SIGKILL"); return; } catch { /* 群組殺不了就只殺已驗證的 pid */ }
-  }
-  try { kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
+function verifiedPostmaster(pid, dir, hooks, realpath) {
+  const cmdline = typeof hooks.cmdline === "function" ? hooks.cmdline : defaultCmdline;
+  try { return isOurPostmaster(pid, dir, cmdline, realpath) === true; } catch { return false; }
 }
 
+// 驗證前後的 starttime 必須相同，且兩次 pgid 都等於 pid。第二次讀完到 kill(2) 仍有窗口。
 function killIfOurs(dir, hooks) {
-  const pidFile = join(dir, "data", "postmaster.pid");
-  if (!existsSync(pidFile)) return;
-  const pid = postmasterPid(readFileSync(pidFile, "utf8"));
+  const pid = readOwnedPid(dir, realpathSync);
   if (pid === null) return;
-  const cmdline = hooks.cmdline ?? defaultCmdline;
-  if (!isOurPostmaster(pid, dir, cmdline)) return;
-  const kill = hooks.kill ?? defaultKill;
-  const pgidOf = hooks.pgid ?? readPgid;
-  signalVerified(kill, pid, pgidOf(pid));
+  const stat = statReader(hooks);
+  const before = readParsed(stat, pid);
+  if (!before || !verifiedPostmaster(pid, dir, hooks, realpathSync)) return;
+  const after = readParsed(stat, pid);
+  if (!groupOwned(pid, before, after)) return;
+  signalGroup(hooks.kill ?? defaultKill, pid);
 }
 
 function unlinkOwn(dir) {
@@ -77,7 +169,7 @@ export function reapDir(dir, hooks = {}) {
   try { st = lstatSync(dir); } catch { return; }
   if (st.isSymbolicLink()) { unlinkOwn(dir); return; }
   if (!st.isDirectory()) return;
-  killIfOurs(dir, hooks);
+  try { killIfOurs(dir, hooks); } catch { /* 驗證過程失敗就不殺 */ }
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* 已消失 */ }
 }
 
