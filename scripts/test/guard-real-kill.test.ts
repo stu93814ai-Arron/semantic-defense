@@ -512,6 +512,16 @@ it("exec 參數結束後的 guard 字樣不算這次呼叫", () => {
   expect(commandMiss(src, "after.ts").join("\n")).toContain("miss:bare-exec");
 });
 
+it.fails("變數 spawn 的 guard 寫在參數 160 字之後仍算有掛", () => {
+  const pad = "y".repeat(180);
+  expect(variableSpawnMiss(`spawn(cmd, ["node", "${pad}", "guard-real-kill.cjs"])`, "long.ts")).toEqual([]);
+});
+
+it.fails("變數 spawn 參數結束後的 guard 字樣不算這次呼叫", () => {
+  const src = "spawn(cmd, [\"node\"]); const mark = \"guard-real-kill.cjs\";";
+  expect(variableSpawnMiss(src, "after.ts").join("\n")).toContain("miss:spawn-var");
+});
+
 it("guardedNodeArgs 與 guardEnv 一定預載 guard-real-kill", async () => {
   const mod = await import("./guard-node.ts");
   expect(mod.guardedNodeArgs(["-e", "0"]).slice(0, 2)).toEqual(["--require", GUARD]);

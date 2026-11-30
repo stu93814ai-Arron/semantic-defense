@@ -409,8 +409,8 @@ it("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () =
   expect(existsSync(join(base, "sd-pg-b"))).toBe(false);
 });
 
-// 實作後 it.fails 已改回 it()。SIGKILL 沒有 hook，由守望行程清目錄與 postmaster。
-it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => {
+// 父程序被 SIGKILL 後，內層 child.mjs 仍 setInterval。it.fails 直到它自己結束。
+it.fails("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => {
   const base = scratch();
   const ready = join(base, "ready");
   const script = join(base, "child.mjs");
@@ -433,12 +433,15 @@ it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => 
     postmaster = Number(readFileSync(join(base, token, "data", "postmaster.pid"), "utf8").split("\n")[0]);
     expect(postmaster).toBeGreaterThan(0);
     expect(pidAlive(postmaster)).toBe(true);
+    const inner = pidsMentioning(script);
+    expect(inner.length).toBeGreaterThan(0);
     stopChild(child, "SIGKILL");
     const cleaned = await waitUntil(() => {
       const left = readdirSync(base).filter((name) => name.startsWith("sd-pg-"));
       return left.length === 0 && !pidAlive(postmaster) && pidsMentioning(token).length === 0;
     }, 3000);
     expect(cleaned).toBe(true);
+    for (const pid of inner) expect(pidAlive(Number(pid))).toBe(false);
   } finally {
     killPostmaster(base);
   }
