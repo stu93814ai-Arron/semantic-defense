@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { postmasterPid, reapDir } from "../pg-reaper.mjs";
-import { guardedNodeArgs } from "./guard-node.ts";
+import { guardedNodeArgs, signalOwnChild } from "./guard-node.ts";
 
 const REAPER = resolve(__dirname, "../pg-reaper.mjs");
 const deadParent = String(Number(readFileSync("/proc/sys/kernel/pid_max", "utf8")) + 1000);
@@ -26,13 +26,13 @@ function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
-function cleanupSleep(pid: number | undefined, kill?: (pid: number, signal: NodeJS.Signals) => void): void {
-  void kill;
+function cleanupSleep(pid: number | undefined, kill: (pid: number, signal: NodeJS.Signals) => void): void {
   if (!pid) return;
-  try { process.kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
+  try { kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
 }
 
-it.fails("sleep cleanup 走注入的 kill", () => {
+// 實作後 it.fails 已改回 it()。cleanup 呼叫注入的 kill，不直接 process.kill。
+it("sleep cleanup 走注入的 kill", () => {
   const injected: Array<[number, string]> = [];
   const viaProcess: string[] = [];
   const real = process.kill;
@@ -115,7 +115,7 @@ it("壞的 postmaster.pid 與不相干程序不會被守望殺掉", () => {
     expect(killLog(base, preload, link)).toBe("");
     expect(existsSync(join(target, "marker"))).toBe(true);
   } finally {
-    if (sleep.pid) { try { process.kill(sleep.pid, "SIGKILL"); } catch { /* 已結束 */ } }
+    cleanupSleep(sleep.pid, signalOwnChild);
     rmSync(base, { recursive: true, force: true });
   }
 });
