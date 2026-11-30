@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { postmasterPid, reapDir } from "../pg-reaper.mjs";
-import { guardedNodeArgs, signalOwnChild } from "./guard-node.ts";
+import { guardedNodeArgs, stopChild } from "./guard-node.ts";
 
 const REAPER = resolve(__dirname, "../pg-reaper.mjs");
 const deadParent = String(Number(readFileSync("/proc/sys/kernel/pid_max", "utf8")) + 1000);
@@ -115,7 +115,7 @@ it("壞的 postmaster.pid 與不相干程序不會被守望殺掉", () => {
     expect(killLog(base, preload, link)).toBe("");
     expect(existsSync(join(target, "marker"))).toBe(true);
   } finally {
-    cleanupSleep(sleep.pid, signalOwnChild);
+    cleanupSleep(sleep.pid, (_pid, signal) => { stopChild(sleep, signal); });
     rmSync(base, { recursive: true, force: true });
   }
 });
