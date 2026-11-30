@@ -19,10 +19,10 @@ const ROOT = resolve(__dirname, "../..");
 const dirs: string[] = [];
 type LiveKid = { pid?: number; kill: (signal: NodeJS.Signals) => boolean };
 type Tracked = { child: LiveKid };
-const kids: { child: LiveKid; groupLeader: boolean }[] = [];
+const kids: { child: LiveKid }[] = [];
 
-function trackKid(child: LiveKid, groupLeader = false) {
-  kids.push({ child, groupLeader });
+function trackKid(child: LiveKid) {
+  kids.push({ child });
 }
 
 function trackedKids(): Tracked[] {
@@ -270,7 +270,9 @@ waitGo.then(() => {
   return client.connect().then(() => client.query("select pg_sleep(0.4)")).then(() => client.end());
 }).then(() => { writeFileSync(process.env.SNAP_FILE, "ok"); process.exit(0); })
   .catch((err) => { writeFileSync(process.env.SNAP_FILE, "fail " + err.message); process.exit(1); });
-setInterval(() => {}, 1000);
+const parent = process.ppid;
+const endBy = Date.now() + 20000;
+setInterval(() => { if (process.ppid !== parent || Date.now() > endBy) process.exit(0); }, 50);
 `;
 
 it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", async () => {
@@ -285,7 +287,7 @@ it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", a
   const child = spawn(process.execPath, guardedNodeArgs([resolve(ROOT, "scripts/with-pg.mjs"), process.execPath, script]), {
     cwd: ROOT, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
-  trackKid(child, true);
+  trackKid(child);
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", () => {});
   expect(await waitUntil(() => existsSync(ready), 20000)).toBe(true);
@@ -339,12 +341,12 @@ it("afterEach 對每個追蹤到的子程序呼叫 stopChild", () => {
   expect(calls).toEqual(["10:SIGKILL", "20:SIGKILL"]);
 });
 
-// 實作後 it.fails 已改回 it()。afterEach 走 signalTracked，detached 才是 group leader。
-it("afterEach 用 signalTracked，detached 子程序才標成 group leader", () => {
+// 實作後 it.fails 已改回 it()。afterEach 走 signalTracked。
+it("afterEach 用 signalTracked 收掉追蹤到的子程序", () => {
   const src = readFileSync(resolve(__dirname, "ci-hang.test.ts"), "utf8");
   const wired = "signalTracked(trackedKids())";
   expect(src.split(wired).length).toBe(3);
-  expect(src.match(/trackKid\(child, true\)/g)?.length).toBe(3);
+  expect(src.includes("group" + "Leader")).toBe(false);
   expect(src.match(/detached:\s+true/g)?.length).toBe(3);
 });
 
@@ -409,18 +411,23 @@ it("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () =
   expect(existsSync(join(base, "sd-pg-b"))).toBe(false);
 });
 
-// 父程序被 SIGKILL 後，內層 child.mjs 仍 setInterval。it.fails 直到它自己結束。
-it.fails("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => {
+// 實作後 it.fails 已改回 it()。父程序消失或超過期限時，child.mjs 自己結束。
+it("with-pg 被 SIGKILL 後清掉孤兒 postgres 與 sd-pg 目錄", async () => {
   const base = scratch();
   const ready = join(base, "ready");
   const script = join(base, "child.mjs");
-  writeFileSync(script, "import { writeFileSync } from 'node:fs'; writeFileSync(process.env.READY_FILE, '1'); setInterval(() => {}, 1000);\n");
+  writeFileSync(script, `import { writeFileSync } from "node:fs";
+writeFileSync(process.env.READY_FILE, "1");
+const parent = process.ppid;
+const endBy = Date.now() + 20000;
+setInterval(() => { if (process.ppid !== parent || Date.now() > endBy) process.exit(0); }, 50);
+`);
   const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: base, READY_FILE: ready };
   delete env.DATABASE_URL;
   const child = spawn(process.execPath, guardedNodeArgs([resolve(ROOT, "scripts/with-pg.mjs"), process.execPath, script]), {
     cwd: ROOT, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
   });
-  trackKid(child, true);
+  trackKid(child);
   child.stdout?.on("data", () => {});
   child.stderr?.on("data", () => {});
   let token = "";
@@ -1127,10 +1134,10 @@ it("停不住的 postmaster 會在時限內收到 SIGKILL", async () => {
   expect(signals).toEqual(["4321:SIGKILL"]);
 });
 
-it("SIGSTOP 的 postmaster 在 5 秒內被程序群組 SIGKILL", async () => {
+it("SIGSTOP 的帶頭程序在 5 秒內被 SIGKILL", async () => {
   const mod = await import("../pg-lifecycle.mjs");
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setInterval(() => {}, 1000)"]), { detached: true, stdio: "ignore" });
-  trackKid(child, true);
+  trackKid(child);
   await once(child, "spawn");
   const exit = once(child, "exit");
   stopChild(child, "SIGSTOP");

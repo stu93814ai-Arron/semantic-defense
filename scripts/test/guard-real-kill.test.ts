@@ -392,7 +392,7 @@ function variableSpawnMiss(source: string, file: string): string[] {
   for (const match of source.matchAll(re)) {
     if (match[2] === "process") continue;
     const at = match.index ?? 0;
-    if (hasGuard(source.slice(at, at + 160))) continue;
+    if (hasGuard(callSpan(source, source.indexOf("(", at)))) continue;
     hits.push(`${file}: miss:spawn-var`);
   }
   return hits;
@@ -512,12 +512,12 @@ it("exec 參數結束後的 guard 字樣不算這次呼叫", () => {
   expect(commandMiss(src, "after.ts").join("\n")).toContain("miss:bare-exec");
 });
 
-it.fails("變數 spawn 的 guard 寫在參數 160 字之後仍算有掛", () => {
+it("變數 spawn 的 guard 寫在參數 160 字之後仍算有掛", () => {
   const pad = "y".repeat(180);
   expect(variableSpawnMiss(`spawn(cmd, ["node", "${pad}", "guard-real-kill.cjs"])`, "long.ts")).toEqual([]);
 });
 
-it.fails("變數 spawn 參數結束後的 guard 字樣不算這次呼叫", () => {
+it("變數 spawn 參數結束後的 guard 字樣不算這次呼叫", () => {
   const src = "spawn(cmd, [\"node\"]); const mark = \"guard-real-kill.cjs\";";
   expect(variableSpawnMiss(src, "after.ts").join("\n")).toContain("miss:spawn-var");
 });
