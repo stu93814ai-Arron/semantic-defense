@@ -26,6 +26,7 @@ const reject = vi.mocked(reviewSource.reject);
 const isUnreachable = vi.mocked(reviewSource.isUnreachable);
 
 const CASE = "11111111-1111-4111-8111-111111111111";
+const about = (id: string, text: string) => `案件 ${id}：${text}`;
 
 function item(partial: Partial<PendingCandidate> = {}): PendingCandidate {
   return {
@@ -133,7 +134,7 @@ describe("BlacklistReviewPage 核准與退回", () => {
     await renderReview();
     fireEvent.click(screen.getByTestId(`approve-${CASE}`));
     await waitFor(() => expect(approve).toHaveBeenCalledWith(CASE));
-    await waitFor(() => expect(screen.getByTestId("review-status").textContent).toBe("已核准"));
+    await waitFor(() => expect(screen.getByTestId("review-status").textContent).toBe(about(CASE, "已核准")));
     await waitFor(() => expect(screen.getByTestId("empty-state")).toBeTruthy());
     expect(listPending).toHaveBeenCalledTimes(2);
   });
@@ -142,13 +143,15 @@ describe("BlacklistReviewPage 核准與退回", () => {
     listPending
       .mockResolvedValueOnce({ ok: true, value: [item()] })
       .mockResolvedValueOnce({ ok: true, value: [] });
-    reject.mockResolvedValue(apiErr("conflict", "已自動上榜", 409));
+    reject.mockResolvedValue(apiErr("conflict", "backend-409-fixture", 409));
     await renderReview();
     fireEvent.click(screen.getByTestId(`reject-${CASE}`));
     await waitFor(() => expect(reject).toHaveBeenCalledWith(CASE));
     expect(reject.mock.calls[0]?.length).toBe(1);
     await waitFor(() =>
-      expect(screen.getByTestId("review-status").textContent).toBe("已自動上榜"),
+      expect(screen.getByTestId("review-status").textContent).toBe(
+        about(CASE, "backend-409-fixture"),
+      ),
     );
     expect(listPending).toHaveBeenCalledTimes(2);
   });
@@ -237,15 +240,15 @@ describe("BlacklistReviewPage 決策訊息", () => {
   it("核准後清單重整完成仍顯示已核准", async () => {
     await expectMessageSurvivesReload(
       () => fireEvent.click(screen.getByTestId(`approve-${CASE}`)),
-      "已核准",
+      about(CASE, "已核准"),
     );
   });
 
   it("駁回 409 後清單重整完成仍顯示後端原文", async () => {
-    reject.mockResolvedValue(apiErr("conflict", "已自動上榜", 409));
+    reject.mockResolvedValue(apiErr("conflict", "backend-409-fixture", 409));
     await expectMessageSurvivesReload(
       () => fireEvent.click(screen.getByTestId(`reject-${CASE}`)),
-      "已自動上榜",
+      about(CASE, "backend-409-fixture"),
     );
   });
 });
@@ -260,8 +263,32 @@ describe("BlacklistReviewPage 動作成功後重整失敗", () => {
     await waitFor(() =>
       expect(screen.getByTestId("review-list-error").textContent).toBe("list-reload-error-fixture"),
     );
-    expect(screen.getByTestId("review-status").textContent).toBe("已核准");
+    expect(screen.getByTestId("review-status").textContent).toBe(about(CASE, "已核准"));
     expect(screen.getByTestId("review-list-error").getAttribute("role")).toBe("alert");
+  });
+});
+
+describe("BlacklistReviewPage 訊息標明案件", () => {
+  it("駁回成功標明案件；失敗字串超過 200 字截斷；5xx 用固定前端文案", async () => {
+    const B = "22222222-2222-4222-8222-222222222222";
+    listPending.mockResolvedValue({ ok: true, value: [item(), item({ case_id: B })] });
+    await renderReview();
+    fireEvent.click(screen.getByTestId(`reject-${B}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("review-status").textContent).toBe(about(B, "已退回")),
+    );
+    approve.mockResolvedValueOnce(apiErr("client_error", "x".repeat(300), 422));
+    fireEvent.click(screen.getByTestId(`approve-${CASE}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("review-status").textContent).toBe(about(CASE, "x".repeat(200))),
+    );
+    approve.mockResolvedValueOnce(apiErr("backend_unreachable", "backend-5xx-detail-fixture", 503));
+    fireEvent.click(screen.getByTestId(`approve-${CASE}`));
+    await waitFor(() =>
+      expect(screen.getByTestId("review-status").textContent).toBe(
+        about(CASE, "後端無法連線，請稍後再試"),
+      ),
+    );
   });
 });
 
@@ -277,11 +304,13 @@ describe("BlacklistReviewPage 錯誤狀態", () => {
 
     cleanup();
     listPending.mockResolvedValue({ ok: true, value: [item()] });
-    approve.mockResolvedValue(apiErr("client_error", "已達每小時上限", 429));
+    approve.mockResolvedValue(apiErr("client_error", "backend-429-fixture", 429));
     await renderReview();
     fireEvent.click(screen.getByTestId(`approve-${CASE}`));
     await waitFor(() =>
-      expect(screen.getByTestId("review-status").textContent).toBe("已達每小時上限"),
+      expect(screen.getByTestId("review-status").textContent).toBe(
+        about(CASE, "backend-429-fixture"),
+      ),
     );
   });
 

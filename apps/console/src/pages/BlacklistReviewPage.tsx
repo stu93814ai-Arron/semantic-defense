@@ -5,6 +5,20 @@ import { formatPendingHits } from "../review/pendingHits";
 import { reviewSource } from "../review/reviewSource";
 import type { PendingCandidate } from "../review/types";
 import { DemoDataMarker } from "../review/DemoDataMarker";
+import type { AdminApiErr } from "../review/adminApi";
+
+const MESSAGE_MAX = 200;
+const UNREACHABLE_TEXT = "後端無法連線，請稍後再試";
+
+/** 動作結果標明案件；後端字串截斷 200 字，5xx／連不上一律固定前端文案。 */
+function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: string): string {
+  const text = r.ok
+    ? okText
+    : r.code === "backend_unreachable"
+      ? UNREACHABLE_TEXT
+      : r.message.slice(0, MESSAGE_MAX);
+  return `案件 ${caseId}：${text}`;
+}
 
 const CREATED_FMT = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei",
@@ -99,7 +113,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
 
   async function runDecision(
     caseId: string,
-    act: (id: string) => Promise<{ ok: true } | { ok: false; message: string }>,
+    act: (id: string) => Promise<{ ok: true } | AdminApiErr>,
     okText: string,
   ) {
     if (!user || inFlight.current.has(caseId)) return;
@@ -107,7 +121,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
     setBusyIds(new Set(inFlight.current));
     try {
       const r = await act(caseId);
-      setMessage(r.ok ? okText : r.message);
+      setMessage(decisionMessage(caseId, r, okText));
       refresh();
     } finally {
       inFlight.current.delete(caseId);
@@ -172,7 +186,7 @@ function ReviewAlerts(props: {
       ) : null}
       {props.unreachable ? (
         <div data-testid="backend-unreachable" className="card" role="alert">
-          <p>後端無法連線，請稍後再試</p>
+          <p>{UNREACHABLE_TEXT}</p>
         </div>
       ) : null}
       {!props.unreachable && props.empty ? (
