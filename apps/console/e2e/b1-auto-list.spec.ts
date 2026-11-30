@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { loginAs } from "./helpers/auth.js";
 import {
   HANDSHAKE_BLOCKED,
@@ -13,9 +13,40 @@ import {
  * /whitelist 僅 platform_admin（roles.ts）；operator／app_owner 進此路徑為無權限頁，頁面不掛載。
  */
 
+/** 409 畫面出現後仍要再等這一小段，晚到的黑名單寫入才逃不掉。 */
+const BLACKLIST_QUIET_MS = 1000;
+
 async function openWhitelist(page: Page, username: string, password: string): Promise<void> {
   await loginAs(page, username, password);
   await page.goto("/whitelist");
+}
+
+function isBlacklistWrite(req: Request): boolean {
+  const method = req.method();
+  if (method === "GET" || method === "HEAD") return false;
+  const path = new URL(req.url()).pathname;
+  return path === "/api/blacklist" || path.startsWith("/api/blacklist/");
+}
+
+function armBlacklistWrites(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("request", (req) => {
+    if (!isBlacklistWrite(req)) return;
+    seen.push(`${req.method()} ${new URL(req.url()).pathname}`);
+  });
+  return seen;
+}
+
+async function expectNoBlacklistWrite(page: Page, seen: readonly string[]): Promise<void> {
+  let late: string | undefined;
+  try {
+    const req = await page.waitForRequest(isBlacklistWrite, { timeout: BLACKLIST_QUIET_MS });
+    late = `${req.method()} ${new URL(req.url()).pathname}`;
+  } catch (err) {
+    if (!(err instanceof Error) || err.name !== "TimeoutError") throw err;
+  }
+  expect(late).toBeUndefined();
+  expect(seen).toEqual([]);
 }
 
 async function adminReadsBackend(page: Page): Promise<void> {
@@ -71,6 +102,7 @@ async function enableNeedsConfirm(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(mock.puts).toEqual([]);
+  const writes = armBlacklistWrites(page);
   await sw.click();
   await page.getByRole("button", { name: "確認開啟" }).click();
   await expect(page.getByTestId("auto-list-write-error")).toHaveText(HANDSHAKE_BLOCKED);
@@ -78,7 +110,7 @@ async function enableNeedsConfirm(page: Page): Promise<void> {
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(mock.puts).toEqual([{ enabled: true }]);
-  expect(mock.blacklistWrites).toEqual([]);
+  await expectNoBlacklistWrite(page, writes);
 }
 
 async function disableWithoutConfirm(page: Page): Promise<void> {
@@ -86,13 +118,14 @@ async function disableWithoutConfirm(page: Page): Promise<void> {
   await openWhitelist(page, "admin1", "pass-admin-1");
   const sw = page.getByTestId("auto-list").getByRole("switch");
   await expect(page.getByTestId("auto-list-state")).toHaveText("已開啟");
+  const writes = armBlacklistWrites(page);
   await sw.click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByTestId("auto-list-state")).toHaveText("已關閉");
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId("auto-list-write-error")).toHaveCount(0);
   expect(mock.puts).toEqual([{ enabled: false }]);
-  expect(mock.blacklistWrites).toEqual([]);
+  await expectNoBlacklistWrite(page, writes);
 }
 
 async function readFailure(page: Page): Promise<void> {
