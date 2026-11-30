@@ -530,3 +530,133 @@ it("guardedNodeArgs 與 guardEnv 一定預載 guard-real-kill", async () => {
   expect(env.NODE_OPTIONS).toContain("--trace-exit");
   expect(mod.guardEnv({ NODE_OPTIONS: `--require ${GUARD}` }).NODE_OPTIONS).toBe(`--require ${GUARD}`);
 });
+
+const DEAD_CHILD = join(__dirname, "fixtures/dead-child-kill.cjs");
+
+type DeadHit = { ok: true; value: boolean } | { ok: false; message: string };
+
+type DeadBody = {
+  ended: DeadHit; endedOmit: DeadHit; endedProbe: DeadHit; signaled: DeadHit; missing: DeadHit;
+  endedExit: number | null; endedSignal: string | null;
+  signaledExit: number | null; signaledSignal: string | null;
+  missingPid: number | null; missingExit: number | null; log: string;
+};
+
+function deadChildKill(): DeadBody {
+  const script = readFileSync(DEAD_CHILD, "utf8");
+  let body: DeadBody | undefined;
+  withKillStub((dir) => {
+    const got = spawnGuarded(dir, "", script, "0");
+    expect(got.status, got.stderr + got.stdout).toBe(0);
+    body = JSON.parse(got.stdout) as DeadBody;
+  });
+  if (!body) throw new Error("dead child probe missing");
+  return body;
+}
+
+const NOT_SENT: DeadHit = { ok: true, value: false };
+
+// it.fails：現況仍丟 refusing。改成回 false 會讓既有「子程序已結束後 child.kill 不會再送信號」變紅，先只釘住、不改那條斷言。
+it.fails("已結束的 child.kill 回 false，不丟錯也不呼叫底層", () => {
+  const body = deadChildKill();
+  expect(body.endedExit).toBe(0);
+  expect(body.endedSignal).toBeNull();
+  expect(body.signaledExit).toBeNull();
+  expect(body.signaledSignal).toBe("SIGKILL");
+  expect(body.ended).toEqual(NOT_SENT);
+  expect(body.endedOmit).toEqual(NOT_SENT);
+  expect(body.endedProbe).toEqual(NOT_SENT);
+  expect(body.signaled).toEqual(NOT_SENT);
+  expect(body.log).toBe("");
+});
+
+// 實作後 it.fails 改回 it()。沒 spawn 成功（沒有 pid）同樣回 false，不送信號。
+it.fails("沒 spawn 成功的 child.kill 回 false，不丟錯也不呼叫底層", () => {
+  const body = deadChildKill();
+  expect(body.missingPid).toBeNull();
+  expect(body.missingExit).not.toBeNull();
+  expect(body.missing).toEqual(NOT_SENT);
+  expect(body.log).toBe("");
+});
+
+// it.fails：欄位非 null 就應回 false 且不殺。現況仍丟 refusing。
+// 真的改掉會讓既有「子程序已結束後 child.kill 不會再送信號」變紅，先不改那條斷言。
+it.fails("exitCode 或 signalCode 非 null 時 child.kill 回 false 且不殺活程序", async () => {
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
+  await once(child, "spawn");
+  const pid = child.pid ?? 0;
+  try {
+    child.exitCode = 0;
+    let value: boolean | "thrown" = "thrown";
+    try { value = child.kill("SIGKILL"); } catch { value = "thrown"; }
+    expect(value).toBe(false);
+    expect(pidGone(pid)).toBe(false);
+    child.exitCode = null;
+    child.signalCode = "SIGTERM";
+    value = "thrown";
+    try { value = child.kill("SIGTERM"); } catch { value = "thrown"; }
+    expect(value).toBe(false);
+    expect(pidGone(pid)).toBe(false);
+  } finally {
+    child.exitCode = null;
+    child.signalCode = null;
+    if (child.pid === pid) child.kill("SIGKILL");
+  }
+});
+
+it("已結束旗標不能讓偽造物件或改過的 pid 避開拒絕", async () => {
+  const { ChildProcess } = await import("node:child_process");
+  const victim = absentPid();
+  const forged = Object.create(ChildProcess.prototype) as {
+    pid?: number; exitCode: number | null; signalCode: string | null;
+    kill: (signal?: string | number) => boolean;
+  };
+  forged.pid = victim;
+  forged.exitCode = 0;
+  forged.signalCode = "SIGTERM";
+  expect(() => forged.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  forged.pid = undefined;
+  forged.exitCode = null;
+  forged.signalCode = null;
+  expect(() => forged.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
+  await once(child, "spawn");
+  const pid = child.pid ?? 0;
+  child.pid = pid + 1;
+  child.exitCode = 0;
+  child.signalCode = "SIGTERM";
+  expect(() => child.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  expect(pidGone(pid)).toBe(false);
+  child.pid = pid;
+  child.exitCode = null;
+  child.signalCode = null;
+  expect(child.kill("SIGKILL")).toBe(true);
+  expect((await once(child, "exit"))[1]).toBe("SIGKILL");
+});
+
+it("沒 spawn 成功後 pid 被改成 0 或字串，child.kill 仍拒絕", async () => {
+  expect(guardedNodeArgs(["-e", "0"])[0]).toBe("--require");
+  const broken = spawn("/no/such/sd-kill-guard-bin", { stdio: "ignore" });
+  await once(broken, "error");
+  const child = broken as { pid: unknown; kill: (signal?: string) => boolean };
+  for (const pid of [0, "1"]) {
+    child.pid = pid;
+    expect(() => child.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  }
+});
+
+it("沒 spawn 成功後被寫上別人的 pid，child.kill 仍拒絕", async () => {
+  const victim = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
+  await once(victim, "spawn");
+  const pid = victim.pid ?? 0;
+  try {
+    const broken = spawn("/no/such/sd-kill-guard-bin", { stdio: "ignore" });
+    await once(broken, "error");
+    expect(broken.pid).toBeUndefined();
+    broken.pid = pid;
+    expect(() => broken.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+    expect(pidGone(pid)).toBe(false);
+  } finally {
+    if (victim.pid === pid && victim.exitCode === null && victim.signalCode === null) victim.kill("SIGKILL");
+  }
+});
