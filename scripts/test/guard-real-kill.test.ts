@@ -460,7 +460,15 @@ it("自己派出的活子程序 child.kill 會成功", async () => {
 it("子程序已結束後 child.kill 不會再送信號", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "process.exit(0)"]), { stdio: "ignore" });
   await once(child, "exit");
-  expect(() => child.kill("SIGKILL")).toThrow(/refusing SIGKILL/);
+  const pid = child.pid ?? 0;
+  expect(child.exitCode).toBe(0);
+  expect(child.signalCode).toBeNull();
+  expect(child.kill("SIGKILL")).toBe(false);
+  expect(child.pid).toBe(pid);
+  expect(child.exitCode).toBe(0);
+  expect(child.signalCode).toBeNull();
+  expect(child.killed).toBe(false);
+  expect(pidGone(pid)).toBe(true);
 });
 
 it("偽造的物件或被改過的 pid 不能 child.kill", async () => {
@@ -556,8 +564,8 @@ function deadChildKill(): DeadBody {
 
 const NOT_SENT: DeadHit = { ok: true, value: false };
 
-// it.fails：現況仍丟 refusing。改成回 false 會讓既有「子程序已結束後 child.kill 不會再送信號」變紅，先只釘住、不改那條斷言。
-it.fails("已結束的 child.kill 回 false，不丟錯也不呼叫底層", () => {
+// 實作後 it.fails 已改回 it()。已結束回 false，不丟錯、不呼叫底層。
+it("已結束的 child.kill 回 false，不丟錯也不呼叫底層", () => {
   const body = deadChildKill();
   expect(body.endedExit).toBe(0);
   expect(body.endedSignal).toBeNull();
@@ -579,9 +587,8 @@ it("沒 spawn 成功的 child.kill 回 false，不丟錯也不呼叫底層", () 
   expect(body.log).toBe("");
 });
 
-// it.fails：欄位非 null 就應回 false 且不殺。現況仍丟 refusing。
-// 真的改掉會讓既有「子程序已結束後 child.kill 不會再送信號」變紅，先不改那條斷言。
-it.fails("exitCode 或 signalCode 非 null 時 child.kill 回 false 且不殺活程序", async () => {
+// 實作後 it.fails 已改回 it()。欄位非 null 就回 false，不對活著的 pid 送信號。
+it("exitCode 或 signalCode 非 null 時 child.kill 回 false 且不殺活程序", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
   await once(child, "spawn");
   const pid = child.pid ?? 0;

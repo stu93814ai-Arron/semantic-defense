@@ -55,15 +55,18 @@ function stillRunning(child) {
   return !!child && child.exitCode === null && child.signalCode === null;
 }
 
+function trackedPid(mark, pid) {
+  return !!mark && mark.pid != null && pid === mark.pid;
+}
+
 function guardChildKill(signal) {
   const mark = this && owned.get(this);
   const pid = this && this.pid;
-  // 只對「本程序派出、且從未取得 pid」回 false。事後寫上 pid、或已結束，都不從這條放行。
   if (mark && mark.pid == null && pid == null) return false;
-  if (mark && mark.pid != null && pid === mark.pid && stillRunning(this)) {
-    return realChildKill.call(this, signal);
-  }
-  refuse(signal, pid);
+  // 已結束只讓「追蹤中且 pid 沒被改」變成不殺。沒有追蹤或 pid 對不上仍拒絕。
+  if (!trackedPid(mark, pid)) refuse(signal, pid);
+  if (!stillRunning(this)) return false;
+  return realChildKill.call(this, signal);
 }
 
 function guardedChildSpawn() {
