@@ -570,8 +570,8 @@ it.fails("已結束的 child.kill 回 false，不丟錯也不呼叫底層", () =
   expect(body.log).toBe("");
 });
 
-// 實作後 it.fails 改回 it()。沒 spawn 成功（沒有 pid）同樣回 false，不送信號。
-it.fails("沒 spawn 成功的 child.kill 回 false，不丟錯也不呼叫底層", () => {
+// 實作後 it.fails 已改回 it()。沒 spawn 成功（沒有 pid）回 false，不送信號。
+it("沒 spawn 成功的 child.kill 回 false，不丟錯也不呼叫底層", () => {
   const body = deadChildKill();
   expect(body.missingPid).toBeNull();
   expect(body.missingExit).not.toBeNull();

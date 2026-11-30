@@ -71,8 +71,8 @@ const BOTH_EPERM = [
   "清理行程失敗：pid 4321，錯誤碼 EPERM\n",
 ].join("");
 
-// 實作後 it.fails 改回 it()。兩層 catch 吃掉的非 ESRCH 都要記，含 pid 與錯誤碼。
-it.fails("群組殺與單一 pid 的 EPERM 都寫到 stderr", async () => {
+// 實作後 it.fails 已改回 it()。兩層 catch 吃掉的非 ESRCH 都要記，含 pid 與錯誤碼。
+it("群組殺與單一 pid 的 EPERM 都寫到 stderr", async () => {
   const text = await killText(() => errno("EPERM"), (calls) => {
     expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
   });
@@ -81,8 +81,8 @@ it.fails("群組殺與單一 pid 的 EPERM 都寫到 stderr", async () => {
 
 const ONLY_ONE = "清理行程失敗：pid 4321，錯誤碼 EPERM\n";
 
-// 實作後 it.fails 改回 it()。群組已不在不記；單一 pid 的其他錯誤仍要記。
-it.fails("群組殺 ESRCH、單一 pid EPERM 時只記後者", async () => {
+// 實作後 it.fails 已改回 it()。群組已不在不記；單一 pid 的其他錯誤仍要記。
+it("群組殺 ESRCH、單一 pid EPERM 時只記後者", async () => {
   const text = await killText((pid) => errno(pid < 0 ? "ESRCH" : "EPERM"), (calls) => {
     expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
   });
@@ -94,8 +94,8 @@ const BOTH_NONE = [
   "清理行程失敗：pid 4321，錯誤碼 無\n",
 ].join("");
 
-// 實作後 it.fails 改回 it()。沒有 code 的錯誤也要記，錯誤碼標成無。
-it.fails("kill 錯誤沒有錯誤碼時仍寫 stderr", async () => {
+// 實作後 it.fails 已改回 it()。沒有 code 的錯誤也要記，錯誤碼標成無。
+it("kill 錯誤沒有錯誤碼時仍寫 stderr", async () => {
   const text = await killText(() => new Error("refusing SIGTERM to 4321"), (calls) => {
     expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
   });

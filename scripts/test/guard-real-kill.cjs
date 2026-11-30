@@ -58,6 +58,8 @@ function stillRunning(child) {
 function guardChildKill(signal) {
   const mark = this && owned.get(this);
   const pid = this && this.pid;
+  // 只對「本程序派出、且從未取得 pid」回 false。事後寫上 pid、或已結束，都不從這條放行。
+  if (mark && mark.pid == null && pid == null) return false;
   if (mark && mark.pid != null && pid === mark.pid && stillRunning(this)) {
     return realChildKill.call(this, signal);
   }

@@ -30,12 +30,27 @@ export function waitChild(child, ms) {
 
 export const STOP_MS = 5000;
 
+function killErrorCode(err) {
+  if (!err || typeof err.code !== "string" || err.code === "") return "無";
+  return err.code;
+}
+
+function noteKillError(pid, err) {
+  if (killErrorCode(err) === "ESRCH") return;
+  process.stderr.write(`清理行程失敗：pid ${pid}，錯誤碼 ${killErrorCode(err)}\n`);
+}
+
 export function killProcessGroup(pid, signal) {
   if (!pid) return;
   try {
     process.kill(-pid, signal);
-  } catch {
-    try { process.kill(pid, signal); } catch { /* 行程已結束 */ }
+  } catch (err) {
+    noteKillError(-pid, err);
+    try {
+      process.kill(pid, signal);
+    } catch (one) {
+      noteKillError(pid, one);
+    }
   }
 }
 
