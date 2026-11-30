@@ -43,15 +43,16 @@ afterEach(() => {
 });
 
 const scratch = () => { const d = mkdtempSync(join(tmpdir(), "sd-hang-")); dirs.push(d); return d; };
-// 與夾具相同：直接 mkdtemp，父目錄不存在就 ENOENT。暫存目錄由 afterEach 刪除。
+// 父目錄不存在時先建立再 mkdtemp。暫存目錄由 afterEach 刪除。
 function scratchReports(prefix: string, base = join(ROOT, "reports")) {
+  mkdirSync(base, { recursive: true });
   const dir = mkdtempSync(join(base, prefix));
   dirs.push(dir);
   return dir;
 }
 
-// 實作前：父目錄不存在時 mkdtemp 會 ENOENT。
-it.fails("reports 父目錄不存在時仍能建立暫存目錄", () => {
+// 實作後 it.fails 已改回 it()。reports 父目錄不存在時仍能建立暫存目錄。
+it("reports 父目錄不存在時仍能建立暫存目錄", () => {
   const parent = join(scratch(), "reports");
   expect(existsSync(parent)).toBe(false);
   const dir = scratchReports("unhandled-", parent);
@@ -1461,7 +1462,6 @@ it("開跑前刪掉舊的 vitest 報告", async () => {
 });
 
 it("json reporter 與 live reporter 可同時跑", async () => {
-  mkdirSync(join(ROOT, "reports"), { recursive: true });
   const dir = scratchReports("live-");
   writeFileSync(join(dir, "ok.test.ts"), 'import { expect, it } from "vitest";\nit("活報告", () => { expect(1).toBe(1); });\n');
   writeFileSync(join(dir, "vitest.config.ts"), withWorkerExec('import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ["ok.test.ts"], watch: false, fileParallelism: false } });\n'));
