@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import { isPendingExpired } from "../review/demoStore";
 import { formatPendingHits } from "../review/pendingHits";
@@ -74,7 +74,9 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   const [tick, setTick] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [items, setItems] = useState<PendingCandidate[]>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  // 逐列鎖定：每個進行中的案件各自鎖定，其他列仍可操作。
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const inFlight = useRef(new Set<string>());
   const unreachable = reviewSource.isUnreachable();
   const now = nowIso ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
@@ -99,14 +101,16 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
     act: (id: string) => Promise<{ ok: true } | { ok: false; message: string }>,
     okText: string,
   ) {
-    if (!user) return;
-    setBusyId(caseId);
+    if (!user || inFlight.current.has(caseId)) return;
+    inFlight.current.add(caseId);
+    setBusyIds(new Set(inFlight.current));
     try {
       const r = await act(caseId);
       setMessage(r.ok ? okText : r.message);
       refresh();
     } finally {
-      setBusyId(null);
+      inFlight.current.delete(caseId);
+      setBusyIds(new Set(inFlight.current));
     }
   }
 
@@ -132,7 +136,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
         items={items}
         hidden={unreachable}
         now={now}
-        busyId={busyId}
+        busyIds={busyIds}
         onApprove={onApprove}
         onReject={onReject}
       />
@@ -171,7 +175,7 @@ function PendingList(props: {
   items: PendingCandidate[];
   hidden: boolean;
   now: string;
-  busyId: string | null;
+  busyIds: ReadonlySet<string>;
   onApprove: (caseId: string) => void;
   onReject: (caseId: string) => void;
 }) {
@@ -199,7 +203,7 @@ function PendingList(props: {
                 key={row.case_id}
                 item={row}
                 now={props.now}
-                busy={props.busyId === row.case_id}
+                busy={props.busyIds.has(row.case_id)}
                 onApprove={props.onApprove}
                 onReject={props.onReject}
               />
