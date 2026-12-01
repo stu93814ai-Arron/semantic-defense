@@ -373,9 +373,8 @@ async function stopNote(message: string): Promise<string> {
   }
 }
 
-// 199 個 ASCII 再加一個代理對（2 個碼元）會在 200 的邊界切開高位。
-// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
-it.fails("stop 錯誤截到 200 時不切開代理對", async () => {
+// 實作後 it.fails 已改回 it()。截到 200 時不留下半個高位代理。
+it("stop 錯誤截到 200 時不切開代理對", async () => {
   const pair = "\uD83D\uDE00";
   expect(await stopNote(`${"a".repeat(199)}${pair}`)).toBe("a".repeat(199));
 });

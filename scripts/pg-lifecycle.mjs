@@ -88,11 +88,19 @@ export async function stopWithin(stop, pid, ms = STOP_MS, kill = killProcessGrou
 
 const STOP_NOTE_MAX = 200;
 
+// 截到上限時若最後一個碼元是高位代理，退一格，避免留下半個字。
+function clipStopNote(text) {
+  if (text.length <= STOP_NOTE_MAX) return text;
+  const end = text.charCodeAt(STOP_NOTE_MAX - 1);
+  const keep = end >= 0xD800 && end <= 0xDBFF ? STOP_NOTE_MAX - 1 : STOP_NOTE_MAX;
+  return text.slice(0, keep);
+}
+
 function stopErrorNote(err) {
   if (err == null) return "";
   const raw = typeof err.message === "string" && err.message !== "" ? err.message : String(err);
   const text = raw.replace(/\s+/g, " ").trim();
-  const clipped = text.length > STOP_NOTE_MAX ? text.slice(0, STOP_NOTE_MAX) : text;
+  const clipped = clipStopNote(text);
   return `，錯誤 ${clipped || "無"}`;
 }
 
