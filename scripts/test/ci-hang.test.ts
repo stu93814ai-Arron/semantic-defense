@@ -6,9 +6,10 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { runChild } from "../run-child.mjs";
 import { GUARD_REAL_KILL, guardEnv, guardedNodeArgs, stopChild } from "./guard-node.ts";
@@ -1244,6 +1245,77 @@ it("報告新舊看 startTime 或 run-id，不再放寬 2 秒 mtime", async () =
   const stamp = Number(matched?.[1]);
   expect(stamp).toBeGreaterThanOrEqual(before);
   expect(stamp).toBeLessThanOrEqual(Date.now());
+});
+
+function placeCoverageRun(reports: string, startedAt: number) {
+  const keep = join(reports, `coverage-run-${startedAt}`);
+  const old = join(reports, "coverage-run-1600000000000");
+  const outside = scratch();
+  mkdirSync(keep, { recursive: true });
+  mkdirSync(old, { recursive: true });
+  const total = { lines: { pct: 99 }, statements: { pct: 99 }, functions: { pct: 99 }, branches: { pct: 99 } };
+  writeFileSync(join(keep, "coverage-summary.json"), `${JSON.stringify({ startTime: startedAt, total })}\n`);
+  writeFileSync(join(old, "old.txt"), "old");
+  writeFileSync(join(outside, "payload"), "keep-this");
+  const link = join(reports, "coverage-run-1500000000000");
+  symlinkSync(outside, link);
+  mkdirSync(join(reports, "coverage"));
+  writeFileSync(join(reports, "coverage", "stay.txt"), "stay");
+  writeFileSync(join(reports, "coverage-run-9"), "not-a-dir");
+  const extra = join(reports, "coverage-run-extra");
+  mkdirSync(extra);
+  writeFileSync(join(extra, "x.txt"), "x");
+  return { keep, old, outside, link, extra };
+}
+
+function judgeCoverageAt(cwd: string, startedAt: number) {
+  const url = pathToFileURL(resolve(ROOT, "scripts/tests.mjs")).href;
+  const code = [
+    `import { judge } from ${JSON.stringify(url)};`,
+    `const startedAt = ${startedAt};`,
+    `const report = { success: true, numFailedTests: 0, startTime: startedAt, testResults: [{ name: "apps/a.test.ts", status: "passed", assertionResults: [{ fullName: "steady", status: "passed" }] }] };`,
+    `const run = { m: new Map([["apps/a.test.ts > steady", "passed"]]), exitFail: false, ok: true, numFailedTests: 0, report, unhandled: { ok: true, count: 0 }, suite: { ok: true, count: 0 }, startedAt };`,
+    `process.stdout.write(JSON.stringify({ stop: judge(run, run).stop }));`,
+  ].join("\n");
+  return spawnSync(process.execPath, guardedNodeArgs(["--input-type=module", "-e", code]), {
+    cwd,
+    encoding: "utf8",
+    env: guardEnv({ ...process.env }),
+  });
+}
+
+// 實作前 it.fails。讀完這輪摘要後，舊輪 coverage-run-* 仍留著，所以斷言失敗、這個 commit 仍綠。
+it.fails("讀完這輪覆蓋率摘要後刪掉舊的 coverage-run 目錄，不跟 symlink", () => {
+  const startedAt = 1_700_000_000_000;
+  const cwd = scratch();
+  const reports = join(cwd, "reports");
+  mkdirSync(reports);
+  const placed = placeCoverageRun(reports, startedAt);
+  const ran = judgeCoverageAt(cwd, startedAt);
+  expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(0);
+  expect(JSON.parse(ran.stdout).stop).toBe(false);
+  expect(existsSync(placed.old)).toBe(false);
+  expect(existsSync(join(placed.keep, "coverage-summary.json"))).toBe(true);
+  expect(existsSync(placed.link)).toBe(false);
+  expect(readFileSync(join(placed.outside, "payload"), "utf8")).toBe("keep-this");
+  expect(existsSync(placed.extra)).toBe(false);
+  expect(existsSync(join(reports, "coverage", "stay.txt"))).toBe(true);
+  expect(readFileSync(join(reports, "coverage-run-9"), "utf8")).toBe("not-a-dir");
+  const linked = scratch();
+  const real = join(linked, "real");
+  mkdirSync(real);
+  symlinkSync(real, join(linked, "reports"));
+  const kept = placeCoverageRun(real, startedAt);
+  const via = judgeCoverageAt(linked, startedAt);
+  expect(via.status, `${via.stdout}\n${via.stderr}`).toBe(0);
+  expect(JSON.parse(via.stdout).stop).toBe(false);
+  expect(existsSync(kept.old)).toBe(true);
+  expect(existsSync(kept.link)).toBe(true);
+  expect(readFileSync(join(kept.outside, "payload"), "utf8")).toBe("keep-this");
+  const bare = scratch();
+  const missing = judgeCoverageAt(bare, startedAt);
+  expect(missing.status, `${missing.stdout}\n${missing.stderr}`).toBe(0);
+  expect(JSON.parse(missing.stdout).stop).toBe(true);
 });
 
 it("停不住的 postmaster 會在時限內收到 SIGKILL", async () => {
