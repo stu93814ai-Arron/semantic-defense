@@ -357,6 +357,35 @@ it("stop 錯誤超過 200 字會截斷", async () => {
   }
 });
 
+async function stopNote(message: string): Promise<string> {
+  const dir = tempLifeDir();
+  const mod = await life();
+  const io = captureIo(() => errno("EPERM"));
+  try {
+    await mod.stopAndRemove(() => Promise.reject(new Error(message)), dir, 4321);
+    const text = io.chunks.join("");
+    const marker = "未確認結束，錯誤 ";
+    const at = text.lastIndexOf(marker);
+    return text.slice(at + marker.length).replace(/\n$/, "");
+  } finally {
+    io.restore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// 199 個 ASCII 再加一個代理對（2 個碼元）會在 200 的邊界切開高位。
+// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
+it.fails("stop 錯誤截到 200 時不切開代理對", async () => {
+  const pair = "\uD83D\uDE00";
+  expect(await stopNote(`${"a".repeat(199)}${pair}`)).toBe("a".repeat(199));
+});
+
+it("放得進 200 的代理對整對留下", async () => {
+  const pair = "\uD83D\uDE00";
+  expect(await stopNote(`x${pair}`)).toBe(`x${pair}`);
+  expect(await stopNote(`${"a".repeat(198)}${pair}Z`)).toBe(`${"a".repeat(198)}${pair}`);
+});
+
 function withPgExit(args: string[]): number | null {
   const script = fileURLToPath(new URL("../with-pg.mjs", import.meta.url));
   const env = { ...process.env, DATABASE_URL: "postgres://ci:pw@127.0.0.1:1/sd_ci" };
