@@ -355,10 +355,9 @@ function probedKill(pid: number, probe?: PidProbe): boolean {
   return probe.killSaysAlive === true;
 }
 
-// 現行與 process.kill(pid, 0) 相同：程序表還在就算活著，狀態 Z 也一樣。
-// 讀不到 stat、或切不出單一字母狀態時，也沿用 kill 的結果。
+// 狀態 Z 視為已結束。讀不到 stat、或切不出單一字母狀態時，沿用 kill(pid, 0)。
 function pidStillTracked(stat: string | null, killSaysAlive: boolean): boolean {
-  if (procStatState(stat) === "Z") return killSaysAlive;
+  if (procStatState(stat) === "Z") return false;
   return killSaysAlive;
 }
 
@@ -384,7 +383,7 @@ it("讀不到 stat 或不是殭屍時，pidAlive 沿用 kill(pid, 0)", () => {
   expect(pidAlive(1, { stat: "1 (comm) S 1 1\n", killSaysAlive: true })).toBe(true);
   expect(pidAlive(1, { stat: "1 (comm) S 1 1\n", killSaysAlive: false })).toBe(false);
   expect(pidAlive(1, { stat: "not a stat", killSaysAlive: false })).toBe(false);
-  // comm 裡的 Z 不是狀態欄。現行 kill 成功時仍算活著。
+  // comm 裡的 Z 不是狀態欄。狀態是 S 且 kill 成功時仍算活著。
   expect(pidAlive(9, { stat: "9 (Z) S 1\n", killSaysAlive: true })).toBe(true);
 });
 
@@ -401,10 +400,9 @@ it("不存在的 pid 讀不到 stat，也不算活著", () => {
   expect(pidAlive(missing)).toBe(false);
 });
 
-// process.kill(pid, 0) 對殭屍成功：程序表還在。訂成狀態 Z 要當成已結束。
-// comm 可含括號，樣本從最後一個 ')' 後面才是 Z。注入 killSaysAlive，不靠真的殭屍。
-// 這則用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
-it.fails("comm 含括號的殭屍 stat 要當成已結束", () => {
+// 實作後 it.fails 已改回 it()。狀態 Z 視為已結束；讀不到 stat 仍看 kill(pid, 0)。
+// comm 可含括號，從最後一個 ')' 後面切。注入 killSaysAlive，不靠真的殭屍。
+it("comm 含括號的殭屍 stat 要當成已結束", () => {
   const nested = "4242 (my (weird) proc) Z 1 4242 4242\n";
   const embedded = "2219 (we)ird) Z 2218 1 1\n";
   expect(pidAlive(4242, { stat: nested, killSaysAlive: true })).toBe(false);
