@@ -1284,8 +1284,8 @@ function judgeCoverageAt(cwd: string, startedAt: number) {
   });
 }
 
-// 實作前 it.fails。讀完這輪摘要後，舊輪 coverage-run-* 仍留著，所以斷言失敗、這個 commit 仍綠。
-it.fails("讀完這輪覆蓋率摘要後刪掉舊的 coverage-run 目錄，不跟 symlink", () => {
+// 實作後 it.fails 已改回 it()。讀完這輪摘要後刪掉舊的 coverage-run-*，symlink 只卸連結。
+it("讀完這輪覆蓋率摘要後刪掉舊的 coverage-run 目錄，不跟 symlink", () => {
   const startedAt = 1_700_000_000_000;
   const cwd = scratch();
   const reports = join(cwd, "reports");

@@ -1,6 +1,6 @@
 // 必跑測試：跑兩次。只有同一筆一輪 failed、另一輪 passed 才寫入 .ci/flaky.json。
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { formatPartial } from "./live-report.mjs";
@@ -219,6 +219,53 @@ export function coverageBelow(summary, floor = 70) {
   return !pctMeets(total.functions, floor) || !pctMeets(total.branches, floor);
 }
 
+function ownStat(path) {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- reports 或測試暫存底下的覆蓋率目錄
+    return lstatSync(path);
+  } catch {
+    return null;
+  }
+}
+
+function isOldCoverageRun(name, keep) {
+  return name.startsWith("coverage-run-") && name !== keep;
+}
+
+function removeCoverageEntry(path, st) {
+  try {
+    if (st.isSymbolicLink()) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- 只卸這個連結，不刪目標
+      unlinkSync(path);
+      return;
+    }
+    if (!st.isDirectory()) return;
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    /* 已消失 */
+  }
+}
+
+/** 讀完這輪摘要後呼叫。只刪這個目錄底下其他 coverage-run-*。目錄本身或項目是 symlink 時不跟著刪。 */
+export function discardOldCoverageRuns(reportsDir, keepStartedAt) {
+  const root = ownStat(reportsDir);
+  if (!root || root.isSymbolicLink() || !root.isDirectory()) return;
+  let names;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 同上，且這個目錄本身不是 symlink
+    names = readdirSync(reportsDir);
+  } catch {
+    return;
+  }
+  const keep = `coverage-${runMark(keepStartedAt)}`;
+  for (const name of names) {
+    if (!isOldCoverageRun(name, keep)) continue;
+    const target = `${reportsDir}/${name}`;
+    const st = ownStat(target);
+    if (st) removeCoverageEntry(target, st);
+  }
+}
+
 /** 摘要不存在、解析失敗，或 startTime 與路徑都不是這輪，都不是這輪的結果。 */
 export function loadCoverageSummary(path, startedAt) {
   if (!fileExists(path)) return { ok: false, reason: "missing" };
@@ -251,7 +298,9 @@ function exitNotes(summaryFail, exitFail, round1Unhandled, round2Unhandled, tota
 
 function loadRoundCoverage(runResult, coveragePath) {
   if (coveragePath) return loadCoverageSummary(coveragePath, runResult.startedAt);
-  return loadCoverageSummary(`reports/coverage-${runMark(runResult.startedAt)}/coverage-summary.json`, runResult.startedAt);
+  const loaded = loadCoverageSummary(`reports/coverage-${runMark(runResult.startedAt)}/coverage-summary.json`, runResult.startedAt);
+  discardOldCoverageRuns("reports", runResult.startedAt);
+  return loaded;
 }
 
 /** 第 1 輪未處理錯誤、覆蓋率不足、suite 或 hook 錯誤都獨立失敗，不會被 FLAKY 吸收。 */
