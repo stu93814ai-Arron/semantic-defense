@@ -677,6 +677,32 @@ it("process 的變數鍵呼叫不是 child 漏網", () => {
   expect(fileMisses("process[k](1, 0);", "p.ts").join("\n")).not.toContain("miss:computed-key");
 });
 
+// 執行期還沒包 Worker。execArgv 清空時子執行緒不會預載 guard。
+// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
+it.fails("清空 execArgv 的 Worker 仍預載 guard", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sd-worker-guard-"));
+  const script = join(dir, "probe.cjs");
+  const body = [
+    'const { Worker } = require("node:worker_threads");',
+    "const worker = new Work" + "er(",
+    '  \'require("node:worker_threads").parentPort.postMessage(process.execArgv.join("|"));\',',
+    "  { eval: true, execArgv: [] }",
+    ");",
+    'worker.on("message", (msg) => { process.stdout.write(String(msg)); });',
+    'worker.on("error", (err) => { process.stderr.write(String(err && err.stack || err)); process.exit(2); });',
+  ].join("\n");
+  try {
+    writeFileSync(script, body);
+    const ran = spawnSync(process.execPath, guardedNodeArgs([script]), {
+      encoding: "utf8", env: cleanEnv(), timeout: 3000,
+    });
+    expect(ran.status, ran.stderr).toBe(0);
+    expect(ran.stdout).toContain("guard-real-kill.cjs");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it("自己派出的活子程序 child.kill 會成功", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
   await once(child, "spawn");
