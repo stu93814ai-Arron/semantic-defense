@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 
 // ESRCH（行程已不在）視為正常，不寫 stderr。其他錯誤要留下 pid 與錯誤碼。
 
-type KillMod = { killProcessGroup: (pid: number, signal: NodeJS.Signals | number) => void };
+type KillMod = { killProcessGroup: (pid: number, signal: NodeJS.Signals | number) => boolean | void };
+
+type KillCall = { text: string; calls: string[]; value: boolean | void };
 
 function errno(code: string): NodeJS.ErrnoException {
   const err = new Error(code) as NodeJS.ErrnoException;
@@ -40,6 +42,17 @@ async function killText(fail: (pid: number) => Error | null, run: (calls: string
     mod.killProcessGroup(4321, "SIGTERM");
     run(calls);
   });
+}
+
+async function killCall(fail: (pid: number) => Error | null): Promise<KillCall> {
+  const mod = await import("../pg-lifecycle.mjs") as KillMod;
+  let value: boolean | void;
+  let calls: string[] = [];
+  const text = withKill(fail, (seen) => {
+    value = mod.killProcessGroup(4321, "SIGTERM");
+    calls = seen.slice();
+  });
+  return { text, calls, value };
 }
 
 it("群組殺成功時不寫 stderr，也不改試單一 pid", async () => {
@@ -100,4 +113,31 @@ it("kill 錯誤沒有錯誤碼時仍寫 stderr", async () => {
     expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
   });
   expect(text).toBe(BOTH_NONE);
+});
+
+const GROUP_EPERM = "清理行程失敗：pid -4321，錯誤碼 EPERM\n";
+
+// 實作後 it.fails 改回 it()。非 ESRCH 不退回單一 pid，群組錯誤仍記，並回報失敗。
+it.fails("群組殺 EPERM 不退回單一 pid，寫 stderr 並回 false", async () => {
+  const got = await killCall(() => errno("EPERM"));
+  expect(got.calls).toEqual(["-4321:SIGTERM"]);
+  expect(got.text).toBe(GROUP_EPERM);
+  expect(got.value).toBe(false);
+});
+
+const GROUP_NONE = "清理行程失敗：pid -4321，錯誤碼 無\n";
+
+// 實作後 it.fails 改回 it()。沒有錯誤碼也不是 ESRCH，同樣不退回、記成無、回報失敗。
+it.fails("群組殺沒有錯誤碼時不退回單一 pid，寫 stderr 並回 false", async () => {
+  const got = await killCall(() => new Error("refusing SIGTERM to 4321"));
+  expect(got.calls).toEqual(["-4321:SIGTERM"]);
+  expect(got.text).toBe(GROUP_NONE);
+  expect(got.value).toBe(false);
+});
+
+it("ESRCH 視為已結束，不回報失敗", async () => {
+  const got = await killCall(() => errno("ESRCH"));
+  expect(got.calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
+  expect(got.text).toBe("");
+  expect(got.value).not.toBe(false);
 });
