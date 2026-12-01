@@ -46,6 +46,8 @@ export function killProcessGroup(pid, signal) {
     process.kill(-pid, signal);
   } catch (err) {
     noteKillError(-pid, err);
+    // 非 ESRCH 失敗關閉：不退回殺單一 pid。ESRCH 視為已結束，仍改試單一 pid。
+    if (killErrorCode(err) !== "ESRCH") return false;
     try {
       process.kill(pid, signal);
     } catch (one) {

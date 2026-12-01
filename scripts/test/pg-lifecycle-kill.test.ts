@@ -79,17 +79,14 @@ it("ESRCH 不寫 stderr，仍會改試單一 pid", async () => {
   expect(text).toBe("");
 });
 
-const BOTH_EPERM = [
-  "清理行程失敗：pid -4321，錯誤碼 EPERM\n",
-  "清理行程失敗：pid 4321，錯誤碼 EPERM\n",
-].join("");
+const GROUP_EPERM = "清理行程失敗：pid -4321，錯誤碼 EPERM\n";
 
-// 實作後 it.fails 已改回 it()。兩層 catch 吃掉的非 ESRCH 都要記，含 pid 與錯誤碼。
-it("群組殺與單一 pid 的 EPERM 都寫到 stderr", async () => {
+// 非 ESRCH 不退回單一 pid。群組那一層的 EPERM 仍寫 stderr。
+it("群組殺 EPERM 只記群組 pid，不殺單一 pid", async () => {
   const text = await killText(() => errno("EPERM"), (calls) => {
-    expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
+    expect(calls).toEqual(["-4321:SIGTERM"]);
   });
-  expect(text).toBe(BOTH_EPERM);
+  expect(text).toBe(GROUP_EPERM);
 });
 
 const ONLY_ONE = "清理行程失敗：pid 4321，錯誤碼 EPERM\n";
@@ -102,33 +99,26 @@ it("群組殺 ESRCH、單一 pid EPERM 時只記後者", async () => {
   expect(text).toBe(ONLY_ONE);
 });
 
-const BOTH_NONE = [
-  "清理行程失敗：pid -4321，錯誤碼 無\n",
-  "清理行程失敗：pid 4321，錯誤碼 無\n",
-].join("");
+const GROUP_NONE = "清理行程失敗：pid -4321，錯誤碼 無\n";
 
-// 實作後 it.fails 已改回 it()。沒有 code 的錯誤也要記，錯誤碼標成無。
-it("kill 錯誤沒有錯誤碼時仍寫 stderr", async () => {
+// 沒有錯誤碼也不是 ESRCH，不退回單一 pid，錯誤碼標成無。
+it("群組殺沒有錯誤碼時只記群組 pid，不殺單一 pid", async () => {
   const text = await killText(() => new Error("refusing SIGTERM to 4321"), (calls) => {
-    expect(calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
+    expect(calls).toEqual(["-4321:SIGTERM"]);
   });
-  expect(text).toBe(BOTH_NONE);
+  expect(text).toBe(GROUP_NONE);
 });
 
-const GROUP_EPERM = "清理行程失敗：pid -4321，錯誤碼 EPERM\n";
-
-// 實作後 it.fails 改回 it()。非 ESRCH 不退回單一 pid，群組錯誤仍記，並回報失敗。
-it.fails("群組殺 EPERM 不退回單一 pid，寫 stderr 並回 false", async () => {
+// 實作後 it.fails 已改回 it()。非 ESRCH 不退回單一 pid，群組錯誤仍記，並回報失敗。
+it("群組殺 EPERM 不退回單一 pid，寫 stderr 並回 false", async () => {
   const got = await killCall(() => errno("EPERM"));
   expect(got.calls).toEqual(["-4321:SIGTERM"]);
   expect(got.text).toBe(GROUP_EPERM);
   expect(got.value).toBe(false);
 });
 
-const GROUP_NONE = "清理行程失敗：pid -4321，錯誤碼 無\n";
-
-// 實作後 it.fails 改回 it()。沒有錯誤碼也不是 ESRCH，同樣不退回、記成無、回報失敗。
-it.fails("群組殺沒有錯誤碼時不退回單一 pid，寫 stderr 並回 false", async () => {
+// 實作後 it.fails 已改回 it()。沒有錯誤碼也不是 ESRCH，同樣不退回、記成無、回報失敗。
+it("群組殺沒有錯誤碼時不退回單一 pid，寫 stderr 並回 false", async () => {
   const got = await killCall(() => new Error("refusing SIGTERM to 4321"));
   expect(got.calls).toEqual(["-4321:SIGTERM"]);
   expect(got.text).toBe(GROUP_NONE);
