@@ -339,10 +339,8 @@ it("with-pg 用 codeAfterCleanup 決定結束碼", () => {
   expect(src).toContain("codeAfterCleanup(code, await shutdown())");
 });
 
-// stopErrorNote 把整段錯誤訊息寫進 stderr，沒有長度上限。
-// 訂成：折空白後超過 200 字就截到 200，與查詢／客戶端錯誤的上限相同。
-// 用 it.fails。實作後改回 it()。
-it.fails("stop 錯誤超過 200 字會截斷", async () => {
+// 實作後 it.fails 已改回 it()。折空白後超過 200 字截到 200，與查詢／客戶端錯誤上限相同。
+it("stop 錯誤超過 200 字會截斷", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   const io = captureIo(() => errno("EPERM"));
@@ -366,11 +364,9 @@ function withPgExit(args: string[]): number | null {
   return ran.status;
 }
 
-// run 之前丟錯時 code 是 undefined，process.exit(undefined) 會變成 0。
-// 訂成：explicitRunCode 把 undefined／null 收成 1，0 與其他非 0 保留。
-// codeAfterCleanup 語意不動：清理失敗仍只把 0 轉成 1。with-pg 要呼叫 explicitRunCode(code)。
-// 用 it.fails。實作後改回 it()。
-it.fails("run 之前沒有結束碼時以 1 結束，0 與非 0 仍保留", async () => {
+// 實作後 it.fails 已改回 it()。undefined／null 收成 1；0 與其他非 0 保留。
+// codeAfterCleanup 語意不動：清理失敗仍只把 0 轉成 1。
+it("run 之前沒有結束碼時以 1 結束，0 與非 0 仍保留", async () => {
   const mod = await life() as LifeMod & { explicitRunCode?: (code: number | null | undefined) => number };
   expect(mod.explicitRunCode?.(undefined)).toBe(1);
   expect(mod.explicitRunCode?.(null)).toBe(1);

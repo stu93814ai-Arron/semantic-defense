@@ -408,6 +408,38 @@ function childKillMiss(source: string, file: string): string[] {
   return hits;
 }
 
+function workerCalls(source: string, file: string, re: RegExp): string[] {
+  const hits: string[] = [];
+  for (const match of source.matchAll(re)) {
+    const open = source.indexOf("(", match.index ?? 0);
+    if (open < 0 || hasGuard(callSpan(source, open))) continue;
+    hits.push(`${file}: miss:worker`);
+  }
+  return hits;
+}
+
+function workerMiss(source: string, file: string): string[] {
+  const plain = workerCalls(source, file, /\bnew\s+Worker\s*\(/g);
+  const dotted = workerCalls(source, file, /\bnew\s+[A-Za-z_$][\w$]*\.Worker\s*\(/g);
+  return [...plain, ...dotted];
+}
+
+function isProcessBracket(source: string, index: number): boolean {
+  const before = source.slice(Math.max(0, index - 32), index);
+  return /(?:^|[^\w$])process\s*$/.test(before);
+}
+
+function bracketKillMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /\[\s*(["'`])kill\1\s*\]\s*\(/g;
+  for (const match of source.matchAll(re)) {
+    const at = match.index ?? 0;
+    if (isProcessBracket(source, at) || hasGuard(bodyAround(source, at))) continue;
+    hits.push(`${file}: miss:child["kill"]`);
+  }
+  return hits;
+}
+
 function fileMisses(source: string, file: string): string[] {
   return [
     ...nodeMiss(source, file),
@@ -415,6 +447,8 @@ function fileMisses(source: string, file: string): string[] {
     ...commandMiss(source, file),
     ...variableSpawnMiss(source, file),
     ...childKillMiss(source, file),
+    ...bracketKillMiss(source, file),
+    ...workerMiss(source, file),
   ];
 }
 
@@ -450,18 +484,41 @@ it("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
   }
 });
 
-// new Worker 帶 execArgv: [] 不會預載 guard，掃描也沒看 new Worker。
-// 中括號 child["kill"] / child['kill'] 躲過 .kill 正則。
-// 訂成：固定樣本要各報兩次 miss:worker 與 miss:child["kill"]。
-// 這些斷言用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
-it.fails("掃描抓到未掛 guard 的 Worker，含把 execArgv 清空", () => {
+// 實作後 it.fails 已改回 it()。未帶 guard 的 new Worker（含 execArgv: []）要報 miss:worker。
+it("掃描抓到未掛 guard 的 Worker，含把 execArgv 清空", () => {
   const hits = fixtureHits().filter((hit) => hit.endsWith("miss:worker"));
   expect(hits).toHaveLength(2);
 });
 
-it.fails("掃描抓到中括號 kill", () => {
+it("Worker 的 execArgv 帶上 guard 就不算漏網", () => {
+  const src = "new Worker(\"./w.js\", { execArgv: [\"--require\", \"guard-real-kill.cjs\"] });";
+  expect(workerMiss(src, "ok.ts")).toEqual([]);
+});
+
+it("new worker_threads.Worker 未帶 guard 也算漏網", () => {
+  const src = ["new", "worker_threads.Worker(\"./w.js\", { execArgv: [] })"].join(" ");
+  expect(workerMiss(src, "w.ts")).toEqual(["w.ts: miss:worker"]);
+});
+
+// 實作後 it.fails 已改回 it()。child["kill"] 與 child['kill'] 不再躲過掃描。
+it("掃描抓到中括號 kill", () => {
   const hits = fixtureHits().filter((hit) => hit.endsWith("miss:child[\"kill\"]"));
   expect(hits).toHaveLength(2);
+});
+
+it("process 的中括號 kill 不是 child.kill 漏網", () => {
+  expect(bracketKillMiss("process[\"kill\"](1, 0);", "p.ts")).toEqual([]);
+  expect(bracketKillMiss("process['kill'](1, 0);", "p.ts")).toEqual([]);
+});
+
+it("函式裡有 guard 的中括號 kill 不算漏網", () => {
+  const src = [
+    "function sample(child) {",
+    "  spawn(process.execPath, guardedNodeArgs([\"-e\", \"0\"]));",
+    "  child[\"kill\"](\"SIGKILL\");",
+    "}",
+  ].join("\n");
+  expect(bracketKillMiss(src, "ok.ts")).toEqual([]);
 });
 
 it("自己派出的活子程序 child.kill 會成功", async () => {

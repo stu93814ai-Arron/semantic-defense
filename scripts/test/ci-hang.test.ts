@@ -341,7 +341,10 @@ function pidsMentioning(token: string): string[] {
 
 type KillFn = (pid: number, signal?: NodeJS.Signals | number) => void;
 
-function killPid(pid: number, kill: KillFn = process.kill) {
+/** 測試行程的 process.kill 被 guard 拒絕。未注入時不送信號，postmaster 交給 reaper。 */
+const skipGuardedKill: KillFn = () => undefined;
+
+function killPid(pid: number, kill: KillFn = skipGuardedKill) {
   try { kill(-pid, 0); } catch { return; }
   kill(-pid, "SIGKILL");
 }
@@ -379,7 +382,7 @@ it("killPid 群組殺失敗時不退回單一 pid", () => {
   expect(calls.some(([pid]) => pid === 4242)).toBe(false);
 });
 
-function killPostmaster(base: string, kill: KillFn = process.kill): Error[] {
+function killPostmaster(base: string, kill: KillFn = skipGuardedKill): Error[] {
   const errors: Error[] = [];
   if (!existsSync(base)) return errors;
   for (const name of readdirSync(base)) {
@@ -400,9 +403,8 @@ function killPostmaster(base: string, kill: KillFn = process.kill): Error[] {
   return errors;
 }
 
-// 預設 process.kill 在 guard 下送 SIGKILL 一定被拒，postmaster 實際靠 reaper 收。
-// 訂成：沒注入時不呼叫 process.kill，目錄仍刪。用 it.fails。實作後改回 it()。
-it.fails("killPid 與 killPostmaster 預設不呼叫 process.kill", () => {
+// 實作後 it.fails 已改回 it()。沒注入時不呼叫 process.kill，目錄仍刪。postmaster 由 reaper 收。
+it("killPid 與 killPostmaster 預設不呼叫 process.kill", () => {
   const base = scratch();
   mkdirSync(join(base, "sd-pg-a", "data"), { recursive: true });
   writeFileSync(join(base, "sd-pg-a", "data", "postmaster.pid"), "4242\n");

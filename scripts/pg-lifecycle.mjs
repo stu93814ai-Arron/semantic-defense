@@ -86,11 +86,14 @@ export async function stopWithin(stop, pid, ms = STOP_MS, kill = killProcessGrou
   return !failed;
 }
 
+const STOP_NOTE_MAX = 200;
+
 function stopErrorNote(err) {
   if (err == null) return "";
   const raw = typeof err.message === "string" && err.message !== "" ? err.message : String(err);
   const text = raw.replace(/\s+/g, " ").trim();
-  return `，錯誤 ${text || "無"}`;
+  const clipped = text.length > STOP_NOTE_MAX ? text.slice(0, STOP_NOTE_MAX) : text;
+  return `，錯誤 ${clipped || "無"}`;
 }
 
 function watchStop(stop, box) {
@@ -98,6 +101,12 @@ function watchStop(stop, box) {
     box.err = err;
     throw err;
   });
+}
+
+/** undefined／null 不能當結束碼：process.exit(undefined) 會變成 0。0 與其他數字保留。 */
+export function explicitRunCode(code) {
+  if (code === undefined || code === null) return 1;
+  return code;
 }
 
 /** 子行程不是 0 就保留原結束碼。清理失敗不能讓整個行程以 0 結束。 */

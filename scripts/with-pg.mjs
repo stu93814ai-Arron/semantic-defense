@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import "./detach-postgres.mjs";
 import { currentChild, runChild } from "./run-child.mjs";
-import { armClusterTerm, codeAfterCleanup, dropSigtermListeners, stopAndRemove } from "./pg-lifecycle.mjs";
+import { armClusterTerm, codeAfterCleanup, dropSigtermListeners, explicitRunCode, stopAndRemove } from "./pg-lifecycle.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -27,7 +27,17 @@ const [cmd, ...args] = process.argv.slice(2);
 const run = (env) => runChild(cmd, args, env);
 const freePort = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 
-if (process.env.DATABASE_URL || (!existsSync("apps/control-api") && !process.env.CI_FORCE_PG)) process.exit(await run(process.env));
+if (process.env.DATABASE_URL || (!existsSync("apps/control-api") && !process.env.CI_FORCE_PG)) {
+  let code = 1;
+  try {
+    code = await run(process.env);
+  } catch (err) {
+    console.error(err);
+    code = 1;
+  }
+  code = explicitRunCode(code);
+  process.exit(code);
+}
 
 const { default: EmbeddedPostgres } = await import("embedded-postgres");
 dropSigtermListeners();
@@ -55,5 +65,6 @@ try {
   code = await run({ ...process.env, DATABASE_URL: `postgres://ci:${password}@127.0.0.1:${port}/sd_ci` });
 } finally {
   // 清理失敗且子行程成功時改以 1 結束；子行程非 0 保留原結束碼。
+  code = explicitRunCode(code);
   process.exitCode = codeAfterCleanup(code, await shutdown());
 }
