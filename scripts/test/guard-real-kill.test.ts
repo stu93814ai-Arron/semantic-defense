@@ -521,6 +521,46 @@ it("函式裡有 guard 的中括號 kill 不算漏網", () => {
   expect(bracketKillMiss(src, "ok.ts")).toEqual([]);
 });
 
+// 六種間接寫法還沒被掃描抓到：Reflect.apply、解構後呼叫、Worker 別名、
+// 變數當中括號鍵、require 出來的 Worker、以及 .call。
+// 字串拆開，避免這個測試檔自己被掃描當成漏網。
+// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
+it.fails("掃描抓到 Reflect.apply 呼叫 child 或 process 的 kill", () => {
+  const child = ["Reflect.apply(child.k", "ill, child, [9])"].join("");
+  const proc = ["Reflect.apply(process.k", "ill, process, [9])"].join("");
+  expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:reflect");
+  expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:reflect");
+});
+
+it.fails("掃描抓到從 child 或 process 解構 kill 再呼叫", () => {
+  const child = ["const { k", "ill } = child;\nk", "ill(9);"].join("");
+  const proc = ["const { k", "ill } = process;\nk", "ill(1, 9);"].join("");
+  expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:destructure");
+  expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:destructure");
+});
+
+it.fails("掃描抓到 Worker 取別名後 new", () => {
+  const src = ["const W = Work", "er;\nnew W(\"./w.js\");"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:alias-worker");
+});
+
+it.fails("掃描抓到變數鍵的 child 呼叫", () => {
+  const src = ["const k = name;\nchild[k", "](9);"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:computed-key");
+});
+
+it.fails("掃描抓到 require 出來的 Worker", () => {
+  const src = ["new (require(\"node:worker_threads\").", "Worker)(\"./w.js\")"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:require-worker");
+});
+
+it.fails("掃描抓到 child 或 process 的 kill.call", () => {
+  const child = ["child.k", "ill.call(child, 9)"].join("");
+  const proc = ["process.k", "ill.call(process, 1, 9)"].join("");
+  expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:kill-call");
+  expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:kill-call");
+});
+
 it("自己派出的活子程序 child.kill 會成功", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
   await once(child, "spawn");
