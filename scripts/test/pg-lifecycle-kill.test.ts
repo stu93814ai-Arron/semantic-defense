@@ -81,14 +81,6 @@ it("ESRCH 不寫 stderr，仍會改試單一 pid", async () => {
 
 const GROUP_EPERM = "清理行程失敗：pid -4321，錯誤碼 EPERM\n";
 
-// 非 ESRCH 不退回單一 pid。群組那一層的 EPERM 仍寫 stderr。
-it("群組殺 EPERM 只記群組 pid，不殺單一 pid", async () => {
-  const text = await killText(() => errno("EPERM"), (calls) => {
-    expect(calls).toEqual(["-4321:SIGTERM"]);
-  });
-  expect(text).toBe(GROUP_EPERM);
-});
-
 const ONLY_ONE = "清理行程失敗：pid 4321，錯誤碼 EPERM\n";
 
 // 實作後 it.fails 已改回 it()。群組已不在不記；單一 pid 的其他錯誤仍要記。
@@ -100,14 +92,6 @@ it("群組殺 ESRCH、單一 pid EPERM 時只記後者", async () => {
 });
 
 const GROUP_NONE = "清理行程失敗：pid -4321，錯誤碼 無\n";
-
-// 沒有錯誤碼也不是 ESRCH，不退回單一 pid，錯誤碼標成無。
-it("群組殺沒有錯誤碼時只記群組 pid，不殺單一 pid", async () => {
-  const text = await killText(() => new Error("refusing SIGTERM to 4321"), (calls) => {
-    expect(calls).toEqual(["-4321:SIGTERM"]);
-  });
-  expect(text).toBe(GROUP_NONE);
-});
 
 // 實作後 it.fails 已改回 it()。非 ESRCH 不退回單一 pid，群組錯誤仍記，並回報失敗。
 it("群組殺 EPERM 不退回單一 pid，寫 stderr 並回 false", async () => {

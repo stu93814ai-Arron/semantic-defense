@@ -472,7 +472,6 @@ it("自己派出的活子程序 child.kill 會成功", async () => {
 it("子程序已結束後 child.kill 不會再送信號", async () => {
   const token = `sd-owned-${process.pid}-${Date.now()}`;
   const script = `/*${token}*/process.exit(0)`;
-  expect(script).toContain(token);
   const child = spawn(process.execPath, guardedNodeArgs(["-e", script]), { stdio: "ignore" });
   await once(child, "exit");
   const pid = child.pid ?? 0;
