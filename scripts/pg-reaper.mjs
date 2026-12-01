@@ -54,9 +54,13 @@ function isOurPostmaster(pid, dir, cmdline, realpath) {
   try { return pointed === realpath(join(dir, "data")); } catch { return false; }
 }
 
-function regularFile(path) {
+function hookOr(fn, fallback) {
+  return typeof fn === "function" ? fn : fallback;
+}
+
+function regularFile(path, lstat) {
   try {
-    const st = lstatSync(path);
+    const st = lstat(path);
     return st.isFile() === true && st.isSymbolicLink() === false;
   } catch { return false; }
 }
@@ -66,10 +70,10 @@ function closeFd(fd) {
   try { closeSync(fd); } catch { /* 已關 */ }
 }
 
-function readPidText(path, expected) {
+function readPidText(path, expected, open = openSync) {
   let fd = null;
   try {
-    fd = openSync(path, READ_FLAGS);
+    fd = open(path, READ_FLAGS);
     if (realpathSync(`/proc/self/fd/${fd}`) !== expected) return null;
     const buf = Buffer.alloc(64);
     const n = readSync(fd, buf, 0, buf.length, 0);
@@ -77,15 +81,19 @@ function readPidText(path, expected) {
   } catch { return null; } finally { closeFd(fd); }
 }
 
-function readOwnedPid(dir, realpath) {
+// 沒注入就用真正的 lstat／open／realpath。main() 不傳 hooks。
+function readOwnedPid(dir, hooks) {
+  const lstat = hookOr(hooks.lstat, lstatSync);
+  const open = hookOr(hooks.open, openSync);
+  const realpath = hookOr(hooks.realpath, realpathSync);
   const pidFile = join(dir, "data", PID_NAME);
-  if (!regularFile(pidFile)) return null;
+  if (!regularFile(pidFile, lstat)) return null;
   let expected = "";
   try { expected = join(realpath(dir), "data", PID_NAME); } catch { return null; }
   let actual = "";
   try { actual = realpath(pidFile); } catch { return null; }
   if (actual !== expected) return null;
-  const text = readPidText(pidFile, expected);
+  const text = readPidText(pidFile, expected, open);
   return text === null ? null : postmasterPid(text);
 }
 
@@ -149,7 +157,7 @@ function verifiedPostmaster(pid, dir, hooks, realpath) {
 
 // 驗證前後的 starttime 必須相同，且兩次 pgid 都等於 pid。第二次讀完到 kill(2) 仍有窗口。
 function killIfOurs(dir, hooks) {
-  const pid = readOwnedPid(dir, realpathSync);
+  const pid = readOwnedPid(dir, hooks);
   if (pid === null) return;
   const stat = statReader(hooks);
   const before = readParsed(stat, pid);
