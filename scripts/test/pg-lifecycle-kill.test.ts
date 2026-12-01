@@ -383,3 +383,66 @@ it("run 之前沒有結束碼時以 1 結束，0 與非 0 仍保留", async () =
   expect(withPgExit([process.execPath, "-e", "process.exit(5)"])).toBe(5);
   expect(withPgExit([process.execPath, "-e", "process.exit(0)"])).toBe(0);
 });
+
+const WITH_PG = fileURLToPath(new URL("../with-pg.mjs", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
+function writeStubFile(dir: string, name: string, lines: string[]): string {
+  const path = join(dir, name);
+  writeFileSync(path, lines.join("\n"));
+  return path;
+}
+
+function explicitHook(dir: string): { hook: string; env: NodeJS.ProcessEnv } {
+  const runStub = writeStubFile(dir, "run-child.mjs", [
+    "export function currentChild() { return null; }",
+    "export function runChild() { return Promise.resolve(undefined); }",
+  ]);
+  const pgStub = writeStubFile(dir, "embedded.mjs", [
+    "export default class EmbeddedPostgres {",
+    "  constructor() { this.process = {}; }",
+    "  initialise() { return Promise.resolve(); }",
+    "  start() { return Promise.resolve(); }",
+    "  createDatabase() { return Promise.resolve(); }",
+    "  stop() { return Promise.resolve(); }",
+    "}",
+  ]);
+  const hook = writeStubFile(dir, "hook.mjs", [
+    "import { registerHooks } from \"node:module\";",
+    "import { pathToFileURL } from \"node:url\";",
+    "const runUrl = pathToFileURL(process.env.SD_STUB_RUN).href;",
+    "const pgUrl = pathToFileURL(process.env.SD_STUB_PG).href;",
+    "registerHooks({ resolve(specifier, context, next) {",
+    "  if (specifier === \"./run-child.mjs\") return { url: runUrl, shortCircuit: true };",
+    "  if (specifier === \"embedded-postgres\") return { url: pgUrl, shortCircuit: true };",
+    "  return next(specifier, context);",
+    "}});",
+  ]);
+  return { hook, env: { SD_STUB_RUN: runStub, SD_STUB_PG: pgStub } };
+}
+
+// run 固定回 undefined。兩處 explicitRunCode 各收一條路徑：拿掉提早結束那一處，第一筆變 0；拿掉內嵌那一處，第二筆變 0。
+function explicitExit(early: boolean): number | null {
+  const dir = mkdtempSync(join(tmpdir(), "sd-explicit-"));
+  try {
+    const stub = explicitHook(dir);
+    const env: NodeJS.ProcessEnv = { ...process.env, ...stub.env };
+    if (early) env.DATABASE_URL = "postgres://ci:pw@127.0.0.1:1/sd_ci";
+    else delete env.DATABASE_URL;
+    delete env.CI_FORCE_PG;
+    const ran = spawnSync(process.execPath, guardedNodeArgs(["--import", stub.hook, WITH_PG, "ignored"]), {
+      encoding: "utf8", cwd: REPO_ROOT, env, timeout: 8000,
+    });
+    return ran.status;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it("提早結束的路徑把未定義結束碼收成 1", () => {
+  expect(explicitExit(true)).toBe(1);
+});
+
+it("內嵌的路徑把未定義結束碼收成 1", () => {
+  expect(explicitExit(false)).toBe(1);
+});
