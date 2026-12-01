@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import "./detach-postgres.mjs";
 import { currentChild, runChild } from "./run-child.mjs";
-import { armClusterTerm, dropSigtermListeners, stopAndRemove } from "./pg-lifecycle.mjs";
+import { armClusterTerm, codeAfterCleanup, dropSigtermListeners, stopAndRemove } from "./pg-lifecycle.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -54,6 +54,6 @@ try {
   console.log(`[with-pg] 拋棄式 Postgres 已啟動於 127.0.0.1:${port}`);
   code = await run({ ...process.env, DATABASE_URL: `postgres://ci:${password}@127.0.0.1:${port}/sd_ci` });
 } finally {
-  await shutdown();
+  // 清理失敗且子行程成功時改以 1 結束；子行程非 0 保留原結束碼。
+  process.exitCode = codeAfterCleanup(code, await shutdown());
 }
-process.exitCode = code;
