@@ -31,7 +31,7 @@ function cleanupSleep(pid: number | undefined, kill: (pid: number, signal: NodeJ
   try { kill(pid, "SIGKILL"); } catch { /* 已結束 */ }
 }
 
-// 實作後 it.fails 已改回 it()。cleanup 呼叫注入的 kill，不直接 process.kill。
+// cleanup 呼叫注入的 kill，不直接 process.kill。
 it("sleep cleanup 走注入的 kill", () => {
   const injected: Array<[number, string]> = [];
   const viaProcess: string[] = [];
@@ -90,7 +90,7 @@ it("postmasterPid 拒絕 0、1、負數、非數字、小數、空白，接受 4
   expect(postmasterPid("4242")).toBe(4242);
 });
 
-// 實作後 it.fails 已改回 it()。pid 檔未驗證前會對 -1 或別人的 pid 送 SIGKILL。
+// 壞的 postmaster.pid 與不相干程序不送 SIGKILL；目錄是 symlink 時只卸連結、不刪目標。修正前未驗證 pid 檔就會對 -1 或別人的 pid 送 SIGKILL。
 it("壞的 postmaster.pid 與不相干程序不會被守望殺掉", () => {
   const base = mkdtempSync(join(tmpdir(), "sd-reaper-"));
   const preload = join(base, "hook.cjs");
@@ -120,7 +120,7 @@ it("壞的 postmaster.pid 與不相干程序不會被守望殺掉", () => {
   }
 });
 
-// 實作後 it.fails 已改回 it()。
+// 只有這個資料目錄的 postgres 群組首領才殺整群；不是首領、不是 postgres、目錄不同或 pid 為 1 都不殺。
 it("只有這個資料目錄的 postgres 群組首領才殺整群，不是首領就不殺", () => {
   const base = mkdtempSync(join(tmpdir(), "sd-reaper-"));
   const driver = join(base, "driver.mjs");
@@ -371,7 +371,7 @@ function ownCmd(dir: string): Buffer {
   return postgresArgv("postgres", join(dir, "data"));
 }
 
-// 實作後 it.fails 已改回 it()。現行程式忽略 stat，仍會殺。
+// 兩次 stat 的 starttime 不一致就不呼叫 kill。修正前忽略 stat，仍會殺。
 it("stat 的 starttime 前後不一致就不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "flip");
@@ -385,7 +385,7 @@ it("stat 的 starttime 前後不一致就不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。stat 失敗時現行程式仍依 pgid 殺。
+// stat 讀不到或讀取丟錯就不呼叫 kill。修正前 stat 失敗仍依 pgid 殺。
 it("stat 讀不到或讀取丟錯就不呼叫 kill", () => {
   withBase((base) => {
     const missing = ours(base, "none");
@@ -401,7 +401,7 @@ it("stat 讀不到或讀取丟錯就不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。現行程式不看 stat，pgid hook 為 50 時改殺單一 pid。
+// starttime 穩定且 stat 的 pgid 等於該 pid 時，只殺該程序群。修正前不看 stat，pgid hook 為 50 時改殺單一 pid。
 it("starttime 穩定且 cmdline 是我們的 postgres 時，只殺該程序群", () => {
   withBase((base) => {
     const dir = ours(base, "stable");
@@ -413,7 +413,7 @@ it("starttime 穩定且 cmdline 是我們的 postgres 時，只殺該程序群",
   });
 });
 
-// 實作後 it.fails 已改回 it()。兩次 pgid 不一致仍被 pgid hook 殺整群。
+// 兩次 stat 的 pgid 不一致時不呼叫 kill。修正前仍被 pgid hook 殺整群。
 it("兩次 stat 的 pgid 不一致時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "pgid-flip");
@@ -443,7 +443,7 @@ it("真實程序群首領的 starttime 沒變時，注入的 kill 只收到該�
   });
 });
 
-// 實作後 it.fails 已改回 it()。resolve 不看 symlink，自連會被當成同一路徑而殺掉。
+// 資料目錄無法 realpath 時不呼叫 kill。修正前 resolve 不看 symlink，自連會被當成同一路徑而殺掉。
 it("資料目錄無法 realpath 時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "loop");
@@ -460,7 +460,7 @@ it("資料目錄無法 realpath 時不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。resolve 不跟隨 symlink，現在不會殺。
+// -D 經 symlink 指到我們的資料目錄時仍殺該程序群。修正前 resolve 不跟隨 symlink，不會殺。
 it("-D 經 symlink 指到我們的資料目錄時仍殺該程序群", () => {
   withBase((base) => {
     const dir = ours(base, "real");
@@ -470,7 +470,7 @@ it("-D 經 symlink 指到我們的資料目錄時仍殺該程序群", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。readFileSync 會跟隨 symlink。
+// postmaster.pid 是 symlink 時不呼叫 kill。修正前 readFileSync 會跟隨 symlink。
 it("postmaster.pid 是 symlink 時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "sym");
@@ -482,7 +482,7 @@ it("postmaster.pid 是 symlink 時不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。data 指到目錄外時，現行程式仍讀 pid 並殺。
+// postmaster.pid 不在預期目錄內時不呼叫 kill。修正前 data 指到目錄外仍讀 pid 並殺。
 it("postmaster.pid 不在預期目錄內時不呼叫 kill", () => {
   withBase((base) => {
     const dir = join(base, "ours");
@@ -493,7 +493,7 @@ it("postmaster.pid 不在預期目錄內時不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。目錄會讓 readFileSync 丟 EISDIR。
+// postmaster.pid 不是一般檔案時不呼叫 kill，也不丟錯。修正前目錄會讓 readFileSync 丟 EISDIR。
 it("postmaster.pid 不是一般檔案時不呼叫 kill，也不丟錯", () => {
   withBase((base) => {
     const dir = ours(base, "dirfile");
@@ -525,7 +525,7 @@ it("一般檔 postmaster.pid 且 -D 就是資料目錄時，仍殺該程序群",
   });
 });
 
-// 實作後 it.fails 已改回 it()。pgid hook 仍是首領，現行程式會殺整群。
+// stat 的 pgid 與已驗證的 pid 不符時不殺。修正前 pgid hook 仍是首領，會殺整群。
 it("pgid 不等於已驗證的 pid 時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "member");
@@ -538,7 +538,7 @@ it("pgid 不等於已驗證的 pid 時不呼叫 kill", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。群組殺丟錯後會再殺正的 pid。
+// 程序群殺失敗時不退回單一 pid 或廣播。修正前群組殺丟錯後會再殺正的 pid。
 it("程序群殺失敗時不退回單一 pid 或廣播", () => {
   withBase((base) => {
     const dir = ours(base, "fallback");
@@ -564,7 +564,7 @@ it("程序群殺失敗時不退回單一 pid 或廣播", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。現行程式只看第一個 -D。
+// 多個不同的 -D 時不呼叫 kill。修正前只看第一個 -D。
 it("多個不同的 -D 時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "multi");
@@ -606,7 +606,7 @@ it("-D 重複且 realpath 相同時仍殺該程序群", () => {
   });
 });
 
-// 實作後 it.fails 已改回 it()。第一個 -D 已夠，後面的懸空 -D 被忽略。
+// 懸空的 -D 沒有路徑時不呼叫 kill。修正前第一個 -D 已夠，後面的懸空 -D 被忽略。
 it("懸空的 -D 沒有路徑時不呼叫 kill", () => {
   withBase((base) => {
     const dir = ours(base, "dangling");
