@@ -440,6 +440,94 @@ function bracketKillMiss(source: string, file: string): string[] {
   return hits;
 }
 
+function reflectKillMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /Reflect\.apply\(\s*[A-Za-z_$][\w$]*\.kill\b/g;
+  for (const match of source.matchAll(re)) {
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:reflect`);
+  }
+  return hits;
+}
+
+function hasKillBinding(source: string): boolean {
+  return /(?:const|let|var)\s*\{[^}]*\bkill\b[^}]*\}\s*=/.test(source);
+}
+
+function declaredKill(source: string, index: number): boolean {
+  return /function\s*$/.test(source.slice(Math.max(0, index - 24), index));
+}
+
+function destructureKillMiss(source: string, file: string): string[] {
+  if (!hasKillBinding(source)) return [];
+  const hits: string[] = [];
+  for (const match of source.matchAll(/(?<![\w$.])kill\s*\(/g)) {
+    const at = match.index ?? 0;
+    if (declaredKill(source, at) || hasGuard(bodyAround(source, at))) continue;
+    hits.push(`${file}: miss:destructure`);
+  }
+  return hits;
+}
+
+// 變數鍵無法證明不是 kill。process 沿用字面中括號的放行。
+function computedKeyMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /(?:^|[^\w$])([A-Za-z_$][\w$]*)\s*\[\s*([A-Za-z_$][\w$]*)\s*\]\s*\(/g;
+  for (const match of source.matchAll(re)) {
+    if ((match[1] ?? "") === "process") continue;
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:computed-key`);
+  }
+  return hits;
+}
+
+function killCallMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  for (const match of source.matchAll(/\.kill\s*\.\s*call\s*\(/g)) {
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:kill-call`);
+  }
+  return hits;
+}
+
+function pushAlias(names: string[], source: string, re: RegExp): void {
+  for (const match of source.matchAll(re)) {
+    const name = match[1] ?? "";
+    if (name && name !== "Worker") names.push(name);
+  }
+}
+
+function workerAliasNames(source: string): string[] {
+  const names: string[] = [];
+  pushAlias(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?<![\w$])Worker\b/g);
+  pushAlias(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[A-Za-z_$][\w$]*\.Worker\b/g);
+  return names;
+}
+
+function aliasWorkerMiss(source: string, file: string): string[] {
+  const names = workerAliasNames(source);
+  if (names.length === 0) return [];
+  const hits: string[] = [];
+  for (const match of source.matchAll(/\bnew\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (!names.includes(match[1] ?? "")) continue;
+    const open = source.indexOf("(", match.index ?? 0);
+    if (open < 0 || hasGuard(callSpan(source, open))) continue;
+    hits.push(`${file}: miss:alias-worker`);
+  }
+  return hits;
+}
+
+function requireWorkerMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /new\s+\(\s*require\(\s*(['"])(?:node:)?worker_threads\1\s*\)\s*\.Worker\s*\)/g;
+  for (const match of source.matchAll(re)) {
+    const open = source.indexOf("(", (match.index ?? 0) + match[0].length);
+    if (open < 0 || hasGuard(callSpan(source, open))) continue;
+    hits.push(`${file}: miss:require-worker`);
+  }
+  return hits;
+}
+
 function fileMisses(source: string, file: string): string[] {
   return [
     ...nodeMiss(source, file),
@@ -449,6 +537,12 @@ function fileMisses(source: string, file: string): string[] {
     ...childKillMiss(source, file),
     ...bracketKillMiss(source, file),
     ...workerMiss(source, file),
+    ...reflectKillMiss(source, file),
+    ...destructureKillMiss(source, file),
+    ...computedKeyMiss(source, file),
+    ...killCallMiss(source, file),
+    ...aliasWorkerMiss(source, file),
+    ...requireWorkerMiss(source, file),
   ];
 }
 
@@ -521,44 +615,66 @@ it("函式裡有 guard 的中括號 kill 不算漏網", () => {
   expect(bracketKillMiss(src, "ok.ts")).toEqual([]);
 });
 
-// 六種間接寫法還沒被掃描抓到：Reflect.apply、解構後呼叫、Worker 別名、
-// 變數當中括號鍵、require 出來的 Worker、以及 .call。
+// 實作後 it.fails 已改回 it()。六種間接寫法要報各自的 miss。
 // 字串拆開，避免這個測試檔自己被掃描當成漏網。
-// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
-it.fails("掃描抓到 Reflect.apply 呼叫 child 或 process 的 kill", () => {
+it("掃描抓到 Reflect.apply 呼叫 child 或 process 的 kill", () => {
   const child = ["Reflect.apply(child.k", "ill, child, [9])"].join("");
   const proc = ["Reflect.apply(process.k", "ill, process, [9])"].join("");
   expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:reflect");
   expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:reflect");
 });
 
-it.fails("掃描抓到從 child 或 process 解構 kill 再呼叫", () => {
+it("掃描抓到從 child 或 process 解構 kill 再呼叫", () => {
   const child = ["const { k", "ill } = child;\nk", "ill(9);"].join("");
   const proc = ["const { k", "ill } = process;\nk", "ill(1, 9);"].join("");
   expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:destructure");
   expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:destructure");
 });
 
-it.fails("掃描抓到 Worker 取別名後 new", () => {
+it("掃描抓到 Worker 取別名後 new", () => {
   const src = ["const W = Work", "er;\nnew W(\"./w.js\");"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:alias-worker");
 });
 
-it.fails("掃描抓到變數鍵的 child 呼叫", () => {
+it("掃描抓到變數鍵的 child 呼叫", () => {
   const src = ["const k = name;\nchild[k", "](9);"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:computed-key");
 });
 
-it.fails("掃描抓到 require 出來的 Worker", () => {
+it("掃描抓到 require 出來的 Worker", () => {
   const src = ["new (require(\"node:worker_threads\").", "Worker)(\"./w.js\")"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toContain("miss:require-worker");
 });
 
-it.fails("掃描抓到 child 或 process 的 kill.call", () => {
+it("掃描抓到 child 或 process 的 kill.call", () => {
   const child = ["child.k", "ill.call(child, 9)"].join("");
   const proc = ["process.k", "ill.call(process, 1, 9)"].join("");
   expect(fileMisses(child, "a.ts").join("\n")).toContain("miss:kill-call");
   expect(fileMisses(proc, "b.ts").join("\n")).toContain("miss:kill-call");
+});
+
+it("函式裡有 guard 的間接 kill 不算漏網", () => {
+  const head = "function sample(child) {\n  spawn(process.execPath, guardedNodeArgs([\"-e\", \"0\"]));\n  ";
+  const tail = "\n}";
+  const reflect = [head, "Reflect.apply(child.k", "ill, child, [9]);", tail].join("");
+  const pulled = [head, "const { k", "ill } = child;\nk", "ill(9);", tail].join("");
+  const keyed = [head, "child[k", "](9);", tail].join("");
+  const called = [head, "child.k", "ill.call(child, 9);", tail].join("");
+  expect(fileMisses(reflect, "ok.ts").join("\n")).not.toContain("miss:reflect");
+  expect(fileMisses(pulled, "ok.ts").join("\n")).not.toContain("miss:destructure");
+  expect(fileMisses(keyed, "ok.ts").join("\n")).not.toContain("miss:computed-key");
+  expect(fileMisses(called, "ok.ts").join("\n")).not.toContain("miss:kill-call");
+});
+
+it("參數帶 guard 的 Worker 別名與 require 不算漏網", () => {
+  const alias = ["const W = Work", "er;\nnew W(\"./w.js\", { execArgv: [\"--require\", \"guard-real-kill.cjs\"] });"].join("");
+  const required = ["new (require(\"node:worker_threads\").", "Worker)(\"./w.js\", { execArgv: [\"guard-real-kill.cjs\"] });"].join("");
+  expect(fileMisses(alias, "ok.ts").join("\n")).not.toContain("miss:alias-worker");
+  expect(fileMisses(required, "ok.ts").join("\n")).not.toContain("miss:require-worker");
+});
+
+it("process 的變數鍵呼叫不是 child 漏網", () => {
+  expect(fileMisses("process[k](1, 0);", "p.ts").join("\n")).not.toContain("miss:computed-key");
 });
 
 it("自己派出的活子程序 child.kill 會成功", async () => {
