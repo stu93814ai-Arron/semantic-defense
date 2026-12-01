@@ -1,3 +1,7 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- 測試夾具：路徑來自 mkdtemp 暫存目錄 */
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 
 // ESRCH（行程已不在）視為正常，不寫 stderr。其他錯誤要留下 pid 與錯誤碼。
@@ -114,4 +118,142 @@ it("ESRCH 視為已結束，不回報失敗", async () => {
   expect(got.calls).toEqual(["-4321:SIGTERM", "4321:SIGTERM"]);
   expect(got.text).toBe("");
   expect(got.value).not.toBe(false);
+});
+
+// 沒有 pid 不是群組殺失敗：沒有行程要確認，stopAndRemove 仍可刪資料夾。
+// 成功與 ESRCH 路徑回 true；非 ESRCH 的群組失敗回 false。
+// stopWithin 把這個回傳交給呼叫端。stopAndRemove 在失敗時不 rmSync。
+// 這些斷言用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
+
+type LifeMod = {
+  stopWithin: (
+    stop: () => Promise<unknown> | unknown,
+    pid: number,
+    ms?: number,
+    kill?: (pid: number, signal: string) => boolean | void,
+  ) => Promise<boolean | void>;
+  stopAndRemove: (stop: () => Promise<unknown> | unknown, dir: string, pid: number) => Promise<boolean | void>;
+};
+
+const SKIP_4321 = "清理資料夾略過：行程 pid 4321 未確認結束\n";
+
+function tempLifeDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "sd-life-"));
+  writeFileSync(join(dir, "keep"), "1");
+  return dir;
+}
+
+function captureIo(fail: (pid: number) => Error | null): { calls: string[]; chunks: string[]; restore: () => void } {
+  const origKill = process.kill;
+  const origWrite = process.stderr.write;
+  const calls: string[] = [];
+  const chunks: string[] = [];
+  process.kill = ((pid: number, signal?: NodeJS.Signals | number) => {
+    calls.push(`${pid}:${String(signal)}`);
+    const err = fail(pid);
+    if (err) throw err;
+    return true;
+  }) as typeof process.kill;
+  process.stderr.write = ((chunk: string | Uint8Array) => {
+    chunks.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return true;
+  }) as typeof process.stderr.write;
+  return { calls, chunks, restore: () => { process.kill = origKill; process.stderr.write = origWrite; } };
+}
+
+async function life(): Promise<LifeMod> {
+  return import("../pg-lifecycle.mjs") as Promise<LifeMod>;
+}
+
+it.fails("群組殺成功時回 true", async () => {
+  expect((await killCall(() => null)).value).toBe(true);
+});
+
+it.fails("沒有 pid 時回 true，不算清理失敗", async () => {
+  const mod = await import("../pg-lifecycle.mjs") as KillMod;
+  let value: boolean | void;
+  withKill(() => errno("EPERM"), () => { value = mod.killProcessGroup(0, "SIGKILL"); });
+  expect(value).toBe(true);
+});
+
+it.fails("ESRCH 路徑回 true", async () => {
+  expect((await killCall(() => errno("ESRCH"))).value).toBe(true);
+});
+
+it.fails("群組 ESRCH 後單一 pid 失敗仍回 true", async () => {
+  expect((await killCall((pid) => errno(pid < 0 ? "ESRCH" : "EPERM"))).value).toBe(true);
+});
+
+it.fails("停得下來時 stopWithin 回 true", async () => {
+  const mod = await life();
+  let called = false;
+  const value = await mod.stopWithin(async () => {}, 4321, 200, () => { called = true; return false; });
+  expect(called).toBe(false);
+  expect(value).toBe(true);
+});
+
+it.fails("逾時且群組殺失敗時 stopWithin 回 false", async () => {
+  const mod = await life();
+  const calls: string[] = [];
+  const value = await mod.stopWithin(() => new Promise(() => {}), 4321, 200, (pid, sig) => {
+    calls.push(`${pid}:${sig}`);
+    return false;
+  });
+  expect(calls).toEqual(["4321:SIGKILL"]);
+  expect(value).toBe(false);
+});
+
+it.fails("逾時且群組殺成功時 stopWithin 回 true", async () => {
+  const mod = await life();
+  expect(await mod.stopWithin(() => new Promise(() => {}), 4321, 200, () => true)).toBe(true);
+});
+
+it.fails("沒有 pid 的逾時仍回 true", async () => {
+  const mod = await life();
+  expect(await mod.stopWithin(() => new Promise(() => {}), 0, 200)).toBe(true);
+});
+
+it.fails("群組殺失敗時不刪資料夾，寫 stderr 並回 false", async () => {
+  const dir = tempLifeDir();
+  const mod = await life();
+  const io = captureIo(() => errno("EPERM"));
+  try {
+    const value = await mod.stopAndRemove(() => new Promise(() => {}), dir, 4321);
+    expect(existsSync(join(dir, "keep"))).toBe(true);
+    expect(value).toBe(false);
+    expect(io.chunks.join("")).toContain("清理行程失敗：pid -4321，錯誤碼 EPERM\n");
+    expect(io.chunks.join("")).toContain(SKIP_4321);
+    expect(io.calls).toEqual(["-4321:SIGKILL"]);
+  } finally {
+    io.restore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it.fails("逾時但群組殺成功時仍刪資料夾並回 true", async () => {
+  const dir = tempLifeDir();
+  const mod = await life();
+  const io = captureIo(() => null);
+  try {
+    const value = await mod.stopAndRemove(() => new Promise(() => {}), dir, 4321);
+    expect(existsSync(dir)).toBe(false);
+    expect(value).toBe(true);
+    expect(io.chunks.join("")).not.toContain("清理資料夾略過");
+    expect(io.calls).toEqual(["-4321:SIGKILL"]);
+  } finally {
+    io.restore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it.fails("停得下來時仍刪資料夾並回 true", async () => {
+  const dir = tempLifeDir();
+  const mod = await life();
+  try {
+    const value = await mod.stopAndRemove(async () => {}, dir, 4321);
+    expect(existsSync(dir)).toBe(false);
+    expect(value).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
