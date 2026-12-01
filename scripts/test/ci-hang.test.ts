@@ -378,6 +378,13 @@ it("proc stat 狀態從最後一個右括號後面切", () => {
   expect(procStatState("1 (comm) ?? 1")).toBeNull();
 });
 
+// comm 裡的 ') Z ' 不是狀態欄。最後一個右括號後面才是 S。
+it("活行程 comm 含 ') Z ' 時狀態是 S，pidAlive 仍為真", () => {
+  const stat = "77 (a) Z (b) S 1 1\n";
+  expect(procStatState(stat)).toBe("S");
+  expect(pidAlive(77, { stat, killSaysAlive: true })).toBe(true);
+});
+
 it("讀不到 stat 或不是殭屍時，pidAlive 沿用 kill(pid, 0)", () => {
   expect(pidAlive(1, { stat: null, killSaysAlive: true })).toBe(true);
   expect(pidAlive(1, { stat: null, killSaysAlive: false })).toBe(false);
