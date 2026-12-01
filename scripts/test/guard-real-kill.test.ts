@@ -450,6 +450,20 @@ it("掃描涵蓋 exec、execSync、execa、變數 spawn 與 child.kill", () => {
   }
 });
 
+// new Worker 帶 execArgv: [] 不會預載 guard，掃描也沒看 new Worker。
+// 中括號 child["kill"] / child['kill'] 躲過 .kill 正則。
+// 訂成：固定樣本要各報兩次 miss:worker 與 miss:child["kill"]。
+// 這些斷言用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
+it.fails("掃描抓到未掛 guard 的 Worker，含把 execArgv 清空", () => {
+  const hits = fixtureHits().filter((hit) => hit.endsWith("miss:worker"));
+  expect(hits).toHaveLength(2);
+});
+
+it.fails("掃描抓到中括號 kill", () => {
+  const hits = fixtureHits().filter((hit) => hit.endsWith("miss:child[\"kill\"]"));
+  expect(hits).toHaveLength(2);
+});
+
 it("自己派出的活子程序 child.kill 會成功", async () => {
   const child = spawn(process.execPath, guardedNodeArgs(["-e", "setTimeout(() => {}, 800)"]), { stdio: "ignore" });
   await once(child, "spawn");

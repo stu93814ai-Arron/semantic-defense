@@ -1,4 +1,5 @@
 import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from "node:child_process";
+import { Worker } from "node:worker_threads";
 
 declare function execa(file: string, args: readonly string[]): unknown;
 
@@ -16,4 +17,8 @@ export function unguardedSample(cmd: string): void {
   spawn(cmd, ["-e", "1"]);
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
   child.kill("SIGKILL");
+  child["kill"]("SIGKILL");
+  child['kill']("SIGKILL");
+  new Worker("./worker.js");
+  new Worker("./worker.js", { execArgv: [] });
 }

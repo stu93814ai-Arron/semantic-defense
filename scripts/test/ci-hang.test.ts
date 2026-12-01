@@ -400,6 +400,30 @@ function killPostmaster(base: string, kill: KillFn = process.kill): Error[] {
   return errors;
 }
 
+// 預設 process.kill 在 guard 下送 SIGKILL 一定被拒，postmaster 實際靠 reaper 收。
+// 訂成：沒注入時不呼叫 process.kill，目錄仍刪。用 it.fails。實作後改回 it()。
+it.fails("killPid 與 killPostmaster 預設不呼叫 process.kill", () => {
+  const base = scratch();
+  mkdirSync(join(base, "sd-pg-a", "data"), { recursive: true });
+  writeFileSync(join(base, "sd-pg-a", "data", "postmaster.pid"), "4242\n");
+  const seen: string[] = [];
+  const real = process.kill;
+  process.kill = ((pid: number, signal?: NodeJS.Signals | number) => {
+    seen.push(`${pid}:${String(signal)}`);
+    return true;
+  }) as typeof process.kill;
+  try {
+    killPid(4242);
+    expect(seen).toEqual([]);
+    const errors = killPostmaster(base);
+    expect(errors).toEqual([]);
+    expect(seen).toEqual([]);
+    expect(existsSync(join(base, "sd-pg-a"))).toBe(false);
+  } finally {
+    process.kill = real;
+  }
+});
+
 // 實作後 it.fails 已改回 it()。群組殺的錯記下來，不蓋掉原本的斷言，目錄仍刪。
 it("killPostmaster 記下群組殺錯誤，不蓋掉斷言，目錄仍刪", () => {
   const base = scratch();

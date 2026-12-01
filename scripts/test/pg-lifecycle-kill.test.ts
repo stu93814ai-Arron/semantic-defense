@@ -1,8 +1,11 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試夾具：路徑來自 mkdtemp 暫存目錄 */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { guardedNodeArgs } from "./guard-node.ts";
 
 // ESRCH（行程已不在）視為正常，不寫 stderr。其他錯誤要留下 pid 與錯誤碼。
 
@@ -334,4 +337,53 @@ it("清理失敗且子行程成功時結束碼為 1，失敗的子行程保留�
 it("with-pg 用 codeAfterCleanup 決定結束碼", () => {
   const src = readFileSync(new URL("../with-pg.mjs", import.meta.url), "utf8");
   expect(src).toContain("codeAfterCleanup(code, await shutdown())");
+});
+
+// stopErrorNote 把整段錯誤訊息寫進 stderr，沒有長度上限。
+// 訂成：折空白後超過 200 字就截到 200，與查詢／客戶端錯誤的上限相同。
+// 用 it.fails。實作後改回 it()。
+it.fails("stop 錯誤超過 200 字會截斷", async () => {
+  const dir = tempLifeDir();
+  const mod = await life();
+  const io = captureIo(() => errno("EPERM"));
+  try {
+    await mod.stopAndRemove(() => Promise.reject(new Error("E".repeat(360))), dir, 4321);
+    const text = io.chunks.join("");
+    const marker = "未確認結束，錯誤 ";
+    const at = text.lastIndexOf(marker);
+    expect(at).toBeGreaterThan(-1);
+    expect(text.slice(at + marker.length).replace(/\n$/, "")).toBe("E".repeat(200));
+  } finally {
+    io.restore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function withPgExit(args: string[]): number | null {
+  const script = fileURLToPath(new URL("../with-pg.mjs", import.meta.url));
+  const env = { ...process.env, DATABASE_URL: "postgres://ci:pw@127.0.0.1:1/sd_ci" };
+  const ran = spawnSync(process.execPath, guardedNodeArgs([script, ...args]), { encoding: "utf8", env });
+  return ran.status;
+}
+
+// run 之前丟錯時 code 是 undefined，process.exit(undefined) 會變成 0。
+// 訂成：explicitRunCode 把 undefined／null 收成 1，0 與其他非 0 保留。
+// codeAfterCleanup 語意不動：清理失敗仍只把 0 轉成 1。with-pg 要呼叫 explicitRunCode(code)。
+// 用 it.fails。實作後改回 it()。
+it.fails("run 之前沒有結束碼時以 1 結束，0 與非 0 仍保留", async () => {
+  const mod = await life() as LifeMod & { explicitRunCode?: (code: number | null | undefined) => number };
+  expect(mod.explicitRunCode?.(undefined)).toBe(1);
+  expect(mod.explicitRunCode?.(null)).toBe(1);
+  expect(mod.explicitRunCode?.(0)).toBe(0);
+  expect(mod.explicitRunCode?.(4)).toBe(4);
+  expect(mod.codeAfterCleanup(0, false)).toBe(1);
+  expect(mod.codeAfterCleanup(4, false)).toBe(4);
+  expect(mod.codeAfterCleanup(mod.explicitRunCode?.(0) ?? -1, false)).toBe(1);
+  expect(mod.codeAfterCleanup(mod.explicitRunCode?.(4) ?? -1, true)).toBe(4);
+  const src = readFileSync(new URL("../with-pg.mjs", import.meta.url), "utf8");
+  expect(src).toContain("explicitRunCode(code)");
+  expect(src).toContain("codeAfterCleanup(code, await shutdown())");
+  expect(withPgExit([])).toBe(1);
+  expect(withPgExit([process.execPath, "-e", "process.exit(5)"])).toBe(5);
+  expect(withPgExit([process.execPath, "-e", "process.exit(0)"])).toBe(0);
 });
