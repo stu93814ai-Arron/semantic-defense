@@ -1,6 +1,6 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試夾具：路徑來自 mkdtemp */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { constants, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -170,10 +170,14 @@ process.stdout.write(JSON.stringify(kills));
 // 只走注入的 kill／cmdline／pgid。process.kill 收到非 0 訊號會丟錯，測試行程不送訊號。
 type KillCall = [number, string];
 type ReapOutcome = { kills: KillCall[]; error: string | null };
+type FileStat = { isFile: () => boolean; isSymbolicLink: () => boolean };
 type ReapHooks = {
   cmdline?: (pid: number) => Buffer | null;
   pgid?: (pid: number) => number | null;
   stat?: (pid: number) => string | null;
+  lstat?: (path: string) => FileStat;
+  open?: (path: string, flags: number) => number;
+  realpath?: (path: string) => string;
 };
 
 function postgresArgv(argv0: string, dataDir: string): Buffer {
@@ -623,5 +627,84 @@ it("-D 跟路徑寫在同一個參數、且就是資料目錄時，仍殺該程�
       cmdline: () => Buffer.from(`postgres\0-D${data}\0`),
       pgid: () => LEADER,
     }));
+  });
+});
+
+function linkPid(base: string, name: string): { dir: string; root: string } {
+  const dir = join(base, name);
+  const root = join(base, `${name}-out`);
+  mkdirSync(join(dir, "data"), { recursive: true });
+  mkdirSync(join(root, "data"), { recursive: true });
+  const target = join(root, "data", "postmaster.pid");
+  writeFileSync(target, `${LEADER}\n`);
+  const link = join(dir, "data", "postmaster.pid");
+  symlinkSync(target, link);
+  const expected = join(realpathSync(root), "data", "postmaster.pid");
+  if (realpathSync(link) !== expected) throw new Error("pid link path diverged");
+  return { dir, root };
+}
+
+function poseDir(dir: string, root: string): (path: string) => string {
+  const posed = realpathSync(root);
+  return (path: string) => (path === dir ? posed : realpathSync(path));
+}
+
+function openFollow(path: string, flags: number): number {
+  return openSync(path, flags & ~constants.O_NOFOLLOW);
+}
+
+function asRegular(): FileStat {
+  return { isFile: () => true, isSymbolicLink: () => false };
+}
+
+// 每層單獨測：注入只繞開另外兩層與 realpath 比對。拿掉被測的那一層就會殺。
+it("lstat 看到不是一般檔時，開檔會跟隨連結也不殺", () => {
+  withBase((base) => {
+    const { dir, root } = linkPid(base, "layer-lstat");
+    let opened = 0;
+    const got = reapKills(dir, {
+      open: (path, flags) => { opened += 1; return openFollow(path, flags); },
+      realpath: poseDir(dir, root),
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "lstat");
+    expect(opened).toBe(0);
+  });
+});
+
+it("O_NOFOLLOW 讓最終元件的連結開不起來，lstat 與路徑放行也不殺", () => {
+  withBase((base) => {
+    const { dir, root } = linkPid(base, "layer-nofollow");
+    let seen = 0;
+    const got = reapKills(dir, {
+      lstat: () => asRegular(),
+      open: (path, flags) => { seen = flags; return openSync(path, flags); },
+      realpath: poseDir(dir, root),
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "nofollow");
+    expect(seen & constants.O_NOFOLLOW).toBe(constants.O_NOFOLLOW);
+  });
+});
+
+it("開啟的 fd 路徑不是預期 pid 檔時，內容是首領 pid 也不殺", () => {
+  withBase((base) => {
+    const dir = ours(base, "layer-fd");
+    const pidFile = join(dir, "data", "postmaster.pid");
+    writeFileSync(pidFile, "1\n");
+    const evil = join(base, "not-ours.pid");
+    writeFileSync(evil, `${LEADER}\n`);
+    let opened = 0;
+    let seen = "";
+    const got = reapKills(dir, {
+      open: (path, flags) => { opened += 1; seen = path; return openSync(evil, flags); },
+      cmdline: () => ownCmd(dir),
+      pgid: () => LEADER,
+    });
+    expectNoSignal(got, "fd");
+    expect(opened).toBe(1);
+    expect(seen).toBe(pidFile);
   });
 });
