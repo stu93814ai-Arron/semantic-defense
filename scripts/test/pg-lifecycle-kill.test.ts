@@ -259,16 +259,14 @@ it("停得下來時仍刪資料夾並回 true", async () => {
   }
 });
 
-// stop() 拒絕會被 .catch 吞掉，stopWithin 仍回成功，stopAndRemove 接著 rmSync。
-// 訂成：拒絕後仍送程序群組 SIGKILL。群組殺回傳不是 false 算已停止（與逾時相同）；
-// 回 false 才是未確認結束，stopWithin 回 false。
-// 未確認結束時不 rmSync，stderr 為「清理資料夾略過：行程 pid X 未確認結束，錯誤 <message>」。
-// with-pg 用 codeAfterCleanup：清理失敗且子行程結束碼為 0 時改以 1 結束，非 0 保留原碼。
-// 這些斷言用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
+// 實作後 it.fails 已改回 it()。stop() 拒絕後仍送程序群組 SIGKILL。
+// 裁示：群組殺回傳不是 false 算已停止（與逾時相同）；回 false 才是未確認結束。
+// 未確認結束時不 rmSync，stderr 附上 stop 錯誤。
+// with-pg：清理失敗且子行程結束碼為 0 時改以 1 結束，非 0 保留原碼。
 
 const STOP_BOOM = "清理資料夾略過：行程 pid 4321 未確認結束，錯誤 stop-boom\n";
 
-it.fails("stop() 拒絕且群組殺失敗時 stopWithin 回 false", async () => {
+it("stop() 拒絕且群組殺失敗時 stopWithin 回 false", async () => {
   const mod = await life();
   const calls: string[] = [];
   const value = await mod.stopWithin(() => Promise.reject(new Error("stop-boom")), 4321, 5000, (pid, sig) => {
@@ -279,7 +277,7 @@ it.fails("stop() 拒絕且群組殺失敗時 stopWithin 回 false", async () => 
   expect(value).toBe(false);
 });
 
-it.fails("stop() 拒絕但群組殺成功時 stopWithin 回 true", async () => {
+it("stop() 拒絕但群組殺成功時 stopWithin 回 true", async () => {
   const mod = await life();
   let called = false;
   const value = await mod.stopWithin(() => Promise.reject(new Error("stop-boom")), 4321, 5000, () => {
@@ -290,7 +288,7 @@ it.fails("stop() 拒絕但群組殺成功時 stopWithin 回 true", async () => {
   expect(value).toBe(true);
 });
 
-it.fails("stop() 拒絕且群組殺失敗時不刪資料夾，stderr 帶錯誤並回 false", async () => {
+it("stop() 拒絕且群組殺失敗時不刪資料夾，stderr 帶錯誤並回 false", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   const io = captureIo(() => errno("EPERM"));
@@ -308,7 +306,7 @@ it.fails("stop() 拒絕且群組殺失敗時不刪資料夾，stderr 帶錯誤�
   }
 });
 
-it.fails("stop() 拒絕但群組殺成功時仍刪資料夾並回 true", async () => {
+it("stop() 拒絕但群組殺成功時仍刪資料夾並回 true", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   const io = captureIo(() => null);
@@ -324,7 +322,7 @@ it.fails("stop() 拒絕但群組殺成功時仍刪資料夾並回 true", async (
   }
 });
 
-it.fails("清理失敗且子行程成功時結束碼為 1，失敗的子行程保留原碼", async () => {
+it("清理失敗且子行程成功時結束碼為 1，失敗的子行程保留原碼", async () => {
   const mod = await life();
   expect(typeof mod.codeAfterCleanup).toBe("function");
   expect(mod.codeAfterCleanup(0, false)).toBe(1);
@@ -333,7 +331,7 @@ it.fails("清理失敗且子行程成功時結束碼為 1，失敗的子行程�
   expect(mod.codeAfterCleanup(7, true)).toBe(7);
 });
 
-it.fails("with-pg 用 codeAfterCleanup 決定結束碼", () => {
+it("with-pg 用 codeAfterCleanup 決定結束碼", () => {
   const src = readFileSync(new URL("../with-pg.mjs", import.meta.url), "utf8");
   expect(src).toContain("codeAfterCleanup(code, await shutdown())");
 });

@@ -62,22 +62,56 @@ export function killProcessGroup(pid, signal) {
 export async function stopWithin(stop, pid, ms = STOP_MS, kill = killProcessGroup) {
   let timer;
   let failed = false;
+  let rejected = false;
+  let escalated = false;
   const limited = new Promise((resolve) => {
     timer = setTimeout(() => {
+      escalated = true;
       failed = kill(pid, "SIGKILL") === false;
       resolve();
     }, ms);
   });
-  const stopped = Promise.resolve().then(() => stop()).catch(() => {});
+  const stopped = new Promise((resolve) => {
+    Promise.resolve().then(() => stop()).then(
+      () => resolve(),
+      () => { rejected = true; resolve(); },
+    );
+  });
   await Promise.race([stopped, limited]);
   clearTimeout(timer);
+  // stop() 拒絕代表還沒確認行程結束。逾時路徑若已送過 SIGKILL 就不重送。
+  // 裁示：補送後群組殺回傳不是 false 算已停止（已送出、ESRCH、或沒有 pid），與逾時路徑相同。
+  // 只有回 false（訊號沒送出，行程可能還在）才回報失敗，呼叫端才不會刪資料夾。
+  if (rejected && !escalated) failed = kill(pid, "SIGKILL") === false;
   return !failed;
 }
 
-export async function stopAndRemove(stop, dir, pid) {
+function stopErrorNote(err) {
+  if (err == null) return "";
+  const raw = typeof err.message === "string" && err.message !== "" ? err.message : String(err);
+  const text = raw.replace(/\s+/g, " ").trim();
+  return `，錯誤 ${text || "無"}`;
+}
+
+function watchStop(stop, box) {
+  return () => Promise.resolve().then(() => stop()).then((value) => value, (err) => {
+    box.err = err;
+    throw err;
+  });
+}
+
+/** 子行程不是 0 就保留原結束碼。清理失敗不能讓整個行程以 0 結束。 */
+export function codeAfterCleanup(runCode, stopped) {
+  if (stopped === false && runCode === 0) return 1;
+  return runCode;
+}
+
+export async function stopAndRemove(originalStop, dir, pid) {
+  const box = {};
+  const stop = watchStop(originalStop, box);
   const stopped = await stopWithin(stop, pid);
   if (stopped === false) {
-    process.stderr.write(`清理資料夾略過：行程 pid ${pid} 未確認結束\n`);
+    process.stderr.write(`清理資料夾略過：行程 pid ${pid} 未確認結束${stopErrorNote(box.err)}\n`);
     return false;
   }
   if (dir) rmSync(dir, { recursive: true, force: true });
