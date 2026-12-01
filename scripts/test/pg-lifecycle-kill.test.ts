@@ -123,7 +123,7 @@ it("ESRCH 視為已結束，不回報失敗", async () => {
 // 沒有 pid 不是群組殺失敗：沒有行程要確認，stopAndRemove 仍可刪資料夾。
 // 成功與 ESRCH 路徑回 true；非 ESRCH 的群組失敗回 false。
 // stopWithin 把這個回傳交給呼叫端。stopAndRemove 在失敗時不 rmSync。
-// 這些斷言用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
+// 實作後 it.fails 已改回 it()。
 
 type LifeMod = {
   stopWithin: (
@@ -165,26 +165,26 @@ async function life(): Promise<LifeMod> {
   return import("../pg-lifecycle.mjs") as Promise<LifeMod>;
 }
 
-it.fails("群組殺成功時回 true", async () => {
+it("群組殺成功時回 true", async () => {
   expect((await killCall(() => null)).value).toBe(true);
 });
 
-it.fails("沒有 pid 時回 true，不算清理失敗", async () => {
+it("沒有 pid 時回 true，不算清理失敗", async () => {
   const mod = await import("../pg-lifecycle.mjs") as KillMod;
   let value: boolean | void;
   withKill(() => errno("EPERM"), () => { value = mod.killProcessGroup(0, "SIGKILL"); });
   expect(value).toBe(true);
 });
 
-it.fails("ESRCH 路徑回 true", async () => {
+it("ESRCH 路徑回 true", async () => {
   expect((await killCall(() => errno("ESRCH"))).value).toBe(true);
 });
 
-it.fails("群組 ESRCH 後單一 pid 失敗仍回 true", async () => {
+it("群組 ESRCH 後單一 pid 失敗仍回 true", async () => {
   expect((await killCall((pid) => errno(pid < 0 ? "ESRCH" : "EPERM"))).value).toBe(true);
 });
 
-it.fails("停得下來時 stopWithin 回 true", async () => {
+it("停得下來時 stopWithin 回 true", async () => {
   const mod = await life();
   let called = false;
   const value = await mod.stopWithin(async () => {}, 4321, 200, () => { called = true; return false; });
@@ -192,7 +192,7 @@ it.fails("停得下來時 stopWithin 回 true", async () => {
   expect(value).toBe(true);
 });
 
-it.fails("逾時且群組殺失敗時 stopWithin 回 false", async () => {
+it("逾時且群組殺失敗時 stopWithin 回 false", async () => {
   const mod = await life();
   const calls: string[] = [];
   const value = await mod.stopWithin(() => new Promise(() => {}), 4321, 200, (pid, sig) => {
@@ -203,17 +203,17 @@ it.fails("逾時且群組殺失敗時 stopWithin 回 false", async () => {
   expect(value).toBe(false);
 });
 
-it.fails("逾時且群組殺成功時 stopWithin 回 true", async () => {
+it("逾時且群組殺成功時 stopWithin 回 true", async () => {
   const mod = await life();
   expect(await mod.stopWithin(() => new Promise(() => {}), 4321, 200, () => true)).toBe(true);
 });
 
-it.fails("沒有 pid 的逾時仍回 true", async () => {
+it("沒有 pid 的逾時仍回 true", async () => {
   const mod = await life();
   expect(await mod.stopWithin(() => new Promise(() => {}), 0, 200)).toBe(true);
 });
 
-it.fails("群組殺失敗時不刪資料夾，寫 stderr 並回 false", async () => {
+it("群組殺失敗時不刪資料夾，寫 stderr 並回 false", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   const io = captureIo(() => errno("EPERM"));
@@ -230,7 +230,7 @@ it.fails("群組殺失敗時不刪資料夾，寫 stderr 並回 false", async ()
   }
 });
 
-it.fails("逾時但群組殺成功時仍刪資料夾並回 true", async () => {
+it("逾時但群組殺成功時仍刪資料夾並回 true", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   const io = captureIo(() => null);
@@ -246,7 +246,7 @@ it.fails("逾時但群組殺成功時仍刪資料夾並回 true", async () => {
   }
 });
 
-it.fails("停得下來時仍刪資料夾並回 true", async () => {
+it("停得下來時仍刪資料夾並回 true", async () => {
   const dir = tempLifeDir();
   const mod = await life();
   try {
