@@ -26,6 +26,18 @@ function pidGone(pid: number): boolean {
   }
 }
 
+// kill(pid, 0) 在 pid 被重用時會把新行程看成還在。對照這次 spawn 的命令列。
+function sameSpawnGone(pid: number, token: string): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    return !readFileSync(`/proc/${pid}/cmdline`).includes(token);
+  } catch (err) {
+    const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : "";
+    if (code === "ENOENT") return true;
+    throw err;
+  }
+}
+
 function groupGone(pid: number): boolean {
   try {
     process.kill(-pid, 0);
@@ -458,7 +470,10 @@ it("自己派出的活子程序 child.kill 會成功", async () => {
 });
 
 it("子程序已結束後 child.kill 不會再送信號", async () => {
-  const child = spawn(process.execPath, guardedNodeArgs(["-e", "process.exit(0)"]), { stdio: "ignore" });
+  const token = `sd-owned-${process.pid}-${Date.now()}`;
+  const script = `/*${token}*/process.exit(0)`;
+  expect(script).toContain(token);
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", script]), { stdio: "ignore" });
   await once(child, "exit");
   const pid = child.pid ?? 0;
   expect(child.exitCode).toBe(0);
@@ -468,7 +483,7 @@ it("子程序已結束後 child.kill 不會再送信號", async () => {
   expect(child.exitCode).toBe(0);
   expect(child.signalCode).toBeNull();
   expect(child.killed).toBe(false);
-  expect(pidGone(pid)).toBe(true);
+  expect(sameSpawnGone(pid, token)).toBe(true);
 });
 
 it("偽造的物件或被改過的 pid 不能 child.kill", async () => {
