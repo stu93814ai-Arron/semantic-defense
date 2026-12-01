@@ -316,7 +316,27 @@ it("SIGTERM 等快照連線成功後才關 postgres，並刪掉 sd-pg 目錄", a
   expect(left).toEqual([]);
 });
 
-function pidAlive(pid: number): boolean {
+type PidProbe = { stat?: string | null; killSaysAlive?: boolean };
+
+/** /proc/<pid>/stat 第 3 欄。comm 可含括號，從最後一個 ')' 後面切。切不出來回 null。 */
+function procStatState(stat: string | null): string | null {
+  if (stat === null) return null;
+  const end = stat.lastIndexOf(")");
+  if (end < 0) return null;
+  const field = stat.slice(end + 1).trim().split(/\s+/, 1)[0];
+  if (!field || !/^[A-Za-z]$/.test(field)) return null;
+  return field;
+}
+
+function readProcStat(pid: number): string | null {
+  try {
+    return readFileSync(join("/proc", String(pid), "stat"), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function killProbe(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -324,6 +344,72 @@ function pidAlive(pid: number): boolean {
     return false;
   }
 }
+
+function probedStat(pid: number, probe?: PidProbe): string | null {
+  if (!probe || !("stat" in probe)) return readProcStat(pid);
+  return typeof probe.stat === "string" ? probe.stat : null;
+}
+
+function probedKill(pid: number, probe?: PidProbe): boolean {
+  if (!probe || !("killSaysAlive" in probe)) return killProbe(pid);
+  return probe.killSaysAlive === true;
+}
+
+// 現行與 process.kill(pid, 0) 相同：程序表還在就算活著，狀態 Z 也一樣。
+// 讀不到 stat、或切不出單一字母狀態時，也沿用 kill 的結果。
+function pidStillTracked(stat: string | null, killSaysAlive: boolean): boolean {
+  if (procStatState(stat) === "Z") return killSaysAlive;
+  return killSaysAlive;
+}
+
+function pidAlive(pid: number, probe?: PidProbe): boolean {
+  return pidStillTracked(probedStat(pid, probe), probedKill(pid, probe));
+}
+
+it("proc stat 狀態從最後一個右括號後面切", () => {
+  expect(procStatState("4242 (my (weird) proc) Z 1 4242 4242\n")).toBe("Z");
+  expect(procStatState("2219 (we)ird) Z 2218 1 1\n")).toBe("Z");
+  expect(procStatState("9 (Z) S 1\n")).toBe("S");
+  expect(procStatState("7 (comm)  S  1\n")).toBe("S");
+  expect(procStatState("7 (comm) R")).toBe("R");
+  expect(procStatState(null)).toBeNull();
+  expect(procStatState("no close")).toBeNull();
+  expect(procStatState("1 (comm)")).toBeNull();
+  expect(procStatState("1 (comm) ?? 1")).toBeNull();
+});
+
+it("讀不到 stat 或不是殭屍時，pidAlive 沿用 kill(pid, 0)", () => {
+  expect(pidAlive(1, { stat: null, killSaysAlive: true })).toBe(true);
+  expect(pidAlive(1, { stat: null, killSaysAlive: false })).toBe(false);
+  expect(pidAlive(1, { stat: "1 (comm) S 1 1\n", killSaysAlive: true })).toBe(true);
+  expect(pidAlive(1, { stat: "1 (comm) S 1 1\n", killSaysAlive: false })).toBe(false);
+  expect(pidAlive(1, { stat: "not a stat", killSaysAlive: false })).toBe(false);
+  // comm 裡的 Z 不是狀態欄。現行 kill 成功時仍算活著。
+  expect(pidAlive(9, { stat: "9 (Z) S 1\n", killSaysAlive: true })).toBe(true);
+});
+
+it("活著的自己不是殭屍", () => {
+  const state = procStatState(readProcStat(process.pid));
+  expect(state).not.toBeNull();
+  expect(state).not.toBe("Z");
+  expect(pidAlive(process.pid)).toBe(true);
+});
+
+it("不存在的 pid 讀不到 stat，也不算活著", () => {
+  const missing = 2_147_483_646;
+  expect(readProcStat(missing)).toBeNull();
+  expect(pidAlive(missing)).toBe(false);
+});
+
+// process.kill(pid, 0) 對殭屍成功：程序表還在。訂成狀態 Z 要當成已結束。
+// comm 可含括號，樣本從最後一個 ')' 後面才是 Z。注入 killSaysAlive，不靠真的殭屍。
+// 這則用 it.fails，所以這個 commit 本身是綠的。實作後改回 it()。
+it.fails("comm 含括號的殭屍 stat 要當成已結束", () => {
+  const nested = "4242 (my (weird) proc) Z 1 4242 4242\n";
+  const embedded = "2219 (we)ird) Z 2218 1 1\n";
+  expect(pidAlive(4242, { stat: nested, killSaysAlive: true })).toBe(false);
+  expect(pidAlive(2219, { stat: embedded, killSaysAlive: true })).toBe(false);
+});
 
 function pidsMentioning(token: string): string[] {
   const hits: string[] = [];
