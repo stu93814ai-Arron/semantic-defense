@@ -1247,6 +1247,18 @@ it("報告新舊看 startTime 或 run-id，不再放寬 2 秒 mtime", async () =
   expect(stamp).toBeLessThanOrEqual(Date.now());
 });
 
+// 正式碼已對。別輪 run-id 再配上不是這輪的 startTime，includes("run-") 會收成這輪。
+it("別輪 run-id 且 startTime 不是這輪就判 stale", async () => {
+  const mod = await import("../tests.mjs");
+  const dir = scratch();
+  const startedAt = 1_700_000_000_000;
+  const other = join(dir, `report-run-${startedAt + 1}.json`);
+  writeAged(other, JSON.stringify({ success: true, numFailedTests: 0, testResults: [], startTime: startedAt - 1000 }), startedAt);
+  const loaded = mod.loadRoundReport(other, startedAt);
+  expect(loaded.ok).toBe(false);
+  expect(loaded.reason).toBe("stale");
+});
+
 function placeCoverageRun(reports: string, startedAt: number) {
   const keep = join(reports, `coverage-run-${startedAt}`);
   const old = join(reports, "coverage-run-1600000000000");
