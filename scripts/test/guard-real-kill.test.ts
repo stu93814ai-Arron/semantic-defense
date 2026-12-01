@@ -26,18 +26,6 @@ function pidGone(pid: number): boolean {
   }
 }
 
-// kill(pid, 0) 在 pid 被重用時會把新行程看成還在。對照這次 spawn 的命令列。
-function sameSpawnGone(pid: number, token: string): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    return !readFileSync(`/proc/${pid}/cmdline`).includes(token);
-  } catch (err) {
-    const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : "";
-    if (code === "ENOENT") return true;
-    throw err;
-  }
-}
-
 function groupGone(pid: number): boolean {
   try {
     process.kill(-pid, 0);
@@ -470,19 +458,28 @@ it("自己派出的活子程序 child.kill 會成功", async () => {
 });
 
 it("子程序已結束後 child.kill 不會再送信號", async () => {
-  const token = `sd-owned-${process.pid}-${Date.now()}`;
-  const script = `/*${token}*/process.exit(0)`;
-  const child = spawn(process.execPath, guardedNodeArgs(["-e", script]), { stdio: "ignore" });
+  const child = spawn(process.execPath, guardedNodeArgs(["-e", "process.exit(0)"]), { stdio: "ignore" });
   await once(child, "exit");
   const pid = child.pid ?? 0;
   expect(child.exitCode).toBe(0);
   expect(child.signalCode).toBeNull();
-  expect(child.kill("SIGKILL")).toBe(false);
-  expect(child.pid).toBe(pid);
-  expect(child.exitCode).toBe(0);
-  expect(child.signalCode).toBeNull();
-  expect(child.killed).toBe(false);
-  expect(sameSpawnGone(pid, token)).toBe(true);
+  // 結束後 _handle 已被清掉，直接 child.kill 即使漏叫底層也不會送信號。
+  // 裝回會記錄的假 handle：有送到 kill(2) 這條斷言才會失敗。
+  const sent: string[] = [];
+  const recorded = child as unknown as { _handle: { kill: (signal: NodeJS.Signals | number) => number } | null };
+  recorded._handle = {
+    kill(signal) { sent.push(String(signal)); return 0; },
+  };
+  try {
+    expect(child.kill("SIGKILL")).toBe(false);
+    expect(sent).toEqual([]);
+    expect(child.pid).toBe(pid);
+    expect(child.exitCode).toBe(0);
+    expect(child.signalCode).toBeNull();
+    expect(child.killed).toBe(false);
+  } finally {
+    recorded._handle = null;
+  }
 });
 
 it("偽造的物件或被改過的 pid 不能 child.kill", async () => {
