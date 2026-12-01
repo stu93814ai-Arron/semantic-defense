@@ -677,9 +677,8 @@ it("process 的變數鍵呼叫不是 child 漏網", () => {
   expect(fileMisses("process[k](1, 0);", "p.ts").join("\n")).not.toContain("miss:computed-key");
 });
 
-// 執行期還沒包 Worker。execArgv 清空時子執行緒不會預載 guard。
-// 斷言用 it.fails，這個 commit 本身是綠的。實作後改回 it()。
-it.fails("清空 execArgv 的 Worker 仍預載 guard", () => {
+// 實作後 it.fails 已改回 it()。execArgv 清空時仍把 guard 加進子執行緒。
+it("清空 execArgv 的 Worker 仍預載 guard", () => {
   const dir = mkdtempSync(join(tmpdir(), "sd-worker-guard-"));
   const script = join(dir, "probe.cjs");
   const body = [

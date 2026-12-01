@@ -79,3 +79,42 @@ process.kill = wrapProcessKill(realProcessKill);
 process._kill = wrapProcessKill(realUnderscoreKill);
 ChildProcess.prototype.kill = guardChildKill;
 ChildProcess.prototype.spawn = guardedChildSpawn;
+
+const workerThreads = require("node:worker_threads");
+
+function argvHasGuard(argv) {
+  for (const item of argv) {
+    if (String(item).includes("guard-real-kill.cjs")) return true;
+  }
+  return false;
+}
+
+function withGuardArgv(argv) {
+  const next = ["--require", __filename];
+  for (const item of argv) next.push(String(item));
+  return next;
+}
+
+function guardedWorkerOptions(options) {
+  const base = options && typeof options === "object" ? options : null;
+  const ownsArgv = !!base && Object.prototype.hasOwnProperty.call(base, "execArgv");
+  const given = ownsArgv ? base.execArgv : process.execArgv;
+  const argv = Array.isArray(given) ? given : [];
+  if (argvHasGuard(argv)) return options;
+  const execArgv = withGuardArgv(argv);
+  if (!base) return { execArgv };
+  return { ...base, execArgv };
+}
+
+function installWorkerGuard() {
+  const RealWorker = workerThreads.Worker;
+  if (!RealWorker || RealWorker.name === "GuardedWorker") return;
+  function GuardedWorker(filename, options) {
+    return new RealWorker(filename, guardedWorkerOptions(options));
+  }
+  Object.setPrototypeOf(GuardedWorker, RealWorker);
+  GuardedWorker.prototype = RealWorker.prototype;
+  workerThreads.Worker = GuardedWorker;
+}
+
+installWorkerGuard();
