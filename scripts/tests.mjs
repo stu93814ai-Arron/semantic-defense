@@ -1,6 +1,6 @@
 // 必跑測試：跑兩次。只有同一筆一輪 failed、另一輪 passed 才寫入 .ci/flaky.json。
 import { execFileSync } from "node:child_process";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { formatPartial } from "./live-report.mjs";
@@ -232,6 +232,71 @@ function isOldCoverageRun(name, keep) {
   return name.startsWith("coverage-run-") && name !== keep;
 }
 
+const DIR_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NONBLOCK;
+
+function closeQuiet(fd) {
+  try { closeSync(fd); } catch { /* 已關 */ }
+}
+
+function fstatFn(hooks) {
+  if (hooks && typeof hooks.fstat === "function") return hooks.fstat;
+  return fstatSync;
+}
+
+/** 開到的必須是 lstat 當時那個目錄。對不上或開不起來就回 null，呼叫端不刪。 */
+function openSameDirectory(reportsDir, root, fstat) {
+  let fd = null;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 比對 lstat 的 dev/ino，換掉就不刪
+    fd = openSync(reportsDir, DIR_FLAGS);
+    const st = fstat(fd);
+    if (st.dev !== root.dev || st.ino !== root.ino || !st.isDirectory()) {
+      closeQuiet(fd);
+      return null;
+    }
+    return fd;
+  } catch {
+    if (fd !== null) closeQuiet(fd);
+    return null;
+  }
+}
+
+function removeTree(path) {
+  const st = ownStat(path);
+  if (!st) return;
+  if (st.isSymbolicLink()) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 目錄內的連結只卸掉，不刪目標
+    unlinkSync(path);
+    return;
+  }
+  let dir = false;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 不是連結才跟隨，看目標是不是目錄
+    dir = statSync(path).isDirectory();
+  } catch {
+    return;
+  }
+  if (!dir) {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- 一般檔，realpath 仍是自己
+      unlinkSync(realpathSync(path));
+    } catch { /* 已消失 */ }
+    return;
+  }
+  let names;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 已確認這層不是 symlink
+    names = readdirSync(path);
+  } catch {
+    return;
+  }
+  for (const name of names) removeTree(`${path}/${name}`);
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 清完內容才卸這個目錄
+    rmdirSync(realpathSync(path));
+  } catch { /* 已消失 */ }
+}
+
 function removeCoverageEntry(path, st) {
   try {
     if (st.isSymbolicLink()) {
@@ -240,29 +305,38 @@ function removeCoverageEntry(path, st) {
       return;
     }
     if (!st.isDirectory()) return;
-    rmSync(path, { recursive: true, force: true });
+    removeTree(path);
   } catch {
     /* 已消失 */
   }
 }
 
-/** 讀完這輪摘要後呼叫。只刪這個目錄底下其他 coverage-run-*。目錄本身或項目是 symlink 時不跟著刪。 */
-export function discardOldCoverageRuns(reportsDir, keepStartedAt) {
-  const root = ownStat(reportsDir);
-  if (!root || root.isSymbolicLink() || !root.isDirectory()) return;
+function discardNames(dir, keep) {
   let names;
   try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 同上，且這個目錄本身不是 symlink
-    names = readdirSync(reportsDir);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 目錄 fd，不是當時的路徑字串
+    names = readdirSync(dir);
   } catch {
     return;
   }
-  const keep = `coverage-${runMark(keepStartedAt)}`;
   for (const name of names) {
     if (!isOldCoverageRun(name, keep)) continue;
-    const target = `${reportsDir}/${name}`;
+    const target = `${dir}/${name}`;
     const st = ownStat(target);
     if (st) removeCoverageEntry(target, st);
+  }
+}
+
+/** 讀完這輪摘要後呼叫。只刪這個目錄底下其他 coverage-run-*。目錄本身或項目是 symlink 時不跟著刪。 */
+export function discardOldCoverageRuns(reportsDir, keepStartedAt, hooks) {
+  const root = ownStat(reportsDir);
+  if (!root || root.isSymbolicLink()) return;
+  const fd = openSameDirectory(reportsDir, root, fstatFn(hooks));
+  if (fd === null) return;
+  try {
+    discardNames(`/proc/self/fd/${fd}`, `coverage-${runMark(keepStartedAt)}`);
+  } finally {
+    closeQuiet(fd);
   }
 }
 

@@ -1357,8 +1357,8 @@ fs.lstatSync = function (path, opts) {
   return hook;
 }
 
-// 修正前：lstat 看到 reports 是目錄後，路徑被換成指向 victim 的 symlink，readdir 刪掉 victim/coverage-run-999，other.txt 留下。先用 it.fails 釘住。
-it.fails("lstat 之後 reports 被換成 symlink 時不刪別人的 coverage-run", () => {
+// 實作後 it.fails 已改回 it()。lstat 的 dev/ino 與開到的 fd 不符就不刪。
+it("lstat 之後 reports 被換成 symlink 時不刪別人的 coverage-run", () => {
   const base = scratch();
   const reports = join(base, "reports");
   const victim = join(base, "victim");
@@ -1408,8 +1408,8 @@ it("coverage-run 目錄內的 symlink 只卸連結，不刪目標", async () => 
   symlinkSync(join(outside, "nested"), join(old, "link"));
   writeFileSync(join(old, "f.txt"), "f");
   mod.discardOldCoverageRuns(reports, startedAt);
-  expect(existsSync(old)).toBe(false);
   expect(readFileSync(join(outside, "nested", "secret"), "utf8")).toBe("secret");
+  expect(existsSync(old)).toBe(false);
 });
 
 // 注入的 fstat 讓 dev/ino 對上 symlink 的 lstat。只拿掉「reports 是 symlink 就 return」才會刪。
