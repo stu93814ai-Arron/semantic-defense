@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { titleFor } from "../roles";
 import { isJudgmentCaseId } from "../routing/safeSegment";
@@ -379,7 +379,16 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
     // 總召 12/2 13:53 裁示：F2 起改為只有人員核准／駁回兩顆按鈕（原期望：頁面沒有任何按鈕）。
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["核准", "駁回"]);
+    // 總召 12/2 19:20 裁示（方案 1）：此期望改為只看 case-decision 區域，該區仍必須恰好是「核准」「駁回」。
+    const decision = screen.getByTestId("case-decision");
+    expect(within(decision).getAllByRole("button").map((b) => b.textContent)).toEqual(["核准", "駁回"]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // 同裁示新增：聊天面板恰好一顆「送出」；按送出不呼叫核准／駁回、不開確認對話框。
+    const chat = screen.getByTestId("case-chat");
+    expect(within(chat).getAllByRole("button").map((b) => b.textContent)).toEqual(["送出"]);
+    fireEvent.click(within(chat).getByRole("button", { name: "送出" }));
+    expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
+    expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
@@ -547,5 +556,39 @@ describe("JudgmentDetailPage F2 人員核准／駁回（總召 12/2 13:53 裁示
     expect(screen.getByTestId("advice-note").textContent).toMatch(DISCLAIMER);
     expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
     expect(screen.getByRole("button", { name: "核准" })).toHaveProperty("disabled", false);
+  });
+});
+
+describe("JudgmentDetailPage F3 案件 AI 助理面板（假回覆；不觸發核准／駁回）", () => {
+  const ask = (text: string) => {
+    fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
+    fireEvent.click(screen.getByRole("button", { name: "送出" }));
+  };
+
+  it("載入案件後面板帶入本案；送出得到假回覆，不送寫入、不開對話框，標示與聲明都在", async () => {
+    await renderAdvice();
+    const chat = screen.getByTestId("case-chat");
+    expect(chat.textContent).toContain("已帶入案件 case-fixture-1");
+    ask("question-fixture");
+    expect(screen.getByTestId("chat-msg-ai").textContent).toContain("不能代為封鎖／核准");
+    expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
+    expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(mockedGet).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
+    expect(screen.getByTestId("fake-model-badge")).toBeTruthy();
+    expect(screen.getByTestId("chat-fake-model-badge")).toBeTruthy();
+    expect(screen.getByTestId("advice-note").textContent).toMatch(/僅為建議/);
+    expect(pageText()).not.toMatch(/AI 自動|信心/);
+  });
+
+  it("沒有可用案件（404／占位／5xx）不顯示面板", async () => {
+    for (const setup of [() => stub(404, "查無案件"), () => stubAdvice({ title: "x" }), () => stub(503)]) {
+      cleanup();
+      setup();
+      renderPage();
+      await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+      expect(screen.queryByTestId("case-chat")).toBeNull();
+    }
   });
 });

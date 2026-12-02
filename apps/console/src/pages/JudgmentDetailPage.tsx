@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../api";
 import { titleFor } from "../roles";
+import { AiCaseChat } from "../judgments/AiCaseChat";
 import { CaseDecision } from "../judgments/CaseDecision";
 import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
 import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
@@ -196,6 +197,7 @@ export function JudgmentDetailPage() {
       <div className="case-detail__row">
         <FactsCard />
         <AiPanel advice={advice} caseId={caseId ?? ""} />
+        {advice ? <AiCaseChat caseId={caseId ?? null} advice={advice} /> : null}
       </div>
     </main>
   );
