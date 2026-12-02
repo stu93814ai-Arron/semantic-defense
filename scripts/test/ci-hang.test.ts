@@ -1401,8 +1401,8 @@ fs.lstatSync = function (path, opts) {
   return hook;
 }
 
-// 修正前：lstat 看到一般檔後，該條目被換成指向 secret.txt 的 symlink，realpath 跟著刪掉外部檔。先用 it.fails 釘住。
-it.fails("lstat 之後條目被換成 symlink 時不刪外部目標", () => {
+// 實作後 it.fails 已改回 it()。lstat 之後條目換成 symlink 就只卸該路徑，不跟出去。
+it("lstat 之後條目被換成 symlink 時不刪外部目標", () => {
   const base = scratch();
   const reports = join(base, "reports");
   const old = join(reports, "coverage-run-2");

@@ -1,6 +1,6 @@
 // 必跑測試：跑兩次。只有同一筆一輪 failed、另一輪 passed 才寫入 .ci/flaky.json。
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { formatPartial } from "./live-report.mjs";
@@ -261,40 +261,41 @@ function openSameDirectory(reportsDir, root, fstat) {
   }
 }
 
+function unlinkPath(path) {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 卸這個路徑；換成 symlink 時只卸連結
+    unlinkSync(path);
+  } catch { /* 已消失 */ }
+}
+
+function removeDir(path, st) {
+  const fd = openSameDirectory(path, st, fstatSync);
+  if (fd === null) return;
+  const dir = `/proc/self/fd/${fd}`;
+  try {
+    let names;
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- 開到的目錄 fd，不是事後換掉的路徑
+      names = readdirSync(dir);
+    } catch { return; }
+    for (const name of names) removeTree(`${dir}/${name}`);
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- 卸這個目錄名稱；換成 symlink 時 rmdir 失敗
+      rmdirSync(path);
+    } catch { /* 已消失或已不是目錄 */ }
+  } finally {
+    closeQuiet(fd);
+  }
+}
+
 function removeTree(path) {
   const st = ownStat(path);
   if (!st) return;
-  if (st.isSymbolicLink()) {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 目錄內的連結只卸掉，不刪目標
-    unlinkSync(path);
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    unlinkPath(path);
     return;
   }
-  let dir = false;
-  try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 不是連結才跟隨，看目標是不是目錄
-    dir = statSync(path).isDirectory();
-  } catch {
-    return;
-  }
-  if (!dir) {
-    try {
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- 一般檔，realpath 仍是自己
-      unlinkSync(realpathSync(path));
-    } catch { /* 已消失 */ }
-    return;
-  }
-  let names;
-  try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 已確認這層不是 symlink
-    names = readdirSync(path);
-  } catch {
-    return;
-  }
-  for (const name of names) removeTree(`${path}/${name}`);
-  try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- 清完內容才卸這個目錄
-    rmdirSync(realpathSync(path));
-  } catch { /* 已消失 */ }
+  removeDir(path, st);
 }
 
 function removeCoverageEntry(path, st) {
