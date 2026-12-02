@@ -227,3 +227,21 @@ describe("GET /api/audit 筆數上限：夾值、非法值與截斷", () => {
     });
   });
 });
+
+describe("GET /api/audit 百分號編碼", () => {
+  // 行為保全：URLSearchParams 不丟例外。%zz 留給 isDecimalInteger；%35 是字元 5。
+  it("limit=%zz 回 400，limit=%35 等於 5", async () => {
+    await boot();
+    const cookie = await adminCookie();
+    await insertAudits(6);
+    const bad = await getAudit("/api/audit?limit=%zz", cookie);
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual(BAD);
+    expect(bad.headers["x-audit-truncated"]).toBeUndefined();
+    expect(bad.headers["x-audit-limit"]).toBeUndefined();
+    const calls = watchQueries();
+    await expectPage(cookie, calls, "/api/audit?limit=%35", {
+      at: [2, 3, 4, 5, 6], truncated: "true", limit: "5", sql: 6,
+    });
+  });
+});

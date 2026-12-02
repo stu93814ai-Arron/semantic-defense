@@ -56,38 +56,15 @@ function clampAuditLimit(raw: string): number {
   return Number(digits);
 }
 
-function decoded(part: string): string | undefined {
-  try {
-    return decodeURIComponent(part.replaceAll("+", " "));
-  } catch {
-    return undefined;
-  }
-}
-
-function limitValues(query: string): string[] | "bad" {
-  const found: string[] = [];
-  for (const part of query.split("&")) {
-    if (part.length === 0) continue;
-    const eq = part.indexOf("=");
-    const key = decoded(eq === -1 ? part : part.slice(0, eq));
-    if (key === undefined) return "bad";
-    if (key !== "limit") continue;
-    const value = decoded(eq === -1 ? "" : part.slice(eq + 1));
-    if (value === undefined) return "bad";
-    found.push(value);
-  }
-  return found;
-}
-
-/** 沒有 limit → null；重複、空字串、非整數、壞編碼 → "bad"。 */
+/** 沒有 limit → null；多個、空字串或非整數 → "bad"。壞的 % 編碼由 URLSearchParams 保留原字，再被拒。 */
 function readLimit(url: string): string | null | "bad" {
   const q = url.indexOf("?");
   if (q === -1) return null;
   const hash = url.indexOf("#", q);
   const query = url.slice(q + 1, hash === -1 ? undefined : hash);
-  const found = limitValues(query);
-  if (found === "bad" || found.length > 1) return "bad";
-  const only = found[0];
+  const all = new URLSearchParams(query).getAll("limit");
+  if (all.length > 1) return "bad";
+  const only = all[0];
   if (only === undefined) return null;
   if (!isDecimalInteger(only)) return "bad";
   return only;
