@@ -91,20 +91,20 @@ function outputOf(value: unknown): AdviceOutput | null {
 }
 
 function adviceOf(value: unknown, ruleScore: number): CaseAdvice {
-  const voided: CaseAdvice = { ruleScore, status: "invalid" };
-  if (!isRec(value)) return voided;
+  // 建議作廢（畸形或未知狀態）時，model 本身合法就保留，讓 kind=fake 仍能標示「假模型」。
+  if (!isRec(value)) return { ruleScore, status: "invalid" };
+  const model = modelOf(value.model);
+  const kept = model ? { model } : {};
   const status = value.status;
   if (typeof status === "string" && NON_OK.includes(status as AdviceStatus)) {
-    const model = modelOf(value.model);
-    return { ruleScore, status: status as AdviceStatus, ...(model ? { model } : {}) };
+    return { ruleScore, status: status as AdviceStatus, ...kept };
   }
-  if (status !== "ok") return voided;
-  const model = modelOf(value.model);
-  const output = outputOf(value.output);
-  return model && output ? { ruleScore, status: "ok", model, output } : voided;
+  const output = status === "ok" ? outputOf(value.output) : null;
+  if (status === "ok" && model && output) return { ruleScore, status: "ok", model, output };
+  return { ruleScore, status: "invalid", ...kept };
 }
 
-/** 沒有可用的規則分數就回 null（維持占位）；建議畸形則只保留規則分數（status=invalid）。 */
+/** 沒有可用的規則分數就回 null（維持占位）；建議畸形則作廢（只留規則分數，model 合法則保留）。 */
 export function parseCaseAdvice(raw: unknown): CaseAdvice | null {
   if (!isRec(raw)) return null;
   const ruleScore = unit(raw.rule_score);

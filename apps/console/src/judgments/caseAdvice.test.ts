@@ -62,7 +62,10 @@ describe("parseCaseAdvice：O2 欄位對應（唯一處）", () => {
     ["說明單條超過 120 字", responseFixture({}, {}, { explanation: ["x".repeat(121)] })],
     ["說明含非字串", responseFixture({}, {}, { explanation: ["a", 3] })],
   ])("建議畸形整份作廢，只留規則分數（fail-closed）：%s", (_n, input) => {
-    expect(parseCaseAdvice(input)).toEqual({ ruleScore: (input as { rule_score?: number }).rule_score, status: "invalid" });
+    const r = parseCaseAdvice(input);
+    expect(r?.ruleScore).toBe((input as { rule_score?: number }).rule_score);
+    expect(r?.status).toBe("invalid");
+    expect(r?.output).toBeUndefined();
   });
 
   it("每個封閉集合的意圖分類都有顯示名稱", () => {
@@ -73,5 +76,20 @@ describe("parseCaseAdvice：O2 欄位對應（唯一處）", () => {
   it("不從分數推導任何建議：輸出沒有 recommendList 時不補值", () => {
     const r = parseCaseAdvice(responseFixture({}, {}, { recommend_list: undefined, model_score: 0.99 }));
     expect(r?.output).toBeUndefined();
+  });
+
+});
+
+describe("parseCaseAdvice：建議作廢時仍保留合法 model", () => {
+  it("建議作廢但 model 本身合法時仍保留 model（含 kind=fake）", () => {
+    const r = parseCaseAdvice(responseFixture({}, {}, { model_score: 3 }));
+    expect(r).toEqual({ ruleScore: 0.87, status: "invalid", model: MODEL_FIXTURE });
+    expect(r?.model?.kind).toBe("fake");
+    expect(r?.output).toBeUndefined();
+  });
+
+  it("建議作廢且 model 畸形時不保留 model", () => {
+    const r = parseCaseAdvice(responseFixture({}, { model: { ...MODEL_FIXTURE, kind: "other" } }, { model_score: 3 }));
+    expect(r).toEqual({ ruleScore: 0.87, status: "invalid" });
   });
 });
