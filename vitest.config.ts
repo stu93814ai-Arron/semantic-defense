@@ -21,6 +21,8 @@ export const CORE_COVERAGE_INCLUDE = [
   "apps/console/src/routing/guards.ts", // 路由 probe／API 閘門
   "apps/console/src/theme/roving.ts", // ThemeSwitch 鍵盤 roving
   "apps/console/src/review/**/*.ts", // 第 3 階段黑白名單審核決策邏輯（自動納入）
+  "apps/console/src/review/whitelistActions.ts", // C1：白名單頁載入／送出／錯誤對應（上一行已涵蓋，明列以便審查）
+  "apps/console/src/review/thresholdActions.ts", // C1：判定設定門檻載入／儲存（同上）
 ];
 // E2E（Playwright）不在 vitest 內跑
 const E2E = ["**/e2e/**", "**/*.e2e.*", "**/node_modules/**", "**/dist/**"];

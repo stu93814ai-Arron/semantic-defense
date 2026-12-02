@@ -18,6 +18,13 @@
 黑白名單審核頁的決策邏輯一律放在 `apps/console/src/review/**/*.ts`，會自動納入覆蓋率核心。
 同目錄的 `*.tsx` 視為 view，不納入。測試檔（`*.test.*`）照樣排除。
 
+## C1（B 組，V2 第 4 階段待辦 a）
+`WhitelistPage.tsx`、`WhitelistThresholdSection.tsx` 的載入／送出／錯誤對應抽成 `.ts`，放在 `apps/console/src/review/`，並在 `CORE_COVERAGE_INCLUDE` 明列：
+- `apps/console/src/review/whitelistActions.ts`：白名單載入、新增、更新理由、刪除（未登入不送、失敗訊息、成功才 refresh）
+- `apps/console/src/review/thresholdActions.ts`：門檻載入、儲存（未登入不送、失敗訊息、成功才通知 refresh）
+
+`review/**/*.ts` 本來就涵蓋這兩檔，明列只是方便審查；門檻維持 70%，未調低。納入前後的數字見該 PR 說明。表單驗證 `allowlistForm.ts` 本來就在清單內，沒有重抽。
+
 ## 變更規則（軟體大總召裁示，2026-11-05）
 
 - **新增**：各組可自行把邏輯 `.ts` 檔加進 `vitest.config.ts` 的 `CORE_COVERAGE_INCLUDE`（例：B 組 `f40fe8a` 加入 `apps/console/src/auth/idleTimer.ts`）。
