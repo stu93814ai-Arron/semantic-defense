@@ -78,14 +78,14 @@
 
 ### SI6.2 可選 TLS 衍生欄位（契約落地前仍照舊拒收）
 
-軟體大總召裁示 2026-12-02 15:02（依使用者 2026-12-02 14:57 O5 指示）。
+總召 12/2 15:02 裁示（依使用者 12/2 14:57 O5 指示）。
 
 契約落地前，本項**仍照舊拒收**任何 `tls_sni`、憑證指紋或其他 TLS 衍生欄位。契約落地後，僅允許下列可省略欄位，其餘一律拒絕。
 
 1. **只允許可省略的 `tls_sni`**：必須是小寫 ASCII LDH；IDN 只收 punycode。每個標籤 ≤63、整體 ≤253。拒 IP 字面值、底線、空標籤、結尾點、非 LDH 字元。不合法就**整筆事件拒收**，**400 不回顯內容**。
-2. **只允許可省略的 `tls_server_cert_sha256`**：內容為 **64 個小寫 hex**。這是對伺服端 leaf 憑證「**原始 DER**」算的 sha256：只取「**伺服端到客戶端**」方向的 Certificate 訊息，**不得解析 X.509**，**不碰客戶端的 Certificate 訊息**。只有 **TLS 1.2 或以下**才可能有這個值（TLS 1.3 不得出現）。第一版只供 operator 顯示，不計分，指紋本身不進模型輸入。
+2. **只允許可省略的 `tls_server_cert_sha256`**：內容為 **64 個小寫 hex**。這是對伺服端 leaf 憑證「**原始 DER**」算的 sha256：只取「**伺服端到客戶端**」方向的 Certificate 訊息，**不得解析 X.509**，**不碰客戶端的 Certificate 訊息**。只有 **TLS 1.2 或以下**才可能有這個值（TLS 1.3 不得出現）。第一版只供 operator 顯示，不計分，指紋本身不進模型輸入。指紋**不得進入**摘要、提示、稽核、log、EDL，**400 錯誤回應也不得回顯**這個值。**需有負向測試**，至少涵蓋：(a) 客戶端方向的 Certificate **不得產生**這個值；(b) **非 64 小寫 hex**（長度不對、大寫、非 hex）須**整筆拒收**且 400 不回顯該值。
 3. **其餘** payload、URL、標頭、TLS 明文、憑證字串或指紋（本項允許的 `tls_server_cert_sha256` 除外）、客戶端憑證欄位，**一律拒收**。不得再收舊擬的三個憑證布林（`self_signed`、`expired`、`name_mismatch`）。
-4. **`tls_sni` 與 `tls_server_cert_sha256` 保留 7 天**。`tls_sni` 原文只有 **operator** 能在案件頁看到，且須當**純文字**渲染；**app_owner** 與 **platform_admin** 不可見。
+4. **`tls_sni` 與 `tls_server_cert_sha256` 保留 7 天**。`tls_sni` 原文只有 **operator** 能在案件頁看到，且須當**純文字**渲染，並加 **`unicode-bidi: isolate`**；**app_owner** 與 **platform_admin** 不可見。
 
 ## SI7. 與管理面故障模式
 
@@ -107,4 +107,5 @@
 | --- | --- |
 | 2026-11-05 | 初版：總召指示納入平面分離並補 token／allowlist／HTTPS／獨立埠／無管理路由檢查項 |
 | 2026-11-06 | PM 裁示（經 A 組領航員轉達）：`allowed_app_ids` 發放／修改綁定＋稽核；未綁定 → 403 且不記 payload；E3.A 只計通過綁定之 app_id。並補 SI6.5／SI6.6（per-sensor `flow_id`、保留期） |
-| 2026-12-02 | 軟體大總召裁示 2026-12-02 15:02（依使用者 2026-12-02 14:57 O5 指示）：改寫 SI6.2；契約落地前仍照舊拒收。落地後僅可省略之 tls_sni（小寫 ASCII LDH／punycode，標籤與長度限制，非法整筆 400 不回顯）與可省略之 tls_server_cert_sha256（64 小寫 hex，對伺服端到客戶端 Certificate 之 leaf 原始 DER 做 sha256；不得解析 X.509；不碰客戶端 Certificate；僅 TLS 1.2 或以下）。兩者保留 7 天；tls_sni 原文僅 operator 於案件頁以純文字可見。不收三個憑證布林 |
+| 2026-12-02 | 總召 12/2 15:02 裁示（依使用者 12/2 14:57 O5 指示）：改寫 SI6.2；契約落地前仍照舊拒收。落地後僅可省略之 tls_sni（小寫 ASCII LDH／punycode，標籤與長度限制，非法整筆 400 不回顯）與可省略之 tls_server_cert_sha256（64 小寫 hex，對伺服端到客戶端 Certificate 之 leaf 原始 DER 做 sha256；不得解析 X.509；不碰客戶端 Certificate；僅 TLS 1.2 或以下）。兩者保留 7 天；tls_sni 原文僅 operator 於案件頁以純文字可見。不收三個憑證布林 |
+| 2026-12-02 | 同日補：`tls_server_cert_sha256` 需有負向測試（客戶端方向 Certificate 不得產生此值；非 64 小寫 hex 拒收）；指紋不得進入摘要、提示、稽核、log、EDL，400 亦不得回顯；operator 顯示 `tls_sni` 須加 `unicode-bidi: isolate`。裁示出處引用改為「總召 12/2 15:02 裁示（依使用者 12/2 14:57 O5 指示）」 |
