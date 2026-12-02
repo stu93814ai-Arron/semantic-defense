@@ -4,6 +4,7 @@ import { AutoListSwitch } from "./AutoListSwitch";
 import { ThresholdEditor } from "./ThresholdEditor";
 import { DEFAULT_THRESHOLDS } from "./thresholds";
 import { reviewSource } from "./reviewSource";
+import { loadThresholds, saveThresholds } from "./thresholdActions";
 
 type Props = {
   role: Role | undefined;
@@ -22,8 +23,8 @@ export function WhitelistThresholdSection({ role, actorId, onChanged }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    void reviewSource.getThresholds().then((r) => {
-      if (!cancelled && r.ok) setValue(r.value);
+    void loadThresholds(reviewSource).then((next) => {
+      if (!cancelled && next) setValue(next);
     });
     return () => {
       cancelled = true;
@@ -36,14 +37,12 @@ export function WhitelistThresholdSection({ role, actorId, onChanged }: Props) {
       <AutoListSwitch role={role} source={reviewSource} />
       <ThresholdEditor
         value={value}
-        onSave={async (next) => {
-          if (!actorId) return { ok: false as const, message: "未登入" };
-          const r = await reviewSource.updateThresholds(next, actorId);
-          if (!r.ok) return { ok: false as const, message: r.message ?? "更新失敗" };
-          setNonce((n) => n + 1);
-          onChanged();
-          return { ok: true as const, notice: "已更新門檻（已寫入稽核）" };
-        }}
+        onSave={(next) =>
+          saveThresholds(reviewSource, actorId, next, () => {
+            setNonce((n) => n + 1);
+            onChanged();
+          })
+        }
       />
     </section>
   );

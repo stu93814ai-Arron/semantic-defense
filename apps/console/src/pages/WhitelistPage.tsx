@@ -1,6 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../auth";
 import { reviewSource } from "../review/reviewSource";
+import {
+  createWhitelistEntry,
+  loadWhitelist,
+  removeWhitelistEntry,
+  updateWhitelistReason,
+} from "../review/whitelistActions";
 import type { AllowlistItem } from "../review/types";
 import { WhitelistThresholdSection } from "../review/WhitelistThresholdSection";
 import { DemoDataMarker } from "../review/DemoDataMarker";
@@ -15,15 +21,10 @@ export function WhitelistPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void reviewSource.listWhitelist().then((r) => {
+    void loadWhitelist(reviewSource).then((r) => {
       if (cancelled) return;
-      if (r.ok) {
-        setItems(r.value);
-        setError(null);
-      } else {
-        setItems([]);
-        setError(r.message);
-      }
+      setItems(r.items);
+      setError(r.error);
     });
     return () => {
       cancelled = true;
@@ -36,19 +37,12 @@ export function WhitelistPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
-    const r = await reviewSource.createWhitelist(
-      { cidr, reason, expires_at: null },
-      user.username,
-    );
-    if (!r.ok) {
-      setError(r.message ?? "新增失敗");
-      return;
-    }
+    const r = await createWhitelistEntry(reviewSource, user?.username, { cidr, reason }, refresh);
+    if (r.status === "error") setError(r.message);
+    if (r.status !== "ok") return;
     setError(null);
     setCidr("");
     setReason("");
-    refresh();
   }
 
   return (
@@ -153,24 +147,13 @@ function AllowlistRow(props: {
 
   async function onUpdate(e: FormEvent) {
     e.preventDefault();
-    if (!actorId) return;
-    const r = await reviewSource.updateWhitelist(
-      item.entry_id,
-      { reason, expires_at: item.expires_at },
-      actorId,
-    );
-    if (!r.ok) {
-      setError(r.message ?? "更新失敗");
-      return;
-    }
-    setError(null);
-    onChanged();
+    const r = await updateWhitelistReason(reviewSource, actorId, item, reason, onChanged);
+    if (r.status === "error") setError(r.message);
+    if (r.status === "ok") setError(null);
   }
 
   async function onRemove() {
-    if (!actorId) return;
-    await reviewSource.deleteWhitelist(item.entry_id, actorId);
-    onChanged();
+    await removeWhitelistEntry(reviewSource, actorId, item.entry_id, onChanged);
   }
 
   return (
