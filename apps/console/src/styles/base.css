@@ -851,3 +851,43 @@ main.login-page {
   margin-top: var(--space-2);
   color: var(--color-text-muted);
 }
+
+/* F3 案件頁 AI 助理面板（依 console-ai-chat-case 稿；只用 tokens） */
+.case-chat__note {
+  color: var(--color-text-muted);
+}
+
+.case-chat__log {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.case-chat__msg--user {
+  align-self: flex-end;
+  background: var(--color-surface-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.case-chat__msg--ai {
+  border-left: 2px solid var(--color-primary);
+  padding: var(--space-2) var(--space-4);
+}
+
+.case-chat__who {
+  color: var(--color-text-muted);
+}
+
+.case-chat__text {
+  white-space: pre-line;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+.case-chat__form {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
