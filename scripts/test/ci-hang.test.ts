@@ -6,7 +6,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -1335,6 +1335,128 @@ it("讀完這輪覆蓋率摘要後刪掉舊的 coverage-run 目錄，不跟 syml
   const missing = judgeCoverageAt(bare, startedAt);
   expect(missing.status, `${missing.stdout}\n${missing.stderr}`).toBe(0);
   expect(JSON.parse(missing.stdout).stop).toBe(true);
+});
+
+function writeToctouHook(dir: string, reports: string, victim: string): string {
+  const hook = join(dir, "hook.cjs");
+  writeFileSync(hook, `const fs = require("fs");
+const real = fs.lstatSync;
+const reports = ${JSON.stringify(reports)};
+const victim = ${JSON.stringify(victim)};
+let swapped = false;
+fs.lstatSync = function (path, opts) {
+  const st = real.call(fs, path, opts);
+  if (!swapped && path === reports) {
+    swapped = true;
+    fs.renameSync(reports, reports + "-held");
+    fs.symlinkSync(victim, reports);
+  }
+  return st;
+};
+`);
+  return hook;
+}
+
+// 修正前：lstat 看到 reports 是目錄後，路徑被換成指向 victim 的 symlink，readdir 刪掉 victim/coverage-run-999，other.txt 留下。先用 it.fails 釘住。
+it.fails("lstat 之後 reports 被換成 symlink 時不刪別人的 coverage-run", () => {
+  const base = scratch();
+  const reports = join(base, "reports");
+  const victim = join(base, "victim");
+  mkdirSync(reports);
+  mkdirSync(join(victim, "coverage-run-999"), { recursive: true });
+  writeFileSync(join(victim, "other.txt"), "keep");
+  writeFileSync(join(victim, "coverage-run-999", "x"), "x");
+  mkdirSync(join(reports, "coverage-run-2"));
+  const hook = writeToctouHook(base, reports, victim);
+  const url = pathToFileURL(resolve(ROOT, "scripts/tests.mjs")).href;
+  const run = join(base, "run.mjs");
+  writeFileSync(run, `import { discardOldCoverageRuns } from ${JSON.stringify(url)};\ndiscardOldCoverageRuns(${JSON.stringify(reports)}, 1);\n`);
+  const ran = spawnSync(process.execPath, guardedNodeArgs(["--require", hook, run]), {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: guardEnv({ ...process.env }),
+  });
+  expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(0);
+  expect(existsSync(join(victim, "coverage-run-999"))).toBe(true);
+  expect(readFileSync(join(victim, "other.txt"), "utf8")).toBe("keep");
+});
+
+it("coverage-run 項目本身是 symlink 時只卸連結，不刪目標", async () => {
+  const mod = await import("../tests.mjs");
+  const startedAt = 1_700_000_000_000;
+  const reports = join(scratch(), "reports");
+  mkdirSync(join(reports, `coverage-run-${startedAt}`), { recursive: true });
+  const outside = scratch();
+  writeFileSync(join(outside, "payload"), "keep-this");
+  const link = join(reports, "coverage-run-1500000000000");
+  symlinkSync(outside, link);
+  mod.discardOldCoverageRuns(reports, startedAt);
+  expect(existsSync(link)).toBe(false);
+  expect(readFileSync(join(outside, "payload"), "utf8")).toBe("keep-this");
+});
+
+it("coverage-run 目錄內的 symlink 只卸連結，不刪目標", async () => {
+  const mod = await import("../tests.mjs");
+  const startedAt = 1_700_000_000_000;
+  const reports = join(scratch(), "reports");
+  const old = join(reports, "coverage-run-1600000000000");
+  mkdirSync(old, { recursive: true });
+  mkdirSync(join(reports, `coverage-run-${startedAt}`));
+  const outside = scratch();
+  mkdirSync(join(outside, "nested"));
+  writeFileSync(join(outside, "nested", "secret"), "secret");
+  symlinkSync(join(outside, "nested"), join(old, "link"));
+  writeFileSync(join(old, "f.txt"), "f");
+  mod.discardOldCoverageRuns(reports, startedAt);
+  expect(existsSync(old)).toBe(false);
+  expect(readFileSync(join(outside, "nested", "secret"), "utf8")).toBe("secret");
+});
+
+// 注入的 fstat 讓 dev/ino 對上 symlink 的 lstat。只拿掉「reports 是 symlink 就 return」才會刪。
+it("reports 本身是 symlink 時不刪裡面的 coverage-run", async () => {
+  const mod = await import("../tests.mjs");
+  const startedAt = 1_700_000_000_000;
+  const cwd = scratch();
+  const real = join(cwd, "real");
+  const old = join(real, "coverage-run-1600000000000");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "old.txt"), "old");
+  mkdirSync(join(real, `coverage-run-${startedAt}`));
+  const reports = join(cwd, "reports");
+  symlinkSync(real, reports);
+  const linkStat = lstatSync(reports);
+  mod.discardOldCoverageRuns(reports, startedAt, {
+    fstat: () => ({ dev: linkStat.dev, ino: linkStat.ino, isDirectory: () => true }),
+  });
+  expect(existsSync(join(old, "old.txt"))).toBe(true);
+  expect(readFileSync(join(old, "old.txt"), "utf8")).toBe("old");
+});
+
+it("live reporter 寫出的未處理與 suite 筆數含 startTime", async () => {
+  const dir = scratch();
+  const unhandled = join(dir, "unhandled.json");
+  const suite = join(dir, "suite.json");
+  const prevUnhandled = process.env.UNHANDLED_REPORT;
+  const prevSuite = process.env.SUITE_REPORT;
+  process.env.UNHANDLED_REPORT = unhandled;
+  process.env.SUITE_REPORT = suite;
+  try {
+    const before = Date.now();
+    const reporter = new LiveReporter();
+    await reporter.onTestRunEnd([], []);
+    const after = Date.now();
+    for (const file of [unhandled, suite]) {
+      const body = JSON.parse(text(file)) as { count: number; startTime: number };
+      expect(body.count).toBe(0);
+      expect(body.startTime).toBeGreaterThanOrEqual(before);
+      expect(body.startTime).toBeLessThanOrEqual(after);
+    }
+  } finally {
+    if (prevUnhandled === undefined) delete process.env.UNHANDLED_REPORT;
+    else process.env.UNHANDLED_REPORT = prevUnhandled;
+    if (prevSuite === undefined) delete process.env.SUITE_REPORT;
+    else process.env.SUITE_REPORT = prevSuite;
+  }
 });
 
 it("停不住的 postmaster 會在時限內收到 SIGKILL", async () => {
