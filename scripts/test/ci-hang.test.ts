@@ -1381,6 +1381,49 @@ it("lstat 之後 reports 被換成 symlink 時不刪別人的 coverage-run", () 
   expect(readFileSync(join(victim, "other.txt"), "utf8")).toBe("keep");
 });
 
+function writeEntrySwapHook(dir: string, leaf: string, victim: string): string {
+  const hook = join(dir, "hook-entry.cjs");
+  writeFileSync(hook, `const fs = require("fs");
+const real = fs.lstatSync;
+const leaf = ${JSON.stringify(leaf)};
+const victim = ${JSON.stringify(victim)};
+let swapped = false;
+fs.lstatSync = function (path, opts) {
+  const st = real.call(fs, path, opts);
+  if (!swapped && typeof path === "string" && path.endsWith("/" + leaf)) {
+    swapped = true;
+    fs.renameSync(path, path + "-held");
+    fs.symlinkSync(victim, path);
+  }
+  return st;
+};
+`);
+  return hook;
+}
+
+// 修正前：lstat 看到一般檔後，該條目被換成指向 secret.txt 的 symlink，realpath 跟著刪掉外部檔。先用 it.fails 釘住。
+it.fails("lstat 之後條目被換成 symlink 時不刪外部目標", () => {
+  const base = scratch();
+  const reports = join(base, "reports");
+  const old = join(reports, "coverage-run-2");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "swap-me.txt"), "local");
+  mkdirSync(join(reports, "coverage-run-1"));
+  const secret = join(base, "secret.txt");
+  writeFileSync(secret, "secret");
+  const hook = writeEntrySwapHook(base, "swap-me.txt", secret);
+  const url = pathToFileURL(resolve(ROOT, "scripts/tests.mjs")).href;
+  const run = join(base, "run.mjs");
+  writeFileSync(run, `import { discardOldCoverageRuns } from ${JSON.stringify(url)};\ndiscardOldCoverageRuns(${JSON.stringify(reports)}, 1);\n`);
+  const ran = spawnSync(process.execPath, guardedNodeArgs(["--require", hook, run]), {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: guardEnv({ ...process.env }),
+  });
+  expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(0);
+  expect(readFileSync(secret, "utf8")).toBe("secret");
+});
+
 it("coverage-run 項目本身是 symlink 時只卸連結，不刪目標", async () => {
   const mod = await import("../tests.mjs");
   const startedAt = 1_700_000_000_000;
