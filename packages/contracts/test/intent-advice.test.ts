@@ -75,14 +75,14 @@ function failedAdvice(status: string): Bag {
 }
 
 describe("意圖建議契約", () => {
-  it.fails("顯示名凍結，且鍵與六個分類一致", async () => {
+  it("顯示名凍結，且鍵與六個分類一致", async () => {
     const mod = await load("../src/intent-advice.js");
     expect(mod.INTENT_CLASS_LABELS).toEqual(LABELS);
     expect(Object.isFrozen(mod.INTENT_CLASS_LABELS)).toBe(true);
     expect(Object.keys(mod.INTENT_CLASS_LABELS as Bag).sort()).toEqual(Object.keys(LABELS).sort());
   });
 
-  it.fails("合法輸出可過，儲存保持 NFC（不全形折成 NFKC）", async () => {
+  it("合法輸出可過，儲存保持 NFC（不全形折成 NFKC）", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
     const kept = "連線Ａ";
     const parsed = schema.safeParse({ ...GOOD, explanation: [kept] });
@@ -92,7 +92,7 @@ describe("意圖建議契約", () => {
     expect(schema.safeParse({ ...GOOD, explanation: null }).success).toBe(true);
   });
 
-  it.fails("跨欄：benign 不上榜，且 recommend_list=false ⇔ ttl 為 null", async () => {
+  it("跨欄：benign 不上榜，且 recommend_list=false ⇔ ttl 為 null", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
     const rows: [Bag, boolean][] = [
       [{}, true],
@@ -113,7 +113,7 @@ describe("意圖建議契約", () => {
 });
 
 describe("意圖建議：結構、說明文字、定位資訊", () => {
-  it.fails("分數、ttl、分類、多餘鍵、缺鍵整份拒絕", async () => {
+  it("分數、ttl、分類、多餘鍵、缺鍵整份拒絕", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
     expect(schema.safeParse({ ...GOOD, model_score: 0 }).success).toBe(true);
     expect(schema.safeParse({ ...GOOD, model_score: 1 }).success).toBe(true);
@@ -131,7 +131,7 @@ describe("意圖建議：結構、說明文字、定位資訊", () => {
     }).success).toBe(false);
   });
 
-  it.fails("說明文字：長度、漢字粗檢、NFC、不可見字元；不合就整份作廢", async () => {
+  it("說明文字：長度、漢字粗檢、NFC、不可見字元；不合就整份作廢", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
     expect(schema.safeParse({ ...GOOD, explanation: ["連".repeat(120)] }).success).toBe(true);
     expect(schema.safeParse({ ...GOOD, explanation: ["連".repeat(121)] }).success).toBe(false);
@@ -147,7 +147,7 @@ describe("意圖建議：結構、說明文字、定位資訊", () => {
     expect(dirty.data).toBeUndefined();
   });
 
-  it.fails("URL、IP、網域、email 在 NFKC 副本上擋；12:30:45 整份作廢，12:30 不因此被拒", async () => {
+  it("URL、IP、網域、email 在 NFKC 副本上擋；12:30:45 整份作廢，12:30 不因此被拒", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
     const bad = [
       "請看 https://example.com",
@@ -176,7 +176,7 @@ describe("意圖建議：結構、說明文字、定位資訊", () => {
 });
 
 describe("意圖建議：伺服端蓋章", () => {
-  it.fails("伺服端蓋章：ok 帶 fake；非 ok 模型欄位為 null，錯誤碼等於狀態", async () => {
+  it("伺服端蓋章：ok 帶 fake；非 ok 模型欄位為 null，錯誤碼等於狀態", async () => {
     const schema = asSchema((await load("../src/intent-advice.js")).CaseAdviceSchema);
     expect(schema.safeParse(advice({})).success).toBe(true);
     expect(schema.safeParse(advice({ model: { ...MODEL, kind: "local" } })).success).toBe(true);
@@ -199,7 +199,7 @@ describe("意圖建議：伺服端蓋章", () => {
 });
 
 describe("建議回應與 fixtures", () => {
-  it.fails("rule_score 與 model_score 並列，thresholds 唯讀快照，拒絕合併分數", async () => {
+  it("rule_score 與 model_score 並列，thresholds 唯讀快照，拒絕合併分數", async () => {
     const schema = asSchema((await load("../src/admin-api.js")).CaseAdviceResponseSchema);
     const body = { ...advice({}), rule_score: 0.42, thresholds: { case: 0.5, auto: 0.9 } };
     const parsed = schema.safeParse(body);
@@ -234,7 +234,7 @@ describe("建議回應與 fixtures", () => {
     expect(Object.isFrozen(bag)).toBe(true);
   });
 
-  it.fails("browser 匯出路徑、顯示名、回應 schema，且與主入口同一個", async () => {
+  it("browser 匯出路徑、顯示名、回應 schema，且與主入口同一個", async () => {
     const b = browser as unknown as Bag;
     const m = main as unknown as Bag;
     const paths = browser.ADMIN_API_PATHS as unknown as Record<string, string>;

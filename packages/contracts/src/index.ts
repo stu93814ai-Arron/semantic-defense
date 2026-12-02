@@ -175,6 +175,7 @@ export function toCaseSummary(
 
 export * from "./flow-verdict.js";
 export * from "./admin-api.js";
+export * from "./intent-advice.js";
 
 export {
   MonitorCaseSummarySchema,
