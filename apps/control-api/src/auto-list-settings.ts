@@ -1,8 +1,9 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { ADMIN_API_PATHS, AutoListSettingSchema, type AutoListSetting } from "@semantic-defense/contracts";
 import type { Db, Queryable } from "./db.js";
 import { writeAudit } from "./audit.js";
 import type { Role } from "./auth.js";
+import { sameOriginRequest } from "./same-origin.js";
 
 /**
  * 自動上榜總開關（單列表 auto_list_settings，預設關閉，無環境變數）。
@@ -68,17 +69,6 @@ async function putAutoListSetting(db: Db, actor: string, after: AutoListSetting,
  * tick 仍會再 AND 上本常數，未就緒時不自動上榜。
  */
 export const HANDSHAKE_EVIDENCE_READY = false;
-
-/**
- * 只給這條 PUT 的來源檢查（資安提出；全域寫入方法檢查留給強化切片）：Sec-Fetch-Site 有值時只接受
- * same-origin／none；Origin 有值時必須等於自身來源（scheme + Host）。兩者皆無＝非瀏覽器管理用戶端，放行。
- */
-function sameOriginRequest(req: FastifyRequest): boolean {
-  const site = req.headers["sec-fetch-site"];
-  if (site !== undefined && site !== "same-origin" && site !== "none") return false;
-  const origin = req.headers.origin;
-  return origin === undefined || origin === `${req.protocol}://${req.headers.host ?? ""}`;
-}
 
 async function writeBlocked(db: Db, actor: string, at: number): Promise<void> {
   await writeAudit(db, {
