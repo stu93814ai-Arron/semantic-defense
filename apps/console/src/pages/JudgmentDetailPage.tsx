@@ -41,7 +41,7 @@ function caseApiPath(caseId: string): string {
   return `/api/judgments/${encodeURIComponent(caseId)}`;
 }
 
-function StatusBanner({ view }: { view: View }) {
+function StatusBanner({ view, onRetry }: { view: View; onRetry: () => void }) {
   if (view.kind === "loading") return <p>載入中…</p>;
   if (view.kind === "empty") {
     return (
@@ -51,8 +51,17 @@ function StatusBanner({ view }: { view: View }) {
     );
   }
   if (view.kind === "auth") return <p role="alert">{view.message}</p>;
-  if (view.kind === "unreachable") return <p role="alert">{UNREACHABLE_MESSAGE}</p>;
-  if (view.kind === "client") return <p role="alert">{view.message}</p>;
+  if (view.kind === "unreachable" || view.kind === "client") {
+    // 逾時／衝突等失敗：只顯示錯誤，不採取任何動作，允許重試。
+    return (
+      <>
+        <p role="alert">{view.kind === "client" ? view.message : UNREACHABLE_MESSAGE}</p>
+        <button type="button" className="btn" onClick={onRetry}>
+          重試
+        </button>
+      </>
+    );
+  }
   return null;
 }
 
@@ -156,6 +165,7 @@ function FakeModelBanner() {
 export function JudgmentDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
   const [view, setView] = useState<View>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!caseId || !isJudgmentCaseId(caseId)) {
@@ -174,7 +184,7 @@ export function JudgmentDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [caseId]);
+  }, [caseId, attempt]);
 
   const advice = view.kind === "ok" ? view.advice : null;
   const eyebrow = eyebrowFor(caseId, advice);
@@ -184,7 +194,7 @@ export function JudgmentDetailPage() {
       <p className="eyebrow">{eyebrow}</p>
       <h1>{titleFor("/judgments/:id")}</h1>
       {advice?.model?.kind === "fake" ? <FakeModelBanner /> : null}
-      <StatusBanner view={view} />
+      <StatusBanner view={view} onRetry={() => setAttempt((n) => n + 1)} />
       <div className="case-detail__row">
         <FactsCard />
         <AiPanel advice={advice} />

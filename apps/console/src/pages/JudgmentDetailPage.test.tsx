@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { titleFor } from "../roles";
 import { isJudgmentCaseId } from "../routing/safeSegment";
@@ -389,5 +389,38 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
     expect(writes).toHaveLength(0);
     expect(screen.queryByRole("button")).toBeNull();
     fetchSpy.mockRestore();
+  });
+});
+
+describe("JudgmentDetailPage 逾時與衝突：fail-closed，只顯示錯誤並可重試", () => {
+  it.each([
+    [503, "unused-body-fixture", "後端無法連線，請稍後再試"],
+    [409, "conflict-message-fixture", "conflict-message-fixture"],
+  ])("%s：顯示錯誤、不採取任何動作；按「重試」重新查詢並可恢復", async (status, body, shown) => {
+    stub(status, body);
+    renderPage();
+    expect((await screen.findByRole("alert")).textContent).toBe(shown);
+    expect(screen.getByTestId("case-ai").getAttribute("data-state")).toBe("placeholder");
+    expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
+    expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
+    stubAdvice();
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => expect(screen.getByTestId("case-ai").getAttribute("data-state")).toBe("ready"));
+    expect(mockedGet).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+  });
+
+  it("連線中斷（reject）同樣可重試；401／403／404 不提供重試", async () => {
+    mockedGet.mockRejectedValueOnce(new Error("network"));
+    renderPage();
+    expect(await screen.findByRole("button", { name: "重試" })).toBeTruthy();
+    for (const status of [401, 403, 404]) {
+      cleanup();
+      stub(status);
+      renderPage();
+      await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+      expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+    }
   });
 });
