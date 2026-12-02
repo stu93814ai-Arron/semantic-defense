@@ -371,14 +371,16 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
     expect(screen.getByTestId("advice-reason").querySelector("*")).toBeNull();
   });
 
-  it("只有建議權：載入頁面不送核准、駁回或任何寫入請求，也沒有操作按鈕", async () => {
+  it("只有建議權：載入頁面不送核准、駁回或任何寫入請求；唯一的操作按鈕是人員核准／駁回，且未開確認對話框", async () => {
     await renderAdvice();
     // ../api 被完整 mock，只匯出 apiGet；頁面不會碰到真實 fetch，先前對 globalThis.fetch 的 spy 是空轉。
     expect(mockedGet).toHaveBeenCalled();
     expect(mockedGet.mock.calls.every((c) => c.length === 1 && String(c[0]).startsWith("/api/judgments/"))).toBe(true);
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button")).toBeNull();
+    // 總召 12/2 13:53 裁示：F2 起改為只有人員核准／駁回兩顆按鈕（原期望：頁面沒有任何按鈕）。
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["核准", "駁回"]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
 
@@ -472,5 +474,78 @@ describe("JudgmentDetailPage 假模型標示不可隱藏（F1 審查 B1）", () 
 
   it("JudgmentDetailPage 不接受 props，無法從外部關掉標示", () => {
     expect(JudgmentDetailPage.length).toBe(0);
+  });
+});
+
+describe("JudgmentDetailPage F2 人員核准／駁回（總召 12/2 13:53 裁示；建議仍只是建議）", () => {
+  const approve = vi.mocked(reviewSource.approve);
+  const reject = vi.mocked(reviewSource.reject);
+  type ApproveResult = Awaited<ReturnType<typeof reviewSource.approve>>;
+  const DISCLAIMER = /AI 不會自行封鎖或核准，需由人員確認/;
+
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  it.each([
+    ["ok／建議列入、高分", responseFixture({}, {}, { model_score: 0.99 })],
+    ["ok／不建議列入", responseFixture({}, {}, { recommend_list: false, suggested_ttl_hours: null })],
+    ["timeout", nonOkFixture("timeout")],
+    ["invalid", nonOkFixture("invalid")],
+    ["unavailable", nonOkFixture("unavailable")],
+  ])("%s：渲染建議不呼叫核准／駁回、不開對話框；按鈕在 AI 卡內、聲明在按鈕下方", async (_label, raw) => {
+    const ai = await renderAdvice(raw);
+    await settle();
+    expect(approve).not.toHaveBeenCalled();
+    expect(reject).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const yes = screen.getByRole("button", { name: "核准" });
+    const no = screen.getByRole("button", { name: "駁回" });
+    expect(ai.contains(yes) && ai.contains(no)).toBe(true);
+    const note = screen.getByTestId("advice-note");
+    expect(note.textContent).toMatch(/僅為建議/);
+    expect(note.textContent).toMatch(DISCLAIMER);
+    expect(yes.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("fake-model-banner").textContent).toMatch(/假模型/);
+    expect(screen.getByTestId("fake-model-badge").textContent).toMatch(/假模型/);
+  });
+
+  it("沒有可用案件（404／占位／5xx）時不出現核准／駁回", async () => {
+    for (const setup of [() => stub(404, "查無案件"), () => stubAdvice({ title: "x" }), () => stub(503)]) {
+      cleanup();
+      setup();
+      renderPage();
+      await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+      expect(screen.queryByRole("button", { name: /核准|駁回/ })).toBeNull();
+    }
+  });
+
+  it("人按核准並確認後 approve 只呼叫一次（本案 caseId）；建議內容、聲明與假模型標示都不變", async () => {
+    approve.mockResolvedValue({ ok: true, value: {} } as unknown as ApproveResult);
+    const ai = await renderAdvice();
+    const before = screen.getByTestId("advice-recommend").textContent;
+    fireEvent.click(screen.getByRole("button", { name: "核准" }));
+    expect(approve).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "確認核准" }));
+    await waitFor(() => expect(screen.getByTestId("decision-result").textContent).toMatch(/已核准/));
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(approve).toHaveBeenCalledWith("case-fixture-1");
+    expect(reject).not.toHaveBeenCalled();
+    expect(ai.getAttribute("data-state")).toBe("ready");
+    expect(screen.getByTestId("advice-recommend").textContent).toBe(before);
+    expect(screen.getByTestId("advice-note").textContent).toMatch(/僅為建議/);
+    expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
+    expect(screen.getByTestId("fake-model-badge")).toBeTruthy();
+    expect((document.querySelector("main.case-detail") as HTMLElement).getAttribute("data-model-kind")).toBe("fake");
+  });
+
+  it("409：顯示已由他人處理、不顯示已核准；聲明與假模型標示仍在", async () => {
+    approve.mockResolvedValue({ ok: false, status: 409, code: "conflict", message: "conflict-message-fixture" });
+    await renderAdvice();
+    fireEvent.click(screen.getByRole("button", { name: "核准" }));
+    fireEvent.click(screen.getByRole("button", { name: "確認核准" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/已由他人處理/);
+    expect(pageText()).not.toMatch(/已核准/);
+    expect(screen.getByTestId("advice-note").textContent).toMatch(DISCLAIMER);
+    expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "核准" })).toHaveProperty("disabled", false);
   });
 });

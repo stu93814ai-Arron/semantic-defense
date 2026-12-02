@@ -822,3 +822,32 @@ main.login-page {
   font-size: var(--text-sm);
   color: var(--color-text);
 }
+
+/* F2 案件頁人員核准／駁回（退回用 danger 1px 外框，依 DESIGN_SYSTEM §5） */
+.btn-danger-outline {
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.btn-danger-outline:disabled {
+  border-color: var(--color-border);
+}
+
+.case-decision {
+  margin-top: var(--space-4);
+}
+
+.case-decision__actions {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.case-decision__error {
+  color: var(--color-danger);
+}
+
+.case-detail__ai .disclaimer {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+}

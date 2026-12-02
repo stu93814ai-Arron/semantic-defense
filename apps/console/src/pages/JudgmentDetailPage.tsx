@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../api";
 import { titleFor } from "../roles";
+import { CaseDecision } from "../judgments/CaseDecision";
 import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
 import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
 import { isJudgmentCaseId } from "../routing/safeSegment";
@@ -117,7 +118,6 @@ function AdviceBody({ advice }: { advice: CaseAdvice }) {
               ))}
             </ul>
           ) : null}
-          <p data-testid="advice-note">僅為建議：AI 不會自行封鎖或核准，需由人員確認。</p>
         </>
       ) : (
         <p>AI 尚無結果；本案只使用規則分數。</p>
@@ -126,7 +126,7 @@ function AdviceBody({ advice }: { advice: CaseAdvice }) {
   );
 }
 
-function AiPanel({ advice }: { advice: CaseAdvice | null }) {
+function AiPanel({ advice, caseId }: { advice: CaseAdvice | null; caseId: string }) {
   if (advice) {
     return (
       <section
@@ -139,6 +139,11 @@ function AiPanel({ advice }: { advice: CaseAdvice | null }) {
           {advice.model?.kind === "fake" ? <FakeModelBadge /> : null}
         </h2>
         <AdviceBody advice={advice} />
+        {/* F2：核准／駁回是人的動作（按下並確認後才送出）；渲染建議本身不呼叫任何寫入。 */}
+        <CaseDecision caseId={caseId} />
+        <p data-testid="advice-note" className="disclaimer">
+          僅為建議：AI 不會自行封鎖或核准，需由人員確認。
+        </p>
       </section>
     );
   }
@@ -190,7 +195,7 @@ export function JudgmentDetailPage() {
       <StatusBanner view={view} onRetry={() => setAttempt((n) => n + 1)} />
       <div className="case-detail__row">
         <FactsCard />
-        <AiPanel advice={advice} />
+        <AiPanel advice={advice} caseId={caseId ?? ""} />
       </div>
     </main>
   );
