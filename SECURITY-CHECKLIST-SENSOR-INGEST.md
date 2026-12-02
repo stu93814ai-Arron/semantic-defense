@@ -70,11 +70,22 @@
 | # | 檢查項 | 通過條件 |
 | --- | --- | --- |
 | SI6.1 | 只接受 `FlowMetadataEventSchema`；多欄／缺欄／未知鍵整份拒絕；**禁止自報 `sensor_id`**（由 token 決定） | 契約測＋自報 → 400 |
-| SI6.2 | 拒 payload、URL、標頭、TLS 明文等欄位 | 負向測 |
+| SI6.2 | 見下方「SI6.2」小節。契約落地前**仍照舊拒收**（不得提前收 `tls_sni` 或 `tls_server_cert_sha256`） | 負向測＋契約測＋角色／保留期測；契約落地前舊行為仍全拒 |
 | SI6.3 | 日誌／稽核／拒絕表不含封包內容、token 明文、密碼 | 抽樣 |
 | SI6.4 | IP 進入後續黑／白名單比對前須 **canonical 正規化**（或收緊 `SingleIp`），避免 IPv4-mapped／非 canonical 形狀混淆 | 對照 contracts 殘留 |
 | SI6.5 | `flow_id` **每 sensor 各自唯一**（建議 PK `(sensor_id, flow_id)`）；跨 sensor 可重用；衝突回應不得洩露他 sensor 是否已佔用該 ID | schema＋跨 sensor 409 測 |
 | SI6.6 | 保留期清除（若有）須可注入時鐘測；清除範圍不得越權刪他用途資料 | 清除測 |
+
+### SI6.2 可選 TLS 衍生欄位（契約落地前仍照舊拒收）
+
+軟體大總召裁示 2026-12-02 15:02（依使用者 2026-12-02 14:57 O5 指示）。
+
+契約落地前，本項**仍照舊拒收**任何 `tls_sni`、憑證指紋或其他 TLS 衍生欄位。契約落地後，僅允許下列可省略欄位，其餘一律拒絕。
+
+1. **只允許可省略的 `tls_sni`**：必須是小寫 ASCII LDH；IDN 只收 punycode。每個標籤 ≤63、整體 ≤253。拒 IP 字面值、底線、空標籤、結尾點、非 LDH 字元。不合法就**整筆事件拒收**，**400 不回顯內容**。
+2. **只允許可省略的 `tls_server_cert_sha256`**：內容為 **64 個小寫 hex**。這是對伺服端 leaf 憑證「**原始 DER**」算的 sha256：只取「**伺服端到客戶端**」方向的 Certificate 訊息，**不得解析 X.509**，**不碰客戶端的 Certificate 訊息**。只有 **TLS 1.2 或以下**才可能有這個值（TLS 1.3 不得出現）。第一版只供 operator 顯示，不計分，指紋本身不進模型輸入。
+3. **其餘** payload、URL、標頭、TLS 明文、憑證字串或指紋（本項允許的 `tls_server_cert_sha256` 除外）、客戶端憑證欄位，**一律拒收**。不得再收舊擬的三個憑證布林（`self_signed`、`expired`、`name_mismatch`）。
+4. **`tls_sni` 與 `tls_server_cert_sha256` 保留 7 天**。`tls_sni` 原文只有 **operator** 能在案件頁看到，且須當**純文字**渲染；**app_owner** 與 **platform_admin** 不可見。
 
 ## SI7. 與管理面故障模式
 
@@ -96,3 +107,4 @@
 | --- | --- |
 | 2026-11-05 | 初版：總召指示納入平面分離並補 token／allowlist／HTTPS／獨立埠／無管理路由檢查項 |
 | 2026-11-06 | PM 裁示（經 A 組領航員轉達）：`allowed_app_ids` 發放／修改綁定＋稽核；未綁定 → 403 且不記 payload；E3.A 只計通過綁定之 app_id。並補 SI6.5／SI6.6（per-sensor `flow_id`、保留期） |
+| 2026-12-02 | 軟體大總召裁示 2026-12-02 15:02（依使用者 2026-12-02 14:57 O5 指示）：改寫 SI6.2；契約落地前仍照舊拒收。落地後僅可省略之 tls_sni（小寫 ASCII LDH／punycode，標籤與長度限制，非法整筆 400 不回顯）與可省略之 tls_server_cert_sha256（64 小寫 hex，對伺服端到客戶端 Certificate 之 leaf 原始 DER 做 sha256；不得解析 X.509；不碰客戶端 Certificate；僅 TLS 1.2 或以下）。兩者保留 7 天；tls_sni 原文僅 operator 於案件頁以純文字可見。不收三個憑證布林 |
