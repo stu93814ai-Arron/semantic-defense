@@ -10,6 +10,7 @@ import {
 import { createAuthPreHandler } from "./authz.js";
 import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
+import { registerChatAuditRoutes } from "./chat-audit.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -323,6 +324,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerOwnerRoutes(app, db);
     registerSensorTokenRoutes(app, db, now);
     registerAuditRoute(app, db);
+    registerChatAuditRoutes(app, db, now);
     registerThresholdRoutes(app, db, now);
     registerAutoListSettingRoutes(app, db, now, opts.autoListHandshakeReady);
     registerWhitelistRoutes(app, db, now);

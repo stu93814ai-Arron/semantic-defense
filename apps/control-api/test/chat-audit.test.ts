@@ -8,7 +8,7 @@ import { requireLoginCookie } from "./helpers/boot-fixtures.js";
 
 /**
  * POST /api/chat/audit（總召 12/2 14:00 裁示，source 為 client_report）。
- * 新行為用 it.fails 釘住，不使用 TEST_ONLY_RED_OK。狀態機與速率另檔。
+ * 實作後 it.fails 已改回 it()。狀態機與速率另檔。不使用 TEST_ONLY_RED_OK。
  */
 
 const PATH = "/api/chat/audit";
@@ -71,7 +71,7 @@ async function operator2(): Promise<string> {
 }
 
 describe("聊天稽核：寫入內容", () => {
-  it.fails("operator 成功 201；稽核只有動作、actor、空 sensor、時間與四個 detail 欄", async () => {
+  it("operator 成功 201；稽核只有動作、actor、空 sensor、時間與四個 detail 欄", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const conversationId = uid();
@@ -101,7 +101,7 @@ describe("聊天稽核：寫入內容", () => {
 });
 
 describe("聊天稽核：角色、來源、格式、案件", () => {
-  it.fails("匿名 401、其餘角色 403；來源不符先於格式；格式先於查無案件；都不寫稽核", async () => {
+  it("匿名 401、其餘角色 403；來源不符先於格式；格式先於查無案件；都不寫稽核", async () => {
     app = await boot();
     const anon = await send(undefined, body(uid(), "chat.opened", uid()));
     expect([anon.statusCode, anon.json()]).toEqual([401, { error: "未登入" }]);
@@ -130,7 +130,7 @@ describe("聊天稽核：角色、來源、格式、案件", () => {
 });
 
 describe("聊天稽核：媒體類型與本文大小", () => {
-  it.fails("非 JSON 為 415 且與既有路由相同本文；超過 1 KiB 為 413；剛好 1 KiB 仍進格式檢查", async () => {
+  it("非 JSON 為 415 且與既有路由相同本文；超過 1 KiB 為 413；剛好 1 KiB 仍進格式檢查", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const headers = { cookie, "content-type": "application/xml" };
@@ -157,7 +157,7 @@ describe("聊天稽核：媒體類型與本文大小", () => {
 });
 
 describe("聊天稽核：冪等", () => {
-  it.fails("同 actor 同 clientRequestId：內容相同 200 replay，不同 409；別的 actor 可再用", async () => {
+  it("同 actor 同 clientRequestId：內容相同 200 replay，不同 409；別的 actor 可再用", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const other = await operator2();
@@ -174,7 +174,7 @@ describe("聊天稽核：冪等", () => {
     expect(await chatRows()).toHaveLength(2);
   });
 
-  it.fails("部分唯一索引擋下同一 actor 與 client_request_id，別的 actor 不受影響", async () => {
+  it("部分唯一索引擋下同一 actor 與 client_request_id，別的 actor 不受影響", async () => {
     app = await boot();
     const idx = await app.db.query<{ indexdef: string }>(
       "SELECT indexdef FROM pg_indexes WHERE indexname = 'audit_chat_client_request'",
@@ -195,7 +195,7 @@ describe("聊天稽核：冪等", () => {
 });
 
 describe("聊天稽核：寫入失敗", () => {
-  it.fails("稽核寫入失敗回 500 固定本文，沒有殘留、不含約束名", async () => {
+  it("稽核寫入失敗回 500 固定本文，沒有殘留、不含約束名", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     await app.db.exec("ALTER TABLE audit_events ADD CONSTRAINT t_no_chat CHECK (action <> 'chat.opened') NOT VALID");

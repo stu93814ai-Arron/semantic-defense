@@ -23,6 +23,7 @@ describe("管理面 HTTP 契約：路徑常數", () => {
       whitelist: "/api/whitelist",
       whitelistEntry: "/api/whitelist/:entryId",
       caseAdvice: "/api/cases/:caseId/advice",
+      chatAudit: "/api/chat/audit",
     });
     expect(Object.isFrozen(ADMIN_API_PATHS)).toBe(true);
   });

@@ -22,6 +22,7 @@ export const ADMIN_API_PATHS = Object.freeze({
   whitelist: "/api/whitelist",
   whitelistEntry: "/api/whitelist/:entryId",
   caseAdvice: "/api/cases/:caseId/advice",
+  chatAudit: "/api/chat/audit",
 } as const);
 
 /**
@@ -125,3 +126,21 @@ export type CaseAdviceResponse = z.infer<typeof CaseAdviceResponseSchema>;
  */
 export const AUDIT_LIST_DEFAULT_LIMIT = 200;
 export const AUDIT_LIST_MAX_LIMIT = 1000;
+
+/**
+ * 聊天稽核（總召 12/2 14:00 裁示）。只記動作與識別，不含聊天文字、模型輸出、IP、角色。
+ * caseId 可省；多欄、缺欄、壞 uuid、壞動作整份拒絕。
+ */
+export const CHAT_AUDIT_ACTIONS = ["chat.opened", "chat.message_sent", "chat.closed"] as const;
+export const ChatAuditRequestSchema = z.strictObject({
+  conversationId: z.uuid(),
+  caseId: z.uuid().optional(),
+  action: z.enum(CHAT_AUDIT_ACTIONS),
+  clientRequestId: z.uuid(),
+});
+export type ChatAuditRequest = z.infer<typeof ChatAuditRequestSchema>;
+export const ChatAuditResponseSchema = z.strictObject({
+  accepted: z.literal(true),
+  replay: z.boolean(),
+});
+export type ChatAuditResponse = z.infer<typeof ChatAuditResponseSchema>;

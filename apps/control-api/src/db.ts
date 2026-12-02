@@ -161,6 +161,11 @@ const SCHEMA_STATEMENTS = [
    WHERE action = 'blacklist.approve_blocked'`,
   `CREATE INDEX IF NOT EXISTS audit_approve_blocked_case ON audit_events ((detail->>'case_id'), (detail->>'reason'), at)
    WHERE action = 'blacklist.approve_blocked'`,
+  // 聊天稽核冪等（總召 12/2 14:00）：同一 actor 與 client_request_id 只留一筆客戶回報。
+  `CREATE UNIQUE INDEX IF NOT EXISTS audit_chat_client_request
+   ON audit_events (actor, (detail->>'client_request_id'))
+   WHERE action IN ('chat.opened', 'chat.message_sent', 'chat.closed')
+     AND detail->>'source' = 'client_report'`,
   // 告警 outbox（主動推送）：與 blacklist.auto_list 同交易入列；發送在交易外。
   `CREATE TABLE IF NOT EXISTS alert_outbox (
   id BIGSERIAL PRIMARY KEY,
