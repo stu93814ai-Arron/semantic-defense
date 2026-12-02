@@ -10,7 +10,7 @@ import {
 import { createAuthPreHandler } from "./authz.js";
 import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
-import { registerChatAuditRoutes } from "./chat-audit.js";
+import { registerChatAuditRoutes, type ChatAuditGate } from "./chat-audit.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -55,6 +55,8 @@ export type BuildAppOptions = {
   autoListHandshakeReady?: boolean;
   /** 測試用：ready／listen 前掛額外路由（例如無 roles 探針）。 */
   beforeReady?: (app: ControlApi) => void | Promise<void>;
+  /** 僅測試：聊天稽核在鎖前／鎖後暫停。NODE_ENV 不是 test 時拒絕啟動。 */
+  chatAuditGate?: ChatAuditGate;
   /** 告警推送間隔（ms）；預設 1000，0＝關閉（測試直接呼叫 deliverDueAlerts）。 */
   alertDeliverIntervalMs?: number;
   /** 已啟用的告警通道；省略則依環境變數。 */
@@ -239,6 +241,14 @@ function assertTestOnlyAutoListOverrides(opts: BuildAppOptions): void {
   }
 }
 
+/** 聊天稽核的併發閘門只能在測試使用，避免生產路徑被暫停。 */
+function assertChatAuditGate(opts: BuildAppOptions): void {
+  if (opts.chatAuditGate === undefined) return;
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("聊天稽核測試閘門只能在 NODE_ENV=test 使用，拒絕啟動");
+  }
+}
+
 /** 定期跑判定 tick（同一實例不重疊）；回傳的 stop 清 timer 並等進行中的 tick 結束。 */
 function startJudgeTimer(app: ControlApi, db: Db, now: Clock, ms: number, opts: TickOpts, cfg: JudgeAlertConfig): () => Promise<void> {
   if (ms <= 0) return async () => {};
@@ -294,6 +304,7 @@ function hookTimers(app: ControlApi, db: Db, now: Clock, opts: BuildAppOptions, 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> {
   assertBreakerLimit(opts.autoBreakerPerHour);
   assertTestOnlyAutoListOverrides(opts);
+  assertChatAuditGate(opts);
   const guard: ApproveGuardConfig = {
     perHour: resolveApprovePerHour(process.env, opts.approvePerHour),
     internalScope: resolveApproveInternalScope(process.env, opts.approveInternalScope),
@@ -324,7 +335,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerOwnerRoutes(app, db);
     registerSensorTokenRoutes(app, db, now);
     registerAuditRoute(app, db);
-    registerChatAuditRoutes(app, db, now);
+    registerChatAuditRoutes(app, db, now, opts.chatAuditGate);
     registerThresholdRoutes(app, db, now);
     registerAutoListSettingRoutes(app, db, now, opts.autoListHandshakeReady);
     registerWhitelistRoutes(app, db, now);

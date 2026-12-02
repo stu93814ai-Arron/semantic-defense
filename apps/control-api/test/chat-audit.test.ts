@@ -8,8 +8,8 @@ import { requireLoginCookie } from "./helpers/boot-fixtures.js";
 
 /**
  * POST /api/chat/audit（總召 12/2 14:00 裁示：每分鐘 60、每對話每小時 600、source client_report）。
- * 每個時間窗第一筆 429 才寫稽核（總召 12/2 14:02）。寫入路徑的 it.fails 已改回 it()。
- * 狀態機與速率仍用 it.fails 釘住，不使用 TEST_ONLY_RED_OK。併發用閘門與鎖等待，不睡牆鐘。
+ * 每個時間窗第一筆 429 才寫稽核（總召 12/2 14:02）。實作後 it.fails 已改回 it()。
+ * 不使用 TEST_ONLY_RED_OK。併發用閘門與鎖等待，不睡牆鐘。
  * classid 須與 chat-audit.ts 的鎖常數相同。
  */
 
@@ -286,7 +286,7 @@ describe("聊天稽核：寫入失敗", () => {
 });
 
 describe("聊天稽核：狀態機", () => {
-  it.fails("未開不能送或關；開過才能送與關；關閉後與別的 actor 都 409 且不洩露是誰", async () => {
+  it("未開不能送或關；開過才能送與關；關閉後與別的 actor 都 409 且不洩露是誰", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const other = await operator2();
@@ -314,7 +314,7 @@ describe("聊天稽核：狀態機", () => {
 });
 
 describe("聊天稽核：速率", () => {
-  it.fails("每 actor 每分鐘 60；併發的第一批 429 只寫一筆；重開 app 仍不寫；滿一分鐘後恢復", async () => {
+  it("每 actor 每分鐘 60；併發的第一批 429 只寫一筆；重開 app 仍不寫；滿一分鐘後恢復", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     await seedChat("operator1", null, 59);
@@ -347,7 +347,7 @@ describe("聊天稽核：速率", () => {
     expect((await send(saved, body(uid(), "chat.opened", uid()))).statusCode).toBe(201);
   });
 
-  it.fails("同一對話每小時 600，超過回 429，該 actor 這個小時只寫一筆 conversation_hour", async () => {
+  it("同一對話每小時 600，超過回 429，該 actor 這個小時只寫一筆 conversation_hour", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const conversationId = uid();
@@ -364,7 +364,7 @@ describe("聊天稽核：速率", () => {
 });
 
 describe("聊天稽核：併發 opened", () => {
-  it.fails("兩個 actor 同時 opened：只有先離開臨界區的成功，另一個 409 且不洩露是誰", async () => {
+  it("兩個 actor 同時 opened：只有先離開臨界區的成功，另一個 409 且不洩露是誰", async () => {
     const ctl = createCtl();
     app = await boot(ctl.gate);
     const pending: Array<Promise<unknown>> = [];
@@ -404,7 +404,7 @@ describe("聊天稽核：併發 opened", () => {
 });
 
 describe("聊天稽核：併發關閉", () => {
-  it.fails("closed 與 message_sent 併發：先提交 closed 之後不會留下 message_sent", async () => {
+  it("closed 與 message_sent 併發：先提交 closed 之後不會留下 message_sent", async () => {
     const ctl = createCtl();
     app = await boot(ctl.gate);
     const pending: Array<Promise<unknown>> = [];
@@ -446,7 +446,7 @@ describe("聊天稽核：併發關閉", () => {
 });
 
 describe("聊天稽核：測試閘門", () => {
-  it.fails("生產環境拒絕聊天稽核測試閘門", async () => {
+  it("生產環境拒絕聊天稽核測試閘門", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const result = await buildApp({
       databaseUrl: requireDatabaseUrl(),
