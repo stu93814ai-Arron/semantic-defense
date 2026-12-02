@@ -205,7 +205,7 @@ describe("意圖建議：結構、說明文字、定位資訊", () => {
 });
 
 describe("說明文字資安條件 C1–C4", () => {
-  it.fails("C1：隱形字元拆開網域、IPv4、email 應整份拒收", async () => {
+  it("C1：隱形字元拆開網域、IPv4、email 應整份拒收", async () => {
     const schema = await outputSchema();
     for (const ch of C1_SPLITTERS) {
       expectRejected(schema, [
@@ -216,7 +216,7 @@ describe("說明文字資安條件 C1–C4", () => {
     }
   });
 
-  it.fails("C2：「。」與「｡」當點用應拒收", async () => {
+  it("C2：「。」與「｡」當點用應拒收", async () => {
     const schema = await outputSchema();
     expectRejected(schema, [
       "來源像 evil\u3002com",
@@ -234,7 +234,7 @@ describe("說明文字資安條件 C1–C4", () => {
     expect(parsed.data?.explanation).toEqual([line]);
   });
 
-  it.fails("C3：punycode 結尾應拒收", async () => {
+  it("C3：punycode 結尾應拒收", async () => {
     const schema = await outputSchema();
     expectRejected(schema, [
       "來源 example.xn--p1ai 可疑",
@@ -242,7 +242,7 @@ describe("說明文字資安條件 C1–C4", () => {
     ]);
   });
 
-  it.fails("C4：四段 1 到 10 位數字應拒收", async () => {
+  it("C4：四段 1 到 10 位數字應拒收", async () => {
     const schema = await outputSchema();
     expectRejected(schema, [
       "位址 0300.0250.0.1 可疑",
