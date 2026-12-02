@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import argon2 from "argon2";
 import net from "node:net";
 import { deliverDueAlerts, enqueueAlerts } from "../src/alert-outbox.js";
 import { parseSmtpConfig, smtpSender } from "../src/alert-smtp.js";
@@ -7,7 +8,16 @@ import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js"
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+/** 這兩筆不斷言登入。argon2id 四次雜湊在慢機器上會吃掉 5 秒上限，改成固定字串。 */
+const FAST_HASH = "test-only-fast-hash";
+const DEADLINE_MS = 200;
+beforeEach(() => {
+  vi.spyOn(argon2, "hash").mockImplementation(async () => FAST_HASH);
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  if (app) await app.close();
+});
 const NOW = Date.parse("2026-11-11T00:00:00Z");
 const lookup = async () => [{ address: "127.0.0.1", family: 4 as const }];
 
@@ -17,13 +27,17 @@ async function boot(): Promise<ControlApi> {
   return app;
 }
 
-function listenHang(greet?: Buffer): Promise<{ port: number; closed: Promise<void>; close: () => Promise<void> }> {
+function listenHang(greet?: Buffer): Promise<{ port: number; connected: Promise<void>; closed: Promise<void>; close: () => Promise<void> }> {
   return new Promise((resolve) => {
     let closed!: () => void;
+    let connected!: () => void;
     const done = new Promise<void>((ok) => { closed = ok; });
+    const up = new Promise<void>((ok) => { connected = ok; });
     const socks = new Set<net.Socket>();
     const server = net.createServer((sock) => {
       socks.add(sock);
+      sock.on("error", () => { socks.delete(sock); });
+      connected();
       if (greet) sock.write(greet);
       sock.resume();
       sock.on("close", () => { socks.delete(sock); closed(); });
@@ -32,7 +46,7 @@ function listenHang(greet?: Buffer): Promise<{ port: number; closed: Promise<voi
       const addr = server.address();
       const port = typeof addr === "object" && addr ? addr.port : 0;
       resolve({
-        port, closed: done,
+        port, connected: up, closed: done,
         close: () => new Promise((ok) => {
           for (const s of socks) s.destroy();
           server.close(() => ok());
@@ -42,8 +56,33 @@ function listenHang(greet?: Buffer): Promise<{ port: number; closed: Promise<voi
   });
 }
 
-async function closedSoon(closed: Promise<void>, slackMs: number): Promise<boolean> {
-  return Promise.race([closed.then(() => true), new Promise<boolean>((ok) => setTimeout(() => ok(false), slackMs))]);
+/**
+ * 產品的發送期限是真實 setTimeout(sendDeadlineMs)。vi.useFakeTimers 會讓 pg 查詢與 TCP 握手停住，
+ * 所以只把「恰好是期限」的那顆計時器留到 fake server 接到連線再立刻執行，不等 200ms，也不再睡一段寬限。
+ */
+async function closeAfterDeadline(run: () => Promise<unknown>, connected: Promise<void>, closed: Promise<void>): Promise<boolean> {
+  const real = globalThis.setTimeout;
+  let armed = false;
+  let placeholder: ReturnType<typeof setTimeout> | undefined;
+  const spy = vi.spyOn(globalThis, "setTimeout");
+  spy.mockImplementation(((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    if (ms === DEADLINE_MS && !armed) {
+      armed = true;
+      void connected.then(() => { real(fn as () => void, 0); });
+      placeholder = real(() => {}, 60_000);
+      return placeholder;
+    }
+    return real(fn as () => void, ms, ...(args as []));
+  }) as unknown as typeof setTimeout);
+  try {
+    await run();
+    if (!armed) throw new Error("send deadline timer was not intercepted");
+    await closed;
+    return true;
+  } finally {
+    if (placeholder) clearTimeout(placeholder);
+    spy.mockRestore();
+  }
 }
 
 describe("發送期限到期後關閉底層連線", () => {
@@ -63,10 +102,9 @@ describe("發送期限到期後關閉底層連線", () => {
       SD_ALERT_SMTP_ALLOW_PLAINTEXT: "1",
       SD_ALERT_SMTP_ALLOW_CIDRS: "127.0.0.0/8",
     })!;
-    await deliverDueAlerts(app.db, NOW, { email: smtpSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
-      sendDeadlineMs: 200, clock: () => NOW,
-    });
-    expect(await closedSoon(s.closed, 800)).toBe(true);
+    expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { email: smtpSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
+      sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
+    }), s.connected, s.closed)).toBe(true);
   }, 5_000);
 
   it("syslog：期限到後 fake server 看到 socket 關閉", async () => {
@@ -80,9 +118,8 @@ describe("發送期限到期後關閉底層連線", () => {
       SD_ALERT_SYSLOG_TRANSPORT: "tls",
       SD_ALERT_SYSLOG_ALLOW_CIDRS: "127.0.0.0/8",
     })!;
-    await deliverDueAlerts(app.db, NOW, { syslog: syslogSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
-      sendDeadlineMs: 200, clock: () => NOW,
-    });
-    expect(await closedSoon(s.closed, 800)).toBe(true);
+    expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { syslog: syslogSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
+      sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
+    }), s.connected, s.closed)).toBe(true);
   }, 5_000);
 });
