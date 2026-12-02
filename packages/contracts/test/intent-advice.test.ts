@@ -4,7 +4,7 @@ import * as main from "@semantic-defense/contracts";
 
 /**
  * 總召 12/2 14:00 裁示的意圖建議契約。
- * 模組尚未進樹時用 it.fails，缺檔會讓斷言失敗、這顆提交仍綠。實作後改回 it()。
+ * 實作後 it.fails 已改回 it()。
  */
 
 type Schema = { safeParse(v: unknown): { success: boolean; data?: Record<string, unknown> } };
@@ -219,7 +219,7 @@ describe("建議回應與 fixtures", () => {
     expect(schema.safeParse(failed).data?.model_score).toBeNull();
   });
 
-  it.fails("fixtures 涵蓋四種狀態、fake、說明 null 與 4 條、ttl null，且每筆過 schema", async () => {
+  it("fixtures 涵蓋四種狀態、fake、說明 null 與 4 條、ttl null，且每筆過 schema", async () => {
     const bag = (await load("../src/case-advice-fixtures.js")).CASE_ADVICE_FIXTURES as Record<string, Bag>;
     const schema = asSchema((await load("../src/admin-api.js")).CaseAdviceResponseSchema);
     const values = Object.values(bag);
@@ -244,7 +244,7 @@ describe("建議回應與 fixtures", () => {
     expect(b.INTENT_CLASS_LABELS).toBeDefined();
   });
 
-  it.fails("browser 匯出的 fixtures 與主入口同一個", async () => {
+  it("browser 匯出的 fixtures 與主入口同一個", async () => {
     const b = browser as unknown as Bag;
     const m = main as unknown as Bag;
     expect(b.CASE_ADVICE_FIXTURES).toBe(m.CASE_ADVICE_FIXTURES);
