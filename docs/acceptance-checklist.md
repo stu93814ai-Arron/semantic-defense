@@ -107,7 +107,7 @@
 
 | 狀態 | 項目 | 依據 |
 | --- | --- | --- |
-| **S0 已寫入** | O2 輸出契約、O5 不加 SNI／憑證、tcp_hs 延到第 5 階段、第 3 階段按準則收案 | 上列兩份決策檔 |
+| **S0 已寫入** | O2 輸出契約；O5 改記為可選欄位、有就用、沒有不影響（使用者 12/2 14:57；最小形狀待總召裁示，本片不加欄位，SI6.2 維持原樣）；tcp_hs 延到第 5 階段；第 3 階段按準則收案 | 上列兩份決策檔 |
 | **S1 契約** | `IntentModelOutputSchema`、`CaseAdviceSchema`、`CaseAdviceResponseSchema`（`rule_score` 與 `model_score` 並列、唯讀 `thresholds` 快照）、`INTENT_CLASS_LABELS`、`CASE_ADVICE_FIXTURES`；路徑 `ADMIN_API_PATHS.caseAdvice` | `packages/contracts/src/intent-advice.ts`、`admin-api.ts`；測試 `packages/contracts/test/intent-advice.test.ts` |
 | **本片不做** | 假模型啟動閘與全畫面「假模型」徽章（只允許 `NODE_ENV` 為 `test` 或 `development`，14:02 取代 14:00）、API 路由、DB migration、console、合併分數 | O2 決策「同日其他裁示」 |
 
