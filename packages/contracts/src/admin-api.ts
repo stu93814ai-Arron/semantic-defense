@@ -118,3 +118,10 @@ export const CaseAdviceResponseSchema = CaseAdviceSchema.extend({
   thresholds: ThresholdsSchema,
 });
 export type CaseAdviceResponse = z.infer<typeof CaseAdviceResponseSchema>;
+
+/**
+ * GET /api/audit 列表筆數（A 組領航員裁示）。省略 limit 用預設；大於上限夾到上限；小於 1 夾到 1。
+ * 總召 12/2 14:02 裁示：S1b 之前只加筆數上限，完整分頁留到第 9 階段。
+ */
+export const AUDIT_LIST_DEFAULT_LIMIT = 200;
+export const AUDIT_LIST_MAX_LIMIT = 1000;

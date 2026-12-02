@@ -7,7 +7,7 @@ import { cookieHeader } from "./helpers/session.js";
  * GET /api/audit 筆數上限（總召 12/2 14:02 裁示：完整分頁留到第 9 階段）。
  * 省略 limit 預設 200；大於 1000 夾到 1000；小於 1 夾到 1。
  * 非十進位整數字串回 400。最新＝id 倒序取 N+1，SQL LIMIT；回應仍依 id 升序。
- * 截斷只放標頭，body 維持 { items }。新行為用 it.fails 釘住，不使用 TEST_ONLY_RED_OK。
+ * 截斷只放標頭，body 維持 { items }。實作後 it.fails 已改回 it()。
  */
 
 const NOW = Date.parse("2026-12-02T06:02:00Z");
@@ -126,8 +126,8 @@ describe("GET /api/audit 筆數上限：權限與預設", () => {
     expect((await getAudit("/api/audit?limit=abc", op)).statusCode).toBe(403);
   });
 
-  // 實作前 it.fails：省略 limit 仍回全部，且沒有截斷標頭。
-  it.fails("省略 limit 預設 200；超過就留最新 200 筆並標 truncated", async () => {
+  // 實作後 it.fails 已改回 it()。省略 limit 取最新 200 筆，並標出有沒有截斷。
+  it("省略 limit 預設 200；超過就留最新 200 筆並標 truncated", async () => {
     await boot();
     const cookie = await adminCookie();
     await insertAudits(201);
@@ -155,8 +155,8 @@ describe("GET /api/audit 筆數上限：權限與預設", () => {
     expect(await auditCount()).toBe(201);
   });
 
-  // 實作前 it.fails：limit 大於 1000 仍把 1001 筆全部回傳。
-  it.fails("大於 1000 夾到 1000，剛好 1000 不再往下夾", async () => {
+  // 實作後 it.fails 已改回 it()。大於 1000 夾到 1000；剛好 1000 不再往下夾。
+  it("大於 1000 夾到 1000，剛好 1000 不再往下夾", async () => {
     await boot();
     const cookie = await adminCookie();
     await insertAudits(1001);
@@ -174,8 +174,8 @@ describe("GET /api/audit 筆數上限：權限與預設", () => {
 });
 
 describe("GET /api/audit 筆數上限：夾值、非法值與截斷", () => {
-  // 實作前 it.fails：0 與負數被忽略，仍回全部。
-  it.fails("0 與負數夾到 1，回最新一筆且 truncated", async () => {
+  // 實作後 it.fails 已改回 it()。0 與負數夾到 1，回最新一筆。
+  it("0 與負數夾到 1，回最新一筆且 truncated", async () => {
     await boot();
     const cookie = await adminCookie();
     await insertAudits(3);
@@ -188,8 +188,8 @@ describe("GET /api/audit 筆數上限：夾值、非法值與截斷", () => {
     await expectPage(cookie, calls, "/api/audit?limit=-01", one);
   });
 
-  // 實作前 it.fails：非法 limit 仍 200，不回請求格式錯誤。
-  it.fails("不是十進位整數字串（含空字串與重複參數）回 400，沿用請求格式錯誤", async () => {
+  // 實作後 it.fails 已改回 it()。非整數字串、空字串與重複參數回請求格式錯誤。
+  it("不是十進位整數字串（含空字串與重複參數）回 400，沿用請求格式錯誤", async () => {
     await boot();
     const cookie = await adminCookie();
     const calls = watchQueries();
@@ -205,8 +205,8 @@ describe("GET /api/audit 筆數上限：夾值、非法值與截斷", () => {
     expect(await auditCount()).toBe(0);
   });
 
-  // 實作前 it.fails：筆數剛好等於 N 時沒有 truncated 標頭。
-  it.fails("筆數剛好等於 N 時 truncated 為 false，排序仍依 id 升序", async () => {
+  // 實作後 it.fails 已改回 it()。筆數剛好等於 N 時 truncated 為 false，仍依 id 升序。
+  it("筆數剛好等於 N 時 truncated 為 false，排序仍依 id 升序", async () => {
     await boot();
     const cookie = await adminCookie();
     await insertAudits(3);
@@ -216,8 +216,8 @@ describe("GET /api/audit 筆數上限：夾值、非法值與截斷", () => {
     });
   });
 
-  // 實作前 it.fails：多 1 筆仍把最舊的也回傳，不是最新 N 筆再依 id 升序。
-  it.fails("多 1 筆時 truncated 為 true，回傳最新 N 筆且順序與現在的 id 升序一致", async () => {
+  // 實作後 it.fails 已改回 it()。多 1 筆時 truncated 為 true，回最新 N 筆並依 id 升序。
+  it("多 1 筆時 truncated 為 true，回傳最新 N 筆且順序與現在的 id 升序一致", async () => {
     await boot();
     const cookie = await adminCookie();
     await insertAudits(4);
