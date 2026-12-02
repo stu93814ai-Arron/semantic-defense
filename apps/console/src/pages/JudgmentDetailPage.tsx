@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../api";
 import { titleFor } from "../roles";
+import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
 import { isJudgmentCaseId } from "../routing/safeSegment";
 
 const UNREACHABLE_MESSAGE = "後端無法連線，請稍後再試";
@@ -13,7 +14,7 @@ const FACT_LABELS = ["來源", "目的端", "時間窗", "連線數", "間隔", 
 type View =
   | { kind: "loading" }
   | { kind: "empty" }
-  | { kind: "ok" }
+  | { kind: "ok"; advice: CaseAdvice | null }
   | { kind: "auth"; message: string }
   | { kind: "unreachable" }
   | { kind: "client"; message: string };
@@ -27,11 +28,11 @@ function clientView(error: unknown): View {
   return { kind: "client", message: truncateMessage(raw) };
 }
 
-function viewFrom(status: number, error?: unknown): View {
+function viewFrom(status: number, error?: unknown, data?: unknown): View {
   if (status === 401) return { kind: "auth", message: "未登入" };
   if (status === 403) return { kind: "auth", message: "權限不足" };
   if (status === 404) return { kind: "empty" };
-  if (status >= 200 && status < 300) return { kind: "ok" };
+  if (status >= 200 && status < 300) return { kind: "ok", advice: parseCaseAdvice(data) };
   if (status >= 400 && status < 500) return clientView(error);
   return { kind: "unreachable" };
 }
@@ -69,12 +70,86 @@ function FactsCard() {
   );
 }
 
-function AiPanel() {
+function RecommendLine({ output }: { output: AdviceOutput }) {
+  // 只呈現模型回報的 recommend_list，不由分數或門檻推導。
+  const text = output.recommendList
+    ? `建議列入待審${output.ttlHours === null ? "" : `，建議期限 ${output.ttlHours} 小時（僅供參考）`}`
+    : "不建議列入待審";
+  return <p data-testid="advice-recommend">{text}</p>;
+}
+
+function AdviceBody({ advice }: { advice: CaseAdvice }) {
+  const out = advice.output;
   return (
-    <section className="card case-detail__ai" data-testid="case-ai">
+    <>
+      <div className="advice-scores">
+        <p data-testid="score-rule">
+          規則分數 <b>{advice.ruleScore}</b>
+        </p>
+        {out ? (
+          <p data-testid="score-model">
+            模型分數 <b>{out.modelScore}</b>
+          </p>
+        ) : null}
+      </div>
+      {out ? (
+        <>
+          <p>
+            意圖分類 <span data-testid="advice-intent">{INTENT_LABELS[out.intentClass]}</span>
+          </p>
+          <RecommendLine output={out} />
+          {out.explanation ? (
+            <ul aria-label="白話說明">
+              {out.explanation.map((line, i) => (
+                <li key={i} data-testid="advice-reason">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p data-testid="advice-note">僅為建議：AI 不會自行封鎖或核准，需由人員確認。</p>
+        </>
+      ) : (
+        <p>AI 尚無結果；本案只使用規則分數。</p>
+      )}
+    </>
+  );
+}
+
+function AiPanel({ advice }: { advice: CaseAdvice | null }) {
+  if (advice) {
+    return (
+      <section
+        className="card case-detail__ai"
+        data-testid="case-ai"
+        data-state={advice.output ? "ready" : "no-result"}
+      >
+        <h2>
+          AI 分析
+          {advice.model?.kind === "fake" ? <span className="badge-fake"> 假模型</span> : null}
+        </h2>
+        <AdviceBody advice={advice} />
+      </section>
+    );
+  }
+  return (
+    <section className="card case-detail__ai" data-testid="case-ai" data-state="placeholder">
       <h2>AI 分析</h2>
       <p>AI 尚未啟用</p>
     </section>
+  );
+}
+
+function eyebrowFor(caseId: string | undefined, advice: CaseAdvice | null): string {
+  if (!caseId || !isJudgmentCaseId(caseId)) return "待判斷";
+  return advice ? `封鎖 / 待審佇列 / ${caseId}` : `待判斷 / ${caseId}`;
+}
+
+function FakeModelBanner() {
+  return (
+    <p className="banner-fake" data-testid="fake-model-banner">
+      假模型：本頁的 AI 內容來自測試用假模型，不代表真實判斷。
+    </p>
   );
 }
 
@@ -91,7 +166,7 @@ export function JudgmentDetailPage() {
     setView({ kind: "loading" });
     void apiGet(caseApiPath(caseId))
       .then((r) => {
-        if (!cancelled) setView(viewFrom(r.status, r.error));
+        if (!cancelled) setView(viewFrom(r.status, r.error, r.data));
       })
       .catch(() => {
         if (!cancelled) setView({ kind: "unreachable" });
@@ -101,16 +176,18 @@ export function JudgmentDetailPage() {
     };
   }, [caseId]);
 
-  const eyebrow = caseId && isJudgmentCaseId(caseId) ? `待判斷 / ${caseId}` : "待判斷";
+  const advice = view.kind === "ok" ? view.advice : null;
+  const eyebrow = eyebrowFor(caseId, advice);
 
   return (
-    <main className="case-detail">
+    <main className="case-detail" data-model-kind={advice?.model?.kind}>
       <p className="eyebrow">{eyebrow}</p>
       <h1>{titleFor("/judgments/:id")}</h1>
+      {advice?.model?.kind === "fake" ? <FakeModelBanner /> : null}
       <StatusBanner view={view} />
       <div className="case-detail__row">
         <FactsCard />
-        <AiPanel />
+        <AiPanel advice={advice} />
       </div>
     </main>
   );

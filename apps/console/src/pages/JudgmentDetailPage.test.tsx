@@ -3,13 +3,19 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { titleFor } from "../roles";
 import { isJudgmentCaseId } from "../routing/safeSegment";
+import { MODEL_FIXTURE, nonOkFixture, responseFixture } from "../judgments/caseAdvice.fixture";
 import { JudgmentDetailPage } from "./JudgmentDetailPage";
 
 vi.mock("../api", () => ({
   apiGet: vi.fn(),
 }));
 
+vi.mock("../review/reviewSource", () => ({
+  reviewSource: { approve: vi.fn(), reject: vi.fn() },
+}));
+
 import { apiGet } from "../api";
+import { reviewSource } from "../review/reviewSource";
 
 const mockedGet = vi.mocked(apiGet);
 
@@ -255,5 +261,133 @@ describe("JudgmentDetailPage 2xx 不顯示判決或狀態", () => {
     expect(mainChildFingerprint()).toEqual(["P:eyebrow", "H1:", "DIV:case-detail__row"]);
     expect(mainChildFingerprint()).toEqual(emptyFingerprint);
     expect(settledMainHtml()).toBe(emptyText);
+  });
+});
+
+function stubAdvice(raw: unknown = responseFixture()): void {
+  mockedGet.mockResolvedValue({ status: 200, data: raw });
+}
+
+const pageText = () => (document.querySelector("main.case-detail") as HTMLElement).textContent ?? "";
+
+async function renderAdvice(raw: unknown = responseFixture(), path = "/judgments/case-fixture-1"): Promise<HTMLElement> {
+  stubAdvice(raw);
+  renderPage(path);
+  const ai = await screen.findByTestId("case-ai");
+  await waitFor(() => expect(ai.getAttribute("data-state")).not.toBe("placeholder"));
+  return ai;
+}
+
+describe("JudgmentDetailPage F1 規則分數與模型建議（O2，僅建議）", () => {
+  it("規則分數與模型分數並列、不合併；顯示意圖分類、建議、說明與「僅為建議」", async () => {
+    const ai = await renderAdvice();
+    expect(ai.getAttribute("data-state")).toBe("ready");
+    const rule = screen.getByTestId("score-rule");
+    const model = screen.getByTestId("score-model");
+    expect(rule.textContent).toContain("規則分數");
+    expect(rule.textContent).toContain("0.87");
+    expect(model.textContent).toContain("模型分數");
+    expect(model.textContent).toContain("0.64");
+    expect(rule.parentElement).toBe(model.parentElement);
+    expect(pageText()).not.toMatch(/信心/);
+    expect(screen.getByTestId("advice-intent").textContent).toBe("連接埠掃描");
+    expect(screen.getByTestId("advice-recommend").textContent).toMatch(/建議列入待審/);
+    expect(screen.getByTestId("advice-recommend").textContent).toMatch(/12 小時/);
+    expect(screen.getAllByTestId("advice-reason").map((e) => e.textContent)).toEqual([
+      "explanation-one-fixture",
+      "explanation-two-fixture",
+    ]);
+    expect(screen.getByTestId("advice-note").textContent).toMatch(/僅為建議/);
+  });
+
+  it("任何狀態都不出現「AI 自動」字樣", async () => {
+    for (const raw of [responseFixture(), nonOkFixture("timeout"), nonOkFixture("invalid"), nonOkFixture("unavailable")]) {
+      cleanup();
+      await renderAdvice(raw);
+      expect(document.body.textContent).not.toMatch(/AI 自動/);
+    }
+  });
+
+  it("model.kind=fake：整個建議區（頁面層級與 AI 卡）都標示「假模型」；非 fake 不標示", async () => {
+    await renderAdvice();
+    const main = document.querySelector("main.case-detail") as HTMLElement;
+    expect(main.getAttribute("data-model-kind")).toBe("fake");
+    const pageBadge = screen.getByTestId("fake-model-banner");
+    expect(pageBadge.textContent).toMatch(/假模型/);
+    expect(screen.getByTestId("case-ai").contains(pageBadge)).toBe(false);
+    expect(main.contains(pageBadge)).toBe(true);
+    expect(screen.getByTestId("case-ai").textContent).toMatch(/假模型/);
+    cleanup();
+    await renderAdvice(nonOkFixture("timeout"));
+    expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
+    expect(screen.getByTestId("case-ai").textContent).toMatch(/假模型/);
+    cleanup();
+    await renderAdvice(responseFixture({}, { model: { ...MODEL_FIXTURE, kind: "local" } }));
+    expect(screen.queryByTestId("fake-model-banner")).toBeNull();
+    expect(pageText()).not.toMatch(/假模型/);
+  });
+
+  it.each(["timeout", "invalid", "unavailable"] as const)("狀態 %s：只顯示規則分數與「尚無結果」，不顯示模型內容", async (status) => {
+    const ai = await renderAdvice(nonOkFixture(status));
+    expect(ai.getAttribute("data-state")).toBe("no-result");
+    expect(screen.getByTestId("score-rule").textContent).toContain("0.87");
+    expect(screen.queryByTestId("score-model")).toBeNull();
+    expect(screen.queryByTestId("advice-intent")).toBeNull();
+    expect(screen.queryByTestId("advice-recommend")).toBeNull();
+    expect(screen.queryByTestId("advice-reason")).toBeNull();
+    expect(ai.textContent).toMatch(/尚無結果/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("模型輸出畸形（例如分數越界）整份作廢，只顯示規則分數", async () => {
+    const ai = await renderAdvice(responseFixture({}, {}, { model_score: 3 }));
+    expect(ai.getAttribute("data-state")).toBe("no-result");
+    expect(screen.queryByTestId("score-model")).toBeNull();
+    expect(screen.getByTestId("score-rule").textContent).toContain("0.87");
+  });
+
+});
+
+describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => {
+  it("建議列入為 false：顯示不建議、不顯示期限；說明為 null 不渲染說明；前端不推導（高分也一樣）", async () => {
+    await renderAdvice(responseFixture({}, {}, { recommend_list: false, suggested_ttl_hours: null, explanation: null, model_score: 0.99 }));
+    expect(screen.getByTestId("advice-recommend").textContent).toMatch(/不建議列入待審/);
+    expect(screen.getByTestId("advice-recommend").textContent).not.toMatch(/小時/);
+    expect(screen.queryByTestId("advice-reason")).toBeNull();
+    expect(screen.getByTestId("score-model").textContent).toContain("0.99");
+  });
+
+  it("麵包屑依設計稿為「封鎖 / 待審佇列 / 案件編號」，網址與查詢路徑不變", async () => {
+    await renderAdvice();
+    expect(document.querySelector(".eyebrow")?.textContent).toBe("封鎖 / 待審佇列 / case-fixture-1");
+    expect(mockedGet).toHaveBeenCalledWith("/api/judgments/case-fixture-1");
+  });
+
+  it("沒有規則分數（未知欄位）維持占位：尚未接線、AI 尚未啟用", async () => {
+    stubAdvice({ advice: { status: "ok" } });
+    renderPage();
+    await waitFor(() => expect(mockedGet).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+    expect(screen.getByTestId("case-ai").getAttribute("data-state")).toBe("placeholder");
+    expect(screen.getByTestId("case-ai").textContent).toMatch(/AI 尚未啟用/);
+    expect(screen.queryByTestId("fake-model-banner")).toBeNull();
+  });
+
+  it("後端文字以純文字呈現（含 HTML 字串不產生元素）", async () => {
+    await renderAdvice(responseFixture({}, {}, { explanation: ["<b>x</b>"] }));
+    expect(screen.getByTestId("advice-reason").textContent).toBe("<b>x</b>");
+    expect(screen.getByTestId("advice-reason").querySelector("*")).toBeNull();
+  });
+
+  it("只有建議權：載入頁面不送核准、駁回或任何寫入請求，也沒有操作按鈕", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await renderAdvice();
+    expect(mockedGet.mock.calls.every((c) => String(c[0]).startsWith("/api/judgments/"))).toBe(true);
+    expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
+    expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
+    const writes = fetchSpy.mock.calls.filter((c) => String((c[1] as RequestInit | undefined)?.method ?? "GET") !== "GET");
+    expect(writes).toHaveLength(0);
+    expect(screen.queryByRole("button")).toBeNull();
+    fetchSpy.mockRestore();
   });
 });
