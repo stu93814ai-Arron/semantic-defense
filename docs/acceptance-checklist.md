@@ -34,10 +34,12 @@
 
 ---
 
-## 第 3 階段（監看：新契約／中繼資料／判定／黑白名單）— **進行中**
+## 第 3 階段（監看：新契約／中繼資料／判定／黑白名單）— **按準則收案**
 
 規格來源：`PLAN-ADDENDUM-MONITOR.md` §3 契約、§7a 路由表、§8「第 3 階段驗收」（優先於 PLAN.md 原第 3 階段「應用接入」）。  
 `/mode` 屬第 5 階段，本階段不測。
+
+**總召 2026-12-02 14:00 裁示：第 3 階段按準則收案。** 下表保留各列原先的測試狀態，不把尚未補上的列改記為已測。收案之後仍未做的 **(d) 三向交握佐證**，與「生產預設改 on」，列為**上線前提**，另外追蹤，不擋第 4 階段 4a。真資料 E2E 放待辦。生產自動上榜在 tcp_hs 於第 5 階段（EDL＋模式切換）與第一次實測一起決定之前維持關閉（見 `docs/decisions/2026-12-02-o5-sni-and-cert.md`）。
 
 | 狀態 | 準則 | 來源 | 測試位置 |
 | --- | --- | --- | --- |
@@ -80,7 +82,9 @@
 | **已測（E2E）** | 讀取失敗顯示 `auto-list-read-error` | 同上 |
 | **console 不可測** | 寫入留下稽核 | HTTP 契約 `AutoListSettingSchema` 只有 `{enabled}`，回應與畫面都沒有稽核欄。`settings.auto_list.update`／`settings.auto_list.update_blocked` 在 control-api（`auto-list-settings.ts`），已由 `apps/control-api/test/auto-list-setting.test.ts` 斷言。 |
 
-### 第 3 階段未決（阻擋補紅燈，須總召裁示）
+### 第 3 階段未決（不擋 2026-12-02 收案）
+
+總召 14:00 裁示之後，下列項目不再阻擋第 3 階段收案，也不擋 4a。(d) 與生產預設改 on 見上方上線前提，不在這裡重開。
 
 1. 黑名單待審／已上榜／撤回、白名單 CRUD、自動上榜門檻調整的 **管理面 HTTP 路徑與本文契約**（附錄只列頁面路由 §7a）。
 2. E2E 如何取得非空待審／已上榜種子（測試專用種子 API？固定 fixture 帳號？），以便補核准／退回／篩選／撤回／「白名單擋核准」E2E。
@@ -94,6 +98,18 @@
 | 狀態 | 項目 | 依據／位置 |
 | --- | --- | --- |
 | **已測** | `/dashboard` 僅 operator 可見標題「儀表板」；platform_admin／app_owner 直接進入為無權限 | console v2 `roles.ts` @7d0739a；`apps/console/e2e/roles-pages.spec.ts`（不列入 `OPERATOR_ROUTES`，以免空狀態規格誤紅） |
+
+---
+
+## 監看第 4 階段 4a（意圖建議契約）— **S0／S1**
+
+總召 2026-12-02 14:00 與 14:02 裁示。決策：`docs/decisions/2026-12-02-o2-intent-advice-contract.md`、`docs/decisions/2026-12-02-o5-sni-and-cert.md`。不改 `PLAN.md` 階段順序。下面「流量平面：gateway-adapter／入口」仍是原入口階段的待辦，不是 4a。
+
+| 狀態 | 項目 | 依據 |
+| --- | --- | --- |
+| **S0 已寫入** | O2 輸出契約、O5 不加 SNI／憑證、tcp_hs 延到第 5 階段、第 3 階段按準則收案 | 上列兩份決策檔 |
+| **S1 契約** | `IntentModelOutputSchema`、`CaseAdviceSchema`、`CaseAdviceResponseSchema`（`rule_score` 與 `model_score` 並列、唯讀 `thresholds` 快照）、`INTENT_CLASS_LABELS`、`CASE_ADVICE_FIXTURES`；路徑 `ADMIN_API_PATHS.caseAdvice` | `packages/contracts/src/intent-advice.ts`、`admin-api.ts`；測試 `packages/contracts/test/intent-advice.test.ts` |
+| **本片不做** | 假模型啟動閘與全畫面「假模型」徽章（只允許 `NODE_ENV` 為 `test` 或 `development`，14:02 取代 14:00）、API 路由、DB migration、console、合併分數 | O2 決策「同日其他裁示」 |
 
 ---
 ## 第 4 階段（流量平面：gateway-adapter／入口）— 待辦（尚無自動測試）
