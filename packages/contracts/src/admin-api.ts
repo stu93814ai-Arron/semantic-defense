@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AllowlistEntrySchema } from "./allowlist-entry.js";
 import { BlocklistEntrySchema, type BlocklistEntry } from "./blocklist-entry.js";
 import { AUTO_THRESHOLD, CASE_THRESHOLD } from "./flow-verdict.js";
+import { CaseAdviceSchema } from "./intent-advice.js";
 import { assertAllowlistCidr, assertIpOrCidr, isHostPrefix } from "./ip-cidr.js";
 import { Reason, Rfc3339 } from "./primitives.js";
 
@@ -20,6 +21,7 @@ export const ADMIN_API_PATHS = Object.freeze({
   blacklistPendingReject: "/api/blacklist/pending/:caseId/reject",
   whitelist: "/api/whitelist",
   whitelistEntry: "/api/whitelist/:entryId",
+  caseAdvice: "/api/cases/:caseId/advice",
 } as const);
 
 /**
@@ -106,3 +108,13 @@ export const AllowlistUpdateSchema = z.strictObject({ reason: Reason, expires_at
 export type AllowlistUpdate = z.infer<typeof AllowlistUpdateSchema>;
 
 export const AllowlistListSchema = z.strictObject({ items: z.array(AllowlistEntrySchema) });
+
+/**
+ * 案件建議回應（GET caseAdvice）。rule_score 與 model_score 並列；thresholds 是唯讀快照。
+ * 不設合併分數（總召 2026-12-02 裁示，O1／O2）。
+ */
+export const CaseAdviceResponseSchema = CaseAdviceSchema.extend({
+  rule_score: Unit,
+  thresholds: ThresholdsSchema,
+});
+export type CaseAdviceResponse = z.infer<typeof CaseAdviceResponseSchema>;

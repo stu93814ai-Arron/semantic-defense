@@ -43,7 +43,8 @@ describe("contracts ./browser 入口（瀏覽器安全）", () => {
 
   const EXPORTS = [
     "ADMIN_API_PATHS", "AllowlistCreateSchema", "AllowlistEntrySchema", "AllowlistListSchema", "AllowlistUpdateSchema",
-    "AutoListSettingSchema", "BlocklistEntrySchema", "BlocklistListSchema", "PendingCandidateListSchema",
+    "AutoListSettingSchema", "BlocklistEntrySchema", "BlocklistListSchema", "CaseAdviceResponseSchema",
+    "INTENT_CLASS_LABELS", "PendingCandidateListSchema",
     "PendingCandidateSchema", "THRESHOLD_BOUNDS", "ThresholdsSchema", "assertAllowlistCidr", "assertIpOrCidr",
     "isHostPrefix", "parseCidr", "thresholdsViolation",
   ] as const;

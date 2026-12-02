@@ -22,6 +22,7 @@ describe("管理面 HTTP 契約：路徑常數", () => {
       blacklistPendingReject: "/api/blacklist/pending/:caseId/reject",
       whitelist: "/api/whitelist",
       whitelistEntry: "/api/whitelist/:entryId",
+      caseAdvice: "/api/cases/:caseId/advice",
     });
     expect(Object.isFrozen(ADMIN_API_PATHS)).toBe(true);
   });
