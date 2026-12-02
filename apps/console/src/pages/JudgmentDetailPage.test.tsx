@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -308,23 +311,12 @@ describe("JudgmentDetailPage F1 規則分數與模型建議（O2，僅建議）"
     }
   });
 
-  it("model.kind=fake：整個建議區（頁面層級與 AI 卡）都標示「假模型」；非 fake 不標示", async () => {
-    await renderAdvice();
-    const main = document.querySelector("main.case-detail") as HTMLElement;
-    expect(main.getAttribute("data-model-kind")).toBe("fake");
-    const pageBadge = screen.getByTestId("fake-model-banner");
-    expect(pageBadge.textContent).toMatch(/假模型/);
-    expect(screen.getByTestId("case-ai").contains(pageBadge)).toBe(false);
-    expect(main.contains(pageBadge)).toBe(true);
-    expect(screen.getByTestId("case-ai").textContent).toMatch(/假模型/);
-    cleanup();
-    await renderAdvice(nonOkFixture("timeout"));
-    expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
-    expect(screen.getByTestId("case-ai").textContent).toMatch(/假模型/);
-    cleanup();
+  it("model.kind 非 fake 時不標示「假模型」", async () => {
     await renderAdvice(responseFixture({}, { model: { ...MODEL_FIXTURE, kind: "local" } }));
     expect(screen.queryByTestId("fake-model-banner")).toBeNull();
+    expect(screen.queryByTestId("fake-model-badge")).toBeNull();
     expect(pageText()).not.toMatch(/假模型/);
+    expect((document.querySelector("main.case-detail") as HTMLElement).getAttribute("data-model-kind")).toBe("local");
   });
 
   it.each(["timeout", "invalid", "unavailable"] as const)("狀態 %s：只顯示規則分數與「尚無結果」，不顯示模型內容", async (status) => {
@@ -380,15 +372,13 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
   });
 
   it("只有建議權：載入頁面不送核准、駁回或任何寫入請求，也沒有操作按鈕", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
     await renderAdvice();
-    expect(mockedGet.mock.calls.every((c) => String(c[0]).startsWith("/api/judgments/"))).toBe(true);
+    // ../api 被完整 mock，只匯出 apiGet；頁面不會碰到真實 fetch，先前對 globalThis.fetch 的 spy 是空轉。
+    expect(mockedGet).toHaveBeenCalled();
+    expect(mockedGet.mock.calls.every((c) => c.length === 1 && String(c[0]).startsWith("/api/judgments/"))).toBe(true);
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
-    const writes = fetchSpy.mock.calls.filter((c) => String((c[1] as RequestInit | undefined)?.method ?? "GET") !== "GET");
-    expect(writes).toHaveLength(0);
     expect(screen.queryByRole("button")).toBeNull();
-    fetchSpy.mockRestore();
   });
 });
 
@@ -422,5 +412,65 @@ describe("JudgmentDetailPage 逾時與衝突：fail-closed，只顯示錯誤並�
       await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
       expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
     }
+  });
+});
+
+function cssRule(css: string, re: RegExp, label: string): string {
+  const m = css.match(re);
+  if (!m) throw new Error(`missing CSS rule for ${label}`);
+  return m[0];
+}
+
+function isConcealed(el: HTMLElement): boolean {
+  return Boolean(
+    el.hidden ||
+      el.getAttribute("hidden") !== null ||
+      el.getAttribute("aria-hidden") === "true" ||
+      el.closest("[hidden]") ||
+      el.closest('[aria-hidden="true"]') ||
+      el.style.display === "none" ||
+      el.style.visibility === "hidden",
+  );
+}
+
+describe("JudgmentDetailPage 假模型標示不可隱藏（F1 審查 B1）", () => {
+  it.each(["ok", "timeout", "invalid", "unavailable"] as const)(
+    "kind=fake 且 status=%s：橫幅與徽章可見、無 hidden／aria-hidden、無關閉按鈕",
+    async (status) => {
+      const raw = status === "ok" ? responseFixture() : nonOkFixture(status);
+      await renderAdvice(raw);
+      const main = document.querySelector("main.case-detail") as HTMLElement;
+      expect(main.getAttribute("data-model-kind")).toBe("fake");
+      const banner = screen.getByTestId("fake-model-banner");
+      const badge = screen.getByTestId("fake-model-badge");
+      expect(banner.getAttribute("role")).toBe("status");
+      expect(banner.textContent).toMatch(/假模型/);
+      expect(badge.textContent).toMatch(/假模型/);
+      expect(main.contains(banner)).toBe(true);
+      expect(screen.getByTestId("case-ai").contains(banner)).toBe(false);
+      expect(screen.getByTestId("case-ai").contains(badge)).toBe(true);
+      expect(isConcealed(banner)).toBe(false);
+      expect(isConcealed(badge)).toBe(false);
+      expect(banner.querySelector("button")).toBeNull();
+      expect(badge.querySelector("button")).toBeNull();
+    },
+  );
+
+  it("output 畸形作廢時，合法 kind=fake 仍顯示橫幅與徽章", async () => {
+    await renderAdvice(responseFixture({}, {}, { model_score: 3 }));
+    expect(screen.getByTestId("fake-model-banner").textContent).toMatch(/假模型/);
+    expect(screen.getByTestId("fake-model-badge").textContent).toMatch(/假模型/);
+    expect(screen.getByTestId("case-ai").getAttribute("data-state")).toBe("no-result");
+  });
+
+  it("base.css 的 .banner-fake／.badge-fake 不含隱藏規則", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles/base.css"), "utf8");
+    const hide = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0|\bclip\b|position\s*:\s*absolute/;
+    expect(cssRule(css, /\.banner-fake\s*\{[^}]*\}/, ".banner-fake")).not.toMatch(hide);
+    expect(cssRule(css, /\.badge-fake\s*\{[^}]*\}/, ".badge-fake")).not.toMatch(hide);
+  });
+
+  it("JudgmentDetailPage 不接受 props，無法從外部關掉標示", () => {
+    expect(JudgmentDetailPage.length).toBe(0);
   });
 });

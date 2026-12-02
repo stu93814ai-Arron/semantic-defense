@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../api";
 import { titleFor } from "../roles";
+import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
 import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
 import { isJudgmentCaseId } from "../routing/safeSegment";
 
@@ -135,7 +136,7 @@ function AiPanel({ advice }: { advice: CaseAdvice | null }) {
       >
         <h2>
           AI 分析
-          {advice.model?.kind === "fake" ? <span className="badge-fake"> 假模型</span> : null}
+          {advice.model?.kind === "fake" ? <FakeModelBadge /> : null}
         </h2>
         <AdviceBody advice={advice} />
       </section>
@@ -152,14 +153,6 @@ function AiPanel({ advice }: { advice: CaseAdvice | null }) {
 function eyebrowFor(caseId: string | undefined, advice: CaseAdvice | null): string {
   if (!caseId || !isJudgmentCaseId(caseId)) return "待判斷";
   return advice ? `封鎖 / 待審佇列 / ${caseId}` : `待判斷 / ${caseId}`;
-}
-
-function FakeModelBanner() {
-  return (
-    <p className="banner-fake" data-testid="fake-model-banner">
-      假模型：本頁的 AI 內容來自測試用假模型，不代表真實判斷。
-    </p>
-  );
 }
 
 export function JudgmentDetailPage() {
