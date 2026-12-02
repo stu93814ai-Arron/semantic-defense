@@ -3,7 +3,8 @@ import { Rfc3339 } from "./primitives.js";
 
 /**
  * 意圖建議契約（總召 2026-12-02 14:00 裁示）。
- * 模型回傳不受信。說明文字不合就整份作廢、不清洗；URL／IP 只在 NFKC 副本上偵測，儲存仍須為 NFC。
+ * 模型回傳不受信。說明文字不合就整份作廢、不清洗；URL／IP 只在偵測副本上判斷，儲存仍須為 NFC。
+ * 偵測副本是 NFKC 加小寫，並把「。」與「｡」換成「.」。Cc／Cf／Zl／Zp 與 Default_Ignorable 整行拒收。
  * 「12:30:45」會被寬鬆 IPv6 冒號規則整份作廢，這是安全方向。
  */
 
@@ -26,7 +27,7 @@ export const CASE_ADVICE_ERROR_CODES = ["timeout", "invalid", "unavailable"] as 
 const Unit = z.number().finite().min(0).max(1);
 const IntentClass = z.enum(INTENT_CLASSES);
 const Ttl = z.number().int().min(1).max(24);
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
 const HAN = /\p{Script=Han}/u;
 const SCHEME = /[a-z][a-z0-9+.-]{0,31}:\/\//;
 
@@ -59,7 +60,7 @@ function hasScheme(s: string): boolean {
 function readGroup(s: string, i: number): number {
   let n = 0;
   let at = i;
-  while (at < s.length && isDigit(s.charAt(at)) && n < 3) {
+  while (at < s.length && isDigit(s.charAt(at)) && n < 10) {
     at += 1;
     n += 1;
   }
@@ -80,7 +81,7 @@ function readQuad(s: string, i: number): number {
   return at;
 }
 
-/** 四段數字（不要求 0–255）。全形數字與全形句點已在 NFKC 副本折成 ASCII。 */
+/** 四段數字，每段 1–10 位（不要求 0–255）。全形數字在偵測副本已折成 ASCII。 */
 function hasQuad(s: string): boolean {
   for (let i = 0; i < s.length; i += 1) {
     if (!isDigit(s.charAt(i))) continue;
@@ -135,6 +136,7 @@ function labelOk(label: string, tld: boolean): boolean {
 }
 
 function tldOk(label: string): boolean {
+  if (label.startsWith("xn--") && label.length > 4) return true;
   if (label.length < 2 || label.length > 24) return false;
   for (const c of label) if (!isAlpha(c)) return false;
   return true;
@@ -199,13 +201,18 @@ function locator(s: string): boolean {
   return scheme || quad || v6 || domain || email;
 }
 
+/** 只供偵測。不改儲存原文。NFKC 後「｡」已是「。」，兩個都換成「.」。 */
+function forDetection(s: string): string {
+  return s.normalize("NFKC").toLowerCase().replaceAll("\u3002", ".").replaceAll("\uFF61", ".");
+}
+
 function lineOk(s: string): boolean {
   if (loneSurrogate(s) || INVISIBLE.test(s)) return false;
   if (s.normalize("NFC") !== s) return false;
   const points = [...s];
   if (points.length < 1 || points.length > 120) return false;
   if (!points.some((ch) => HAN.test(ch))) return false;
-  return !locator(s.normalize("NFKC").toLowerCase());
+  return !locator(forDetection(s));
 }
 
 const Line = z.string().refine(lineOk, { message: "explanation_rejected" });
