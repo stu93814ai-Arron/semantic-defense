@@ -24,6 +24,35 @@ function asSchema(value: unknown): Schema {
   return value as Schema;
 }
 
+async function outputSchema(): Promise<Schema> {
+  return asSchema((await load("../src/intent-advice.js")).IntentModelOutputSchema);
+}
+
+function expectRejected(schema: Schema, lines: readonly string[]): void {
+  for (const line of lines) {
+    expect(schema.safeParse({ ...GOOD, explanation: [line] }).success, line).toBe(false);
+  }
+}
+
+function variationSelectors(): string[] {
+  const out: string[] = [];
+  for (let cp = 0xfe00; cp <= 0xfe0f; cp += 1) out.push(String.fromCodePoint(cp));
+  return out;
+}
+
+/** 資安條件 C1：這些字元目前能拆開網域、IPv4、email。 */
+const C1_SPLITTERS = [
+  "\u034F",
+  ...variationSelectors(),
+  "\u{E0100}",
+  "\u115F",
+  "\u1160",
+  "\u3164",
+  "\uFFA0",
+  "\u180B",
+  "\u17B4",
+];
+
 const GOOD = {
   model_score: 0.4,
   intent_class: "port_scan",
@@ -172,6 +201,59 @@ describe("意圖建議：結構、說明文字、定位資訊", () => {
     for (const line of good) {
       expect(schema.safeParse({ ...GOOD, explanation: [line] }).success, line).toBe(true);
     }
+  });
+});
+
+describe("說明文字資安條件 C1–C4", () => {
+  it.fails("C1：隱形字元拆開網域、IPv4、email 應整份拒收", async () => {
+    const schema = await outputSchema();
+    for (const ch of C1_SPLITTERS) {
+      expectRejected(schema, [
+        `來源 evil${ch}.com 可疑`,
+        `位址 203${ch}.0.113.10 可疑`,
+        `回報 user@evil${ch}.com 一事`,
+      ]);
+    }
+  });
+
+  it.fails("C2：「。」與「｡」當點用應拒收", async () => {
+    const schema = await outputSchema();
+    expectRejected(schema, [
+      "來源像 evil\u3002com",
+      "位址 192\u3002168\u30021\u30021 可疑",
+      "來源像 evil\uFF61com",
+      "位址 192\uFF61168\uFF611\uFF611 可疑",
+    ]);
+  });
+
+  it("C2：句尾「。」不誤擋，儲存原文不變", async () => {
+    const schema = await outputSchema();
+    const line = "來源重複探測連接埠。";
+    const parsed = schema.safeParse({ ...GOOD, explanation: [line] });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.explanation).toEqual([line]);
+  });
+
+  it.fails("C3：punycode 結尾應拒收", async () => {
+    const schema = await outputSchema();
+    expectRejected(schema, [
+      "來源 example.xn--p1ai 可疑",
+      "回報 a@evil.xn--p1ai 一事",
+    ]);
+  });
+
+  it.fails("C4：四段 1 到 10 位數字應拒收", async () => {
+    const schema = await outputSchema();
+    expectRejected(schema, [
+      "位址 0300.0250.0.1 可疑",
+      "位址 9203.0.113.10 可疑",
+    ]);
+  });
+
+  it("C4：三段版本號 v1.2.3 仍通過", async () => {
+    const schema = await outputSchema();
+    const line = "版本 v1.2.3 已觀察";
+    expect(schema.safeParse({ ...GOOD, explanation: [line] }).success).toBe(true);
   });
 });
 
