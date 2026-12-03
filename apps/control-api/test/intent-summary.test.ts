@@ -11,7 +11,7 @@ import { buildApp, type ControlApi } from "./helpers/app.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * S3 摘要建構器。本提交為 test-only：行為用 it.fails 釘住，不使用 TEST_ONLY_RED_OK。
+ * S3 摘要建構器。實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
  * 規則：
  * - 選窗：該案命中裡 confidence 最大的 window_start；同分取較晚。同窗先取各列 confidence 的最大，不用 ontime。
  * - 命中歸屬：src_ip 對上案件，且 first_seen_at ∈ [created_at, resolved_at ?? expires_at)。窗起點可以早於開案。
@@ -190,7 +190,7 @@ afterAll(async () => { if (app) await app.close(); });
 beforeEach(async () => { await resetDb(); });
 
 describe("選窗與命中歸屬", () => {
-  it.fails("多窗取信心最高，同分取較晚；同窗取最大 confidence，不用 ontime", async () => {
+  it("多窗取信心最高，同分取較晚；同窗取最大 confidence，不用 ontime", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const ip = "64.0.113.50";
     const w0 = T0;
@@ -221,7 +221,7 @@ describe("選窗與命中歸屬", () => {
     expect(expectSummary(await build(app.db, higher)).window_start).toBe(new Date(w1).toISOString());
   });
 
-  it.fails("舊案不吃下一案的命中；窗起點可以早於開案", async () => {
+  it("舊案不吃下一案的命中；窗起點可以早於開案", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const ip = "64.0.113.52";
     const oldId = await seedSimple(ip, T0, [hitAt(T0, 0.4, T0)], [one(ip, T0, 443)]);
@@ -237,7 +237,7 @@ describe("選窗與命中歸屬", () => {
 });
 
 describe("聚合、分布、範圍", () => {
-  it.fails("特徵沿用 judgeFlows；埠序、長度、三段加總、偶數 median、計數，且不含識別子", async () => {
+  it("特徵沿用 judgeFlows；埠序、長度、三段加總、偶數 median、計數，且不含識別子", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const summary = expectSummary(await build(app.db, await seedRich()));
     const verdict = collapsed(richRows(), summary.window_start);
@@ -269,7 +269,7 @@ describe("聚合、分布、範圍", () => {
     ]);
   });
 
-  it.fails("奇數筆 median 取正中；埠界 1023／1024／49151／49152", async () => {
+  it("奇數筆 median 取正中；埠界 1023／1024／49151／49152", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const ip = "64.0.113.60";
     const odd = expectSummary(await build(app.db, await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [
@@ -290,7 +290,7 @@ describe("聚合、分布、範圍", () => {
     expect(edge.port_ranges.well_known + edge.port_ranges.registered + edge.port_ranges.dynamic).toBe(edge.n);
   });
 
-  it.fails("src_scope 依案件 IP：全域單播為 public，其餘為 private", async () => {
+  it("src_scope 依案件 IP：全域單播為 public，其餘為 private", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const rows: { ip: string; scope: "private" | "public" }[] = [
       { ip: "10.1.2.3", scope: "private" }, { ip: "172.16.4.5", scope: "private" },
@@ -309,7 +309,7 @@ describe("聚合、分布、範圍", () => {
 });
 
 describe("固定失敗與雜湊", () => {
-  it.fails("找不到案件、沒有命中窗，回固定結果；非法 id 不查資料庫", async () => {
+  it("找不到案件、沒有命中窗，回固定結果；非法 id 不查資料庫", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const q: Queryable = { query: () => Promise.reject(new Error("should-not-query")) };
     expect(await build(q, "not-a-uuid")).toEqual({ ok: false, reason: "case_not_found" });
@@ -321,7 +321,7 @@ describe("固定失敗與雜湊", () => {
     assertClosed({ ok: false, reason: "case_not_found" }, ["not-a-uuid"]);
   });
 
-  it.fails("埠 0 或沒有流量或不存在的表 → schema_mismatch，不含輸入", async () => {
+  it("埠 0 或沒有流量或不存在的表 → schema_mismatch，不含輸入", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const ip = "64.0.113.55";
     const badId = await seedSimple(ip, T0, [hitAt(T0, 0.6, T0, { sensor: "sensor-bad", appId: "app-bad" })], [
@@ -339,7 +339,7 @@ describe("固定失敗與雜湊", () => {
     expect(await build(app.db, dropped)).toEqual({ ok: false, reason: "schema_mismatch" });
   });
 
-  it.fails("summary_sha256 為 hex64，同輸入同雜湊，鍵序不影響，不合法則固定錯誤", async () => {
+  it("summary_sha256 為 hex64，同輸入同雜湊，鍵序不影響，不合法則固定錯誤", async () => {
     const { buildMonitorCaseSummary: build, summarySha256: digest } = await api();
     const ip = "64.0.113.58";
     const summary = expectSummary(await build(app.db, await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [
@@ -364,7 +364,7 @@ describe("固定失敗與雜湊", () => {
     expect(message.includes(ip)).toBe(false);
   });
 
-  it.fails("建構器原始碼不寫日誌", () => {
+  it("建構器原始碼不寫日誌", () => {
     const src = readFileSync(fileURLToPath(new URL("../src/intent/summary.ts", import.meta.url)), "utf8");
     expect(src.includes("console")).toBe(false);
     expect(src.includes("logger")).toBe(false);
