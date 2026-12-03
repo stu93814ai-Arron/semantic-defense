@@ -11,6 +11,7 @@ import { createAuthPreHandler } from "./authz.js";
 import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
 import { registerChatAuditRoutes, type ChatAuditGate } from "./chat-audit.js";
+import type { IntentModel } from "./intent/model.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -57,6 +58,8 @@ export type BuildAppOptions = {
   beforeReady?: (app: ControlApi) => void | Promise<void>;
   /** 僅測試：聊天稽核在鎖前／鎖後暫停。NODE_ENV 不是 test 時拒絕啟動。 */
   chatAuditGate?: ChatAuditGate;
+  /** 僅測試注入意圖模型（省略＝未設定、停用）。NODE_ENV 不是 test 時傳入就拒絕啟動。 */
+  intentModel?: IntentModel;
   /** 告警推送間隔（ms）；預設 1000，0＝關閉（測試直接呼叫 deliverDueAlerts）。 */
   alertDeliverIntervalMs?: number;
   /** 已啟用的告警通道；省略則依環境變數。 */
@@ -82,6 +85,8 @@ declare module "fastify" {
     db: Db;
     /** onRoute 收集的已掛路由 roles 稽核表（測試用）。 */
     authRouteAudit: AuthRouteAuditEntry[];
+    /** 未注入為 null（停用）。僅測試可注入。 */
+    intentModel: IntentModel | null;
   }
   interface FastifyRequest { user?: import("./auth.js").SessionUser }
   interface FastifyContextConfig { roles?: Role[] | "public" | "any" }
@@ -249,6 +254,14 @@ function assertChatAuditGate(opts: BuildAppOptions): void {
   }
 }
 
+/** 意圖模型只供測試注入。省略代表停用；非 test 傳入就拒絕啟動。 */
+function assertTestOnlyIntentModel(opts: BuildAppOptions): void {
+  if (opts.intentModel === undefined) return;
+  if (process.env.NODE_ENV !== "test") {
+    throw new Error("意圖模型的測試注入（intentModel）只能在 NODE_ENV=test 使用，拒絕啟動");
+  }
+}
+
 /** 定期跑判定 tick（同一實例不重疊）；回傳的 stop 清 timer 並等進行中的 tick 結束。 */
 function startJudgeTimer(app: ControlApi, db: Db, now: Clock, ms: number, opts: TickOpts, cfg: JudgeAlertConfig): () => Promise<void> {
   if (ms <= 0) return async () => {};
@@ -305,6 +318,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
   assertBreakerLimit(opts.autoBreakerPerHour);
   assertTestOnlyAutoListOverrides(opts);
   assertChatAuditGate(opts);
+  assertTestOnlyIntentModel(opts);
   const guard: ApproveGuardConfig = {
     perHour: resolveApprovePerHour(process.env, opts.approvePerHour),
     internalScope: resolveApproveInternalScope(process.env, opts.approveInternalScope),
@@ -326,6 +340,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     installErrorHandler(app);
     allowEmptyJson(app);
     app.decorate("db", db);
+    app.decorate("intentModel", opts.intentModel ?? null);
     installRouteAudit(app);
     hookTimers(app, db, now, opts, judgeAlerts);
     app.addHook("preHandler", createAuthPreHandler(db, idleTimeoutMs, now));

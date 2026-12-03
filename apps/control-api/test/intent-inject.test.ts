@@ -38,7 +38,7 @@ describe("buildApp intentModel 注入", () => {
     expect(await boot(undefined)).toBe("started");
   });
 
-  it.fails("省略 intentModel 時為 null", async () => {
+  it("省略 intentModel 時為 null", async () => {
     const app = await buildApp(withModel(undefined));
     try {
       expect(readModel(app)).toBeNull();
@@ -47,7 +47,7 @@ describe("buildApp intentModel 注入", () => {
     }
   });
 
-  it.fails("NODE_ENV=test 注入同一個實例，啟動過程不呼叫模型", async () => {
+  it("NODE_ENV=test 注入同一個實例，啟動過程不呼叫模型", async () => {
     vi.stubEnv("NODE_ENV", "test");
     let calls = 0;
     const model = { advise() { calls += 1; return Promise.resolve({}); } };
@@ -60,7 +60,7 @@ describe("buildApp intentModel 注入", () => {
     }
   });
 
-  it.fails("NODE_ENV 不是 test 時傳入 intentModel 就拒絕啟動", async () => {
+  it("NODE_ENV 不是 test 時傳入 intentModel 就拒絕啟動", async () => {
     const model = { advise: () => Promise.resolve({}) };
     for (const env of ["production", "development", "", undefined] as const) {
       vi.stubEnv("NODE_ENV", env);

@@ -190,7 +190,7 @@ describe("意圖目錄靜態邊界", () => {
     expect(bannedHit('import type { A } from "@semantic-defense/contracts";\n')).toBeUndefined();
   });
 
-  it.fails("src/intent 零匯入 fetch、node:http/https/net、undici、child_process，且沒有工具呼叫", () => {
+  it("src/intent 零匯入 fetch、node:http/https/net、undici、child_process，且沒有工具呼叫", () => {
     const root = fileURLToPath(new URL("../src/intent/", import.meta.url));
     const paths = listTs(root);
     expect(paths.length).toBeGreaterThan(0);
@@ -203,7 +203,7 @@ describe("意圖目錄靜態邊界", () => {
 });
 
 describe("FakeIntentModel", () => {
-  it.fails("由摘要決定分數、分類、說明，且整份通過既有輸出契約", async () => {
+  it("由摘要決定分數、分類、說明，且整份通過既有輸出契約", async () => {
     const FakeIntentModel = await loadFake();
     const model = new FakeIntentModel("ok");
     for (const row of ROWS) {
@@ -218,7 +218,7 @@ describe("FakeIntentModel", () => {
     }
   });
 
-  it.fails("同一摘要永遠同一結果；預設即 ok；不同摘要不同", async () => {
+  it("同一摘要永遠同一結果；預設即 ok；不同摘要不同", async () => {
     const FakeIntentModel = await loadFake();
     const plain = new FakeIntentModel();
     const once = await plain.advise(SCAN, new AbortController().signal);
@@ -227,7 +227,7 @@ describe("FakeIntentModel", () => {
     expect(await plain.advise(BENIGN, new AbortController().signal)).not.toEqual(once);
   });
 
-  it.fails("慢於 4 秒才交出與 ok 相同的結果", async () => {
+  it("慢於 4 秒才交出與 ok 相同的結果", async () => {
     vi.useFakeTimers();
     const FakeIntentModel = await loadFake();
     const want = await new FakeIntentModel("ok").advise(SCAN, new AbortController().signal);
@@ -240,7 +240,7 @@ describe("FakeIntentModel", () => {
     expect(await pending).toEqual(want);
   });
 
-  it.fails("畸形輸出兩次相同且契約拒絕；例外訊息是原文標記", async () => {
+  it("畸形輸出兩次相同且契約拒絕；例外訊息是原文標記", async () => {
     const FakeIntentModel = await loadFake();
     const bad = new FakeIntentModel("malformed");
     const first = await bad.advise(SCAN, new AbortController().signal);
@@ -253,7 +253,7 @@ describe("FakeIntentModel", () => {
     await expect(boom.advise(SCAN, new AbortController().signal)).rejects.toThrow(/^RAW_MODEL_TEXT$/);
   });
 
-  it.fails("模型表面只有 advise，沒有工具呼叫", async () => {
+  it("模型表面只有 advise，沒有工具呼叫", async () => {
     const model = new (await loadFake())();
     const names = [...Object.getOwnPropertyNames(model), ...Object.getOwnPropertyNames(Object.getPrototypeOf(model))];
     expect(typeof model.advise).toBe("function");
@@ -263,7 +263,7 @@ describe("FakeIntentModel", () => {
 });
 
 describe("意圖執行器：時限", () => {
-  it.fails("4 秒內的合法輸出是 ok，不記 log，之後也不改成逾時", async () => {
+  it("4 秒內的合法輸出是 ok，不記 log，之後也不改成逾時", async () => {
     vi.useFakeTimers();
     const executeIntent = await loadExecute();
     let calls = 0;
@@ -288,7 +288,7 @@ describe("意圖執行器：時限", () => {
     expect(calls).toBe(1);
   });
 
-  it.fails("滿 4 秒才逾時；晚到或中止後補送的合法輸出都不覆蓋，且只呼叫一次", async () => {
+  it("滿 4 秒才逾時；晚到或中止後補送的合法輸出都不覆蓋，且只呼叫一次", async () => {
     vi.useFakeTimers();
     const executeIntent = await loadExecute();
     let calls = 0;
@@ -328,7 +328,7 @@ describe("意圖執行器：時限", () => {
   });
 });
 describe("意圖執行器：作廢與未送出", () => {
-  it.fails("畸形輸出是 invalid，不重試，結果與 log 不含模型原文", async () => {
+  it("畸形輸出是 invalid，不重試，結果與 log 不含模型原文", async () => {
     vi.useFakeTimers();
     const executeIntent = await loadExecute();
     const logs: LogEntry[] = [];
@@ -348,7 +348,7 @@ describe("意圖執行器：作廢與未送出", () => {
     noRaw({ rows, logs });
   });
 
-  it.fails("同步例外與拒絕的 Promise 都是 unavailable，不重試，不含例外原文", async () => {
+  it("同步例外與拒絕的 Promise 都是 unavailable，不重試，不含例外原文", async () => {
     vi.useFakeTimers();
     const executeIntent = await loadExecute();
     let calls = 0;
@@ -374,7 +374,7 @@ describe("意圖執行器：作廢與未送出", () => {
     noRaw({ first, second, logs });
   });
 
-  it.fails("沒通過摘要契約的輸入不送進模型", async () => {
+  it("沒通過摘要契約的輸入不送進模型", async () => {
     const executeIntent = await loadExecute();
     let calls = 0;
     const model: Model = { advise() { calls += 1; return Promise.resolve(VALID); } };
@@ -387,7 +387,7 @@ describe("意圖執行器：作廢與未送出", () => {
     noRaw({ got, logs });
   });
 
-  it.fails("假模型畸形與例外經執行器變成 invalid 與 unavailable，且不含原文", async () => {
+  it("假模型畸形與例外經執行器變成 invalid 與 unavailable，且不含原文", async () => {
     const FakeIntentModel = await loadFake();
     const executeIntent = await loadExecute();
     const logs: LogEntry[] = [];
