@@ -130,13 +130,15 @@ export const AUDIT_LIST_MAX_LIMIT = 1000;
 /**
  * 聊天稽核（總召 12/2 14:00 裁示）。只記動作與識別，不含聊天文字、模型輸出、IP、角色。
  * caseId 可省；多欄、缺欄、壞 uuid、壞動作整份拒絕。
+ * UUID 驗過後轉小寫，大小寫不得拆成不同對話、請求或案件（資安 C1）。
  */
 export const CHAT_AUDIT_ACTIONS = ["chat.opened", "chat.message_sent", "chat.closed"] as const;
+const lowerUuid = z.uuid().transform((id) => id.toLowerCase());
 export const ChatAuditRequestSchema = z.strictObject({
-  conversationId: z.uuid(),
-  caseId: z.uuid().optional(),
+  conversationId: lowerUuid,
+  caseId: lowerUuid.optional(),
   action: z.enum(CHAT_AUDIT_ACTIONS),
-  clientRequestId: z.uuid(),
+  clientRequestId: lowerUuid,
 });
 export type ChatAuditRequest = z.infer<typeof ChatAuditRequestSchema>;
 export const ChatAuditResponseSchema = z.strictObject({

@@ -446,7 +446,7 @@ describe("聊天稽核：併發關閉", () => {
 });
 
 describe("聊天稽核：UUID 大小寫", () => {
-  it.fails("別的 actor 用大寫 conversationId：opened 與 message_sent 都 409，而且不寫稽核", async () => {
+  it("別的 actor 用大寫 conversationId：opened 與 message_sent 都 409，而且不寫稽核", async () => {
     app = await boot();
     const owner = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const other = await operator2();
@@ -461,7 +461,7 @@ describe("聊天稽核：UUID 大小寫", () => {
     expect((await chatRows())[0]!.detail.conversation_id).toBe(conversationId);
   });
 
-  it.fails("同一 actor 用大寫 clientRequestId 重送是 replay；大寫 caseId 寫成小寫", async () => {
+  it("同一 actor 用大寫 clientRequestId 重送是 replay；大寫 caseId 寫成小寫", async () => {
     app = await boot();
     const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const conversationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
