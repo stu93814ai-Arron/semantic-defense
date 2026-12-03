@@ -445,6 +445,47 @@ describe("聊天稽核：併發關閉", () => {
   });
 });
 
+describe("聊天稽核：UUID 大小寫", () => {
+  it.fails("別的 actor 用大寫 conversationId：opened 與 message_sent 都 409，而且不寫稽核", async () => {
+    app = await boot();
+    const owner = await requireLoginCookie(app, "operator1", "pass-operator-1");
+    const other = await operator2();
+    const conversationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const upper = conversationId.toUpperCase();
+    expect((await send(owner, body(conversationId, "chat.opened", uid()))).statusCode).toBe(201);
+    const opened = await send(other, body(upper, "chat.opened", uid()));
+    const sent = await send(other, body(upper, "chat.message_sent", uid()));
+    expect([opened.statusCode, opened.json()]).toEqual([409, CONFLICT]);
+    expect([sent.statusCode, sent.json()]).toEqual([409, CONFLICT]);
+    expect((await chatRows()).map((row) => row.action)).toEqual(["chat.opened"]);
+    expect((await chatRows())[0]!.detail.conversation_id).toBe(conversationId);
+  });
+
+  it.fails("同一 actor 用大寫 clientRequestId 重送是 replay；大寫 caseId 寫成小寫", async () => {
+    app = await boot();
+    const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
+    const conversationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const clientRequestId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const caseId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    await app.db.query(
+      `INSERT INTO blacklist_cases (case_id, ip, state, max_confidence, hit_count, created_at, expires_at, last_hit_at)
+       VALUES ($1, '203.0.113.10', 'open', 0.5, 1, $2, $3, $2)`,
+      [caseId, clock, clock + DAY],
+    );
+    const opened = await send(cookie, body(conversationId, "chat.opened", clientRequestId, caseId.toUpperCase()));
+    expect(opened.statusCode).toBe(201);
+    const replay = await send(cookie, body(
+      conversationId, "chat.opened", clientRequestId.toUpperCase(), caseId.toUpperCase(),
+    ));
+    expect([replay.statusCode, replay.json()]).toEqual([200, { accepted: true, replay: true }]);
+    const rows = await chatRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.detail.case_id).toBe(caseId);
+    expect(rows[0]!.detail.client_request_id).toBe(clientRequestId);
+    expect(rows[0]!.detail.conversation_id).toBe(conversationId);
+  });
+});
+
 describe("聊天稽核：測試閘門", () => {
   it("生產環境拒絕聊天稽核測試閘門", async () => {
     vi.stubEnv("NODE_ENV", "production");
