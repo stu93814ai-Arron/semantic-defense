@@ -6,8 +6,8 @@ import { CASE_ADVICE_ERROR_CODES } from "@semantic-defense/contracts";
 import { buildApp } from "./helpers/app.js";
 
 /**
- * S2b。用 it.fails 釘住意圖通道池。不使用 TEST_ONLY_RED_OK。
- * 契約裡沒有 channel_busy 的那一筆用一般 it()，因為它不依賴尚未存在的模組。
+ * S2b。實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
+ * channel_busy 只當內部原因碼，不在契約的錯誤碼裡。
  *
  * 部分設定的規則（有設定＝環境變數存在且 trim 後不是空字串）：
  * - 三個都沒設定：聊天 2、分析 6、總數 8。
@@ -151,7 +151,7 @@ describe("case_advice 契約不含通道忙碌碼", () => {
 });
 
 describe("意圖通道設定", () => {
-  it.fails("三個都沒設定時用聊天 2、分析 6、總數 8", async () => {
+  it("三個都沒設定時用聊天 2、分析 6、總數 8", async () => {
     const { parseIntentChannels } = await loadMod();
     for (const row of UNSET) expect(parseIntentChannels(row.env)).toEqual(row.want);
     const total = process.env.INTENT_CHANNELS_TOTAL;
@@ -172,27 +172,27 @@ describe("意圖通道設定", () => {
     }
   });
 
-  it.fails("三個都設且合法就採用，含 trim 與自訂額度", async () => {
+  it("三個都設且合法就採用，含 trim 與自訂額度", async () => {
     const { parseIntentChannels } = await loadMod();
     for (const row of ADOPT) expect(parseIntentChannels(row.env)).toEqual(row.want);
   });
 
-  it.fails("只設定一個就拒絕，不以預設補齊", async () => {
+  it("只設定一個就拒絕，不以預設補齊", async () => {
     const { parseIntentChannels } = await loadMod();
     refuseAll(parseIntentChannels, ONE);
   });
 
-  it.fails("只設定兩個就拒絕，不以預設補齊", async () => {
+  it("只設定兩個就拒絕，不以預設補齊", async () => {
     const { parseIntentChannels } = await loadMod();
     refuseAll(parseIntentChannels, TWO);
   });
 
-  it.fails("0、負數、小數、非數字或加總不符都拒絕，且不回顯原值", async () => {
+  it("0、負數、小數、非數字或加總不符都拒絕，且不回顯原值", async () => {
     const { parseIntentChannels } = await loadMod();
     refuseAll(parseIntentChannels, BAD);
   });
 
-  it.fails("不合法設定讓 buildApp 拒絕啟動，且不回顯原值", async () => {
+  it("不合法設定讓 buildApp 拒絕啟動，且不回顯原值", async () => {
     const canary = "CANARY-通道原值";
     vi.stubEnv("INTENT_CHANNELS_TOTAL", "8");
     vi.stubEnv("INTENT_CHANNELS_CHAT", "2");
@@ -215,7 +215,7 @@ describe("意圖通道設定", () => {
 });
 
 describe("通道實作不碰契約", () => {
-  it.fails("通道實作不寫入 case_advice，也不引用契約錯誤碼", () => {
+  it("通道實作不寫入 case_advice，也不引用契約錯誤碼", () => {
     const path = fileURLToPath(new URL("../src/intent/channels.ts", import.meta.url));
     const source = readFileSync(path, "utf8");
     expect(source.includes("case_advice")).toBe(false);
@@ -224,7 +224,7 @@ describe("通道實作不碰契約", () => {
 });
 
 describe("兩把號誌互不借用", () => {
-  it.fails("分析占滿 6 時，聊天仍能取得 2", async () => {
+  it("分析占滿 6 時，聊天仍能取得 2", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     take(pool, "analysis", 6);
     expect(pool.acquire("analysis")).toEqual({ ok: false, reason: "channel_busy" });
@@ -232,7 +232,7 @@ describe("兩把號誌互不借用", () => {
     expect(pool.acquire("chat")).toEqual({ ok: false, reason: "channel_busy" });
   });
 
-  it.fails("聊天閒置時第 7 個分析立刻被拒，不排隊也不重試", async () => {
+  it("聊天閒置時第 7 個分析立刻被拒，不排隊也不重試", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     const held = take(pool, "analysis", 6);
     let later = false;
@@ -249,7 +249,7 @@ describe("兩把號誌互不借用", () => {
     expect(pool.acquire("chat").ok).toBe(true);
   });
 
-  it.fails("兩把號誌互不借用", async () => {
+  it("兩把號誌互不借用", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     take(pool, "chat", 2);
     expect(pool.acquire("chat")).toEqual({ ok: false, reason: "channel_busy" });
@@ -263,7 +263,7 @@ describe("兩把號誌互不借用", () => {
     expect(custom.acquire("chat")).toEqual({ ok: false, reason: "channel_busy" });
   });
 
-  it.fails("釋放只生效一次，重複釋放不會多出通道", async () => {
+  it("釋放只生效一次，重複釋放不會多出通道", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     const held = take(pool, "analysis", 6);
     take(pool, "chat", 2);
@@ -276,7 +276,7 @@ describe("兩把號誌互不借用", () => {
     expect(pool.acquire("chat")).toEqual({ ok: false, reason: "channel_busy" });
   });
 
-  it.fails("不合法額度無法建立通道池，且不回顯數字", async () => {
+  it("不合法額度無法建立通道池，且不回顯數字", async () => {
     const Pool = (await loadMod()).IntentChannelPool;
     for (const counts of BAD_COUNTS) {
       let caught: unknown;
@@ -293,7 +293,7 @@ describe("兩把號誌互不借用", () => {
     }
   });
 
-  it.fails("未知種類立刻忙碌，不占用分析或聊天", async () => {
+  it("未知種類立刻忙碌，不占用分析或聊天", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     const got = pool.acquire("nope" as Kind);
     expect(got).toEqual({ ok: false, reason: "channel_busy" });
@@ -303,7 +303,7 @@ describe("兩把號誌互不借用", () => {
 });
 
 describe("withChannel 在 finally 釋放", () => {
-  it.fails("回傳、例外與拒絕都會在 finally 釋放，之後可再取得", async () => {
+  it("回傳、例外與拒絕都會在 finally 釋放，之後可再取得", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     expect(await pool.withChannel("analysis", () => 7)).toBe(7);
     expect(await pool.withChannel("chat", async () => "ok")).toBe("ok");
@@ -313,7 +313,7 @@ describe("withChannel 在 finally 釋放", () => {
     expect(freeCount(pool, "chat", 2)).toBe(2);
   });
 
-  it.fails("逾時會中止並在 finally 釋放，之後可再取得", async () => {
+  it("逾時會中止並在 finally 釋放，之後可再取得", async () => {
     vi.useFakeTimers();
     const pool = new (await loadMod()).IntentChannelPool();
     let aborted = false;
@@ -333,7 +333,7 @@ describe("withChannel 在 finally 釋放", () => {
     expect(freeCount(pool, "analysis", 6)).toBe(6);
   });
 
-  it.fails("工作準時完成不會事後中止，通道也只釋放一次", async () => {
+  it("工作準時完成不會事後中止，通道也只釋放一次", async () => {
     vi.useFakeTimers();
     const pool = new (await loadMod()).IntentChannelPool();
     let aborts = 0;
@@ -347,7 +347,7 @@ describe("withChannel 在 finally 釋放", () => {
     expect(freeCount(pool, "chat", 2)).toBe(2);
   });
 
-  it.fails("滿載時 withChannel 立刻回忙碌且不執行工作", async () => {
+  it("滿載時 withChannel 立刻回忙碌且不執行工作", async () => {
     const pool = new (await loadMod()).IntentChannelPool();
     const held = take(pool, "chat", 2);
     let calls = 0;

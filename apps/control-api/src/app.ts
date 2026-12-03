@@ -12,6 +12,7 @@ import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
 import { registerChatAuditRoutes, type ChatAuditGate } from "./chat-audit.js";
 import type { IntentModel } from "./intent/model.js";
+import { parseIntentChannels } from "./intent/channels.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -328,6 +329,8 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
   parseWebhookConfig(process.env);
   parseSyslogConfig(process.env);
   const smtp = parseSmtpConfig(process.env);
+  // 通道設定不合法就在開資料庫前拒絕啟動。都沒設則用預設，不改既有路由。
+  parseIntentChannels(process.env);
   const idleTimeoutMs = opts.idleTimeoutMs ?? 30 * 60_000;
   const rl = opts.loginRateLimit ?? { maxFailures: 5, windowMs: 60_000 };
   const now = opts.now ?? Date.now;
