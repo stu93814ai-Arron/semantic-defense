@@ -9,10 +9,26 @@ export type SchemaDb = {
 };
 
 const SQL_IDENT = /^[a-z_][a-z0-9_]*$/;
+/** 與 scripts/per-file-db.mjs 同一把 session lock，只包住建庫，避免並行 CREATE DATABASE 搶 template0。 */
+const PG_CREATE_LOCK = 872_364_277;
 
 function requireIdent(name: string): string {
   if (!SQL_IDENT.test(name)) throw new Error("資料庫識別碼格式不符");
   return name;
+}
+
+async function recreateDatabase(boot: pg.Client, ident: string): Promise<void> {
+  await boot.query("SELECT pg_advisory_lock($1)", [PG_CREATE_LOCK]);
+  try {
+    await boot.query(
+      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+      [ident],
+    );
+    await boot.query(`DROP DATABASE IF EXISTS ${ident}`);
+    await boot.query(`CREATE DATABASE ${ident} TEMPLATE template0`);
+  } finally {
+    await boot.query("SELECT pg_advisory_unlock($1)", [PG_CREATE_LOCK]);
+  }
 }
 
 /** 只改 URL 的資料庫名稱；呼叫端不得印出回傳值（含密碼）。 */
@@ -34,12 +50,7 @@ export async function openSchemaDb(schema: string): Promise<SchemaDb> {
   const boot = new pg.Client({ connectionString: url });
   await boot.connect();
   try {
-    await boot.query(
-      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
-      [ident],
-    );
-    await boot.query(`DROP DATABASE IF EXISTS ${ident}`);
-    await boot.query(`CREATE DATABASE ${ident}`);
+    await recreateDatabase(boot, ident);
   } finally {
     await boot.end();
   }
