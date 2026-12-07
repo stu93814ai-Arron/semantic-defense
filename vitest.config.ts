@@ -33,15 +33,33 @@ export default defineConfig({
     projects: [
       { extends: true, test: { name: "node", environment: "node", exclude: [...E2E, "packages/flow-store/**"], testTimeout: 60_000, hookTimeout: 60_000, // 與 apps/control-api/vitest.config.ts 一致（Postgres 啟動）
         include: ["packages/*/{src,test}/**/*.test.ts", "scripts/test/**/*.test.ts"] } },
-      // flow-store 的 CREATE INDEX CONCURRENTLY 會等資料庫內所有交易；檔案間不並行以免與持鎖測試死結
+      // 每個檔用 openSchemaDb 自己的庫。fileParallelism 維持 false：backfill／schema-env 會數整個叢集的
+      // FLOW_SCHEMA_LOCK（pg_locks 不帶 database），檔案並行會把別庫的鎖算進去。maxWorkers 1 且
+      // groupOrder 0 時 vitest 把這些檔放進序列階段，排在下面的並行群組之後。
       { extends: true, test: { name: "flow-store", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
-        fileParallelism: false, maxWorkers: 1, include: ["packages/flow-store/{src,test}/**/*.test.ts"] } },
-      // control-api 測試共用同一個拋棄式 Postgres（DATABASE_URL），檔案間不並行以免互相污染
-      { extends: true, test: { name: "control-api", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
-        fileParallelism: false, include: ["apps/control-api/{src,test}/**/*.test.ts"] } },
-      // sensor-ingest 測試用獨立 schema（sensor_ingest_test），與 control-api 共用同一 DATABASE_URL 但不互相清表
+        fileParallelism: false, isolate: true, include: ["packages/flow-store/{src,test}/**/*.test.ts"] } },
+      // 這三支會看到叢集級 pg_locks，或用預設 template1 建庫。跟並行檔錯開，避免鎖計數與 CREATE DATABASE 互撞。
+      // 不改斷言。isolate 維持 true。同樣落在序列階段（fileParallelism: false）。
+      { extends: true, test: { name: "control-api-serial", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
+        fileParallelism: false, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
+        include: [
+          "apps/control-api/test/judge-auto.test.ts",
+          "apps/control-api/test/judge-pending-backfill.test.ts",
+          "apps/control-api/test/ci-lock-race.test.ts",
+        ] } },
+      // scripts/per-file-db.mjs 給每個檔自己的庫，TRUNCATE／advisory lock／CONCURRENTLY 都不跨檔。
+      { extends: true, test: { name: "control-api", environment: "node", exclude: [
+        ...E2E,
+        "apps/control-api/test/judge-auto.test.ts",
+        "apps/control-api/test/judge-pending-backfill.test.ts",
+        "apps/control-api/test/ci-lock-race.test.ts",
+      ], testTimeout: 60_000, hookTimeout: 60_000,
+        fileParallelism: true, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
+        include: ["apps/control-api/{src,test}/**/*.test.ts"] } },
+      // 同上：不再共用 sensor_ingest_test。schema 名沒變，但是落在該檔自己的庫裡。
       { extends: true, test: { name: "sensor-ingest", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
-        fileParallelism: false, include: ["apps/sensor-ingest/{src,test}/**/*.test.ts"] } },
+        fileParallelism: true, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
+        include: ["apps/sensor-ingest/{src,test}/**/*.test.ts"] } },
       { extends: true, test: { name: "console", environment: "jsdom", exclude: E2E,
         include: ["apps/console/{src,test}/**/*.test.{ts,tsx}"] } },
     ],
