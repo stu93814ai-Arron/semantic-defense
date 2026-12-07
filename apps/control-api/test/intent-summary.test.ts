@@ -318,7 +318,7 @@ describe("固定失敗與雜湊", () => {
     expect(await build(app.db, "00000000-0000-4000-8000-000000000099")).toEqual({ ok: false, reason: "case_not_found" });
     const id = await openCase("64.0.113.54", T0);
     expect(await build(app.db, id)).toEqual({ ok: false, reason: "no_window" });
-    assertClosed({ ok: false, reason: "case_not_found" }, ["not-a-uuid"]);
+    assertClosed(await build(q, "not-a-uuid"), ["not-a-uuid"]);
   });
 
   it("埠 0 或沒有流量或不存在的表 → schema_mismatch，不含輸入", async () => {
@@ -350,7 +350,6 @@ describe("固定失敗與雜湊", () => {
     expect(first).toMatch(/^[0-9a-f]{64}$/);
     expect(digest(again)).toBe(first);
     expect(digest(reverseKeys(summary) as MonitorCaseSummary)).toBe(first);
-    expect(first.includes(ip)).toBe(false);
     await resetDb();
     const other = expectSummary(await build(app.db, await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [
       one(ip, T0, 443, { bytes: 9, packets: 8 }),
