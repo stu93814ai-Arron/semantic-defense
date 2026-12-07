@@ -2,28 +2,46 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
 import { MODEL_FIXTURE, nonOkFixture, responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
 import { AiCaseChat } from "./AiCaseChat";
 import { CHAT_INPUT_MAX } from "./aiChatReply";
+import type { RecordChatAudit } from "./chatAudit";
+import { createChatStore, type ChatStore } from "./chatStore";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const advice = (raw: unknown = responseFixture()): CaseAdvice => parseCaseAdvice(raw) as CaseAdvice;
 let fetchSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  fetchSpy = vi.fn();
+  fetchSpy = vi.fn().mockImplementation(
+    async () => new Response(JSON.stringify({ accepted: true, replay: false }), { status: 201, headers: { "Content-Type": "application/json" } }),
+  );
   vi.stubGlobal("fetch", fetchSpy);
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear(); // 總召 12/8 00:10 裁示：只修隔離，每個測試後清掉本機儲存
 });
 
-function show(caseId: string | null = "case-fixture-1", a: CaseAdvice | null = advice()) {
-  render(<AiCaseChat caseId={caseId} advice={a} />);
+function memoryStore(): ChatStore {
+  const data = new Map<string, string>();
+  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }));
+}
+
+const okAudit = () => vi.fn<RecordChatAudit>().mockResolvedValue({ ok: true, replay: false });
+type Opts = { store?: ChatStore; audit?: RecordChatAudit | "real" };
+
+/** 每次 show 預設用全新的記憶體 store 與成功的假稽核；要驗真實稽核呼叫時傳 audit: "real"。 */
+function show(caseId: string | null = "case-fixture-1", a: CaseAdvice | null = advice(), opts: Opts = {}) {
+  const store = opts.store ?? memoryStore();
+  const audit = opts.audit === "real" ? undefined : (opts.audit ?? okAudit());
+  render(<AiCaseChat caseId={caseId} advice={a} store={store} audit={audit} />);
+  return { store };
 }
 
 function ask(text: string) {
@@ -34,11 +52,12 @@ function ask(text: string) {
 const bubbles = () => screen.queryAllByTestId(/^chat-msg-/);
 
 describe("AiCaseChat：帶入案件、送出後一問一答（假回覆）", () => {
-  it("顯示已帶入案件；送出後多一則使用者訊息與一則 AI 回覆，回覆重申不能代為封鎖／核准", () => {
+  it("顯示已帶入案件；送出後多一則使用者訊息與一則 AI 回覆，回覆重申不能代為封鎖／核准", async () => {
     show();
     expect(screen.getByTestId("case-chat").textContent).toContain("已帶入案件 case-fixture-1");
     expect(bubbles()).toHaveLength(0);
     ask("question-fixture");
+    await screen.findByTestId("chat-msg-ai"); // 總召 12/8 00:10 裁示：回覆等稽核成功後才出現
     const [user, ai, ...rest] = bubbles();
     expect(rest).toHaveLength(0);
     expect(user?.getAttribute("data-testid")).toBe("chat-msg-user");
@@ -46,19 +65,42 @@ describe("AiCaseChat：帶入案件、送出後一問一答（假回覆）", () 
     expect(ai?.getAttribute("data-testid")).toBe("chat-msg-ai");
     expect(ai?.textContent).toContain("不能代為封鎖／核准");
     ask("second-fixture");
-    expect(bubbles()).toHaveLength(4);
+    await waitFor(() => expect(bubbles()).toHaveLength(4));
     expect(screen.getByTestId("case-chat").textContent).not.toMatch(/AI 自動/);
   });
 
-  it("不呼叫任何模型端點（不 fetch），也不開核准／駁回確認對話框", () => {
-    show();
-    ask("q");
-    expect(fetchSpy).not.toHaveBeenCalled();
+  it("只呼叫稽核端點、不呼叫任何模型端點：整個測試的 fetch 次數精確、網址只有 chatAudit、本文只有允許欄位且不含對話文字；也不開確認對話框", async () => {
+    const UUID_CASE = "33333333-3333-4333-8333-333333333333";
+    show("case-fixture-1", advice(), { audit: "real" });
+    ask("question-fixture");
+    await screen.findByTestId("chat-msg-ai");
+    const replyText = screen.getByTestId("chat-msg-ai").textContent ?? "";
+    cleanup();
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("question-two");
+    await screen.findByTestId("chat-msg-ai");
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const calls = fetchSpy.mock.calls as [string, RequestInit][];
+    for (const [url, init] of calls) {
+      expect(url).toBe(ADMIN_API_PATHS.chatAudit);
+      expect(init.method).toBe("POST");
+    }
+    const raw = calls.map(([, init]) => String(init.body));
+    const [nonUuid, uuid] = raw.map((b) => JSON.parse(b) as Record<string, unknown>);
+    expect(Object.keys(nonUuid ?? {}).sort()).toEqual(["action", "clientRequestId", "conversationId"]); // 非 UUID 案件不帶 caseId
+    expect(Object.keys(uuid ?? {}).sort()).toEqual(["action", "caseId", "clientRequestId", "conversationId"]);
+    expect(uuid?.caseId).toBe(UUID_CASE);
+    expect([nonUuid?.action, uuid?.action]).toEqual(["chat.message_sent", "chat.message_sent"]);
+    for (const body of raw) {
+      for (const secret of ["question-fixture", "question-two", "case-fixture-1", "不能代為封鎖", replyText.slice(0, 12)]) {
+        expect(body).not.toContain(secret);
+      }
+    }
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("原始碼不匯入 reviewSource、api 或 CaseDecision（核准／駁回留在 F2 層）", () => {
-    const src = readFileSync(join(here, "AiCaseChat.tsx"), "utf8") + readFileSync(join(here, "aiChatReply.ts"), "utf8");
+    const src = readFileSync(join(here, "AiCaseChat.tsx"), "utf8") + readFileSync(join(here, "aiChatReply.ts"), "utf8") + readFileSync(join(here, "useCaseChat.ts"), "utf8");
     const imports = src.match(/^import[^;]*;/gm) ?? [];
     expect(imports.length).toBeGreaterThan(0);
     expect(imports.join("\n")).not.toMatch(/reviewSource|\.\.\/api|CaseDecision|adminApi/);
@@ -116,5 +158,133 @@ describe("AiCaseChat：假模型標示與輸入安全", () => {
     ask("長".repeat(CHAT_INPUT_MAX + 50));
     const text = screen.getByTestId("chat-msg-user").querySelector("[data-testid='chat-text']")?.textContent ?? "";
     expect([...text]).toHaveLength(CHAT_INPUT_MAX);
+  });
+});
+
+describe("AiCaseChat F4：本機保存、稽核先於回覆、失敗不假裝已送出（總召 12/8 00:10 裁示）", () => {
+  it("稽核還沒回來時只有使用者訊息，回覆不出現；稽核成功後才出現，且每則只稽核一次（action=chat.message_sent）", async () => {
+    let resolve!: (r: { ok: true; replay: boolean }) => void;
+    const audit = vi.fn<RecordChatAudit>().mockReturnValue(new Promise((r) => (resolve = r)));
+    show("case-fixture-1", advice(), { audit });
+    ask("question-fixture");
+    await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
+    expect(bubbles().map((b) => b.getAttribute("data-testid"))).toEqual(["chat-msg-user"]);
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    resolve({ ok: true, replay: false });
+    await screen.findByTestId("chat-msg-ai");
+    expect(audit).toHaveBeenCalledTimes(1);
+    expect(audit.mock.calls[0]?.[0]).toMatchObject({ action: "chat.message_sent" });
+  });
+
+  it("稽核進行中不能再送（送出鍵停用），不會多打一次稽核", async () => {
+    let resolve!: (r: { ok: true; replay: boolean }) => void;
+    const audit = vi.fn<RecordChatAudit>().mockReturnValue(new Promise((r) => (resolve = r)));
+    show("case-fixture-1", advice(), { audit });
+    ask("one");
+    await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", true);
+    ask("two");
+    expect(audit).toHaveBeenCalledTimes(1);
+    resolve({ ok: true, replay: false });
+    await screen.findByTestId("chat-msg-ai");
+    expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", false);
+  });
+
+});
+
+describe("AiCaseChat F4：重新載入與隔離（總召 12/8 00:10 裁示）", () => {
+  it("重新載入（同一 store 重掛載）對話還在，並沿用同一個 conversationId", async () => {
+    const store = memoryStore();
+    const audit = okAudit();
+    show("case-fixture-1", advice(), { store, audit });
+    ask("question-fixture");
+    await screen.findByTestId("chat-msg-ai");
+    cleanup();
+    show("case-fixture-1", advice(), { store, audit });
+    await waitFor(() => expect(bubbles()).toHaveLength(2));
+    expect(bubbles()[0]?.textContent).toContain("question-fixture");
+    ask("again");
+    await waitFor(() => expect(bubbles()).toHaveLength(4));
+    const ids = audit.mock.calls.map((c) => c[0].conversationId);
+    expect(new Set(ids).size).toBe(1);
+    expect(new Set(audit.mock.calls.map((c) => c[0].clientRequestId)).size).toBe(2);
+  });
+
+  it("按案件隔離：另一案看不到本案對話，回到本案還在", async () => {
+    const store = memoryStore();
+    show("case-a", advice(), { store });
+    ask("only-in-a");
+    await screen.findByTestId("chat-msg-ai");
+    cleanup();
+    show("case-b", advice(), { store });
+    expect(bubbles()).toHaveLength(0);
+    expect(screen.getByTestId("case-chat").textContent).not.toContain("only-in-a");
+    cleanup();
+    show("case-a", advice(), { store });
+    await waitFor(() => expect(bubbles()).toHaveLength(2));
+  });
+
+});
+
+describe("AiCaseChat F4：稽核失敗與本機保存（總召 12/8 00:10 裁示）", () => {
+  const SENT = /(?<!尚未記為)已送出/;
+
+  it.each([
+    [403, "沒有權限寫入聊天稽核"],
+    [429, "稽核寫入太頻繁，請稍後再送"],
+  ])("稽核失敗（%s）：紅色 alert 顯示錯誤、沒有 AI 回覆、不顯示「已送出」；本機仍保存這則提問", async (status, message) => {
+    const store = memoryStore();
+    const audit = vi.fn<RecordChatAudit>().mockResolvedValue({ ok: false, status, message });
+    show("case-fixture-1", advice(), { store, audit });
+    ask("question-fixture");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(message);
+    expect(alert.getAttribute("data-testid")).toBe("chat-audit-error");
+    expect(alert.className).toContain("case-decision__error");
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    expect(screen.getByTestId("case-chat").textContent).not.toMatch(SENT);
+    const saved = store.load("case-fixture-1");
+    expect(saved.ok && saved.conversation?.messages.map((m) => [m.who, m.text])).toEqual([["user", "question-fixture"]]);
+    cleanup();
+    show("case-fixture-1", advice(), { store, audit });
+    await waitFor(() => expect(bubbles()).toHaveLength(1));
+  });
+
+  it("稽核丟出例外或回傳非預期值也當失敗，不產生未處理例外、不產生回覆", async () => {
+    for (const audit of [vi.fn().mockRejectedValue(new Error("boom")), vi.fn().mockResolvedValue(undefined)]) {
+      cleanup();
+      show("case-fixture-1", advice(), { audit: audit as unknown as RecordChatAudit });
+      ask("q");
+      expect((await screen.findByRole("alert")).textContent).toMatch(/稽核/);
+      expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    }
+  });
+
+  it("失敗後再送一次成功：錯誤清除、出現回覆", async () => {
+    const audit = vi
+      .fn<RecordChatAudit>()
+      .mockResolvedValueOnce({ ok: false, status: 500, message: "稽核服務無法連線，這則尚未記為已送出" })
+      .mockResolvedValue({ ok: true, replay: false });
+    show("case-fixture-1", advice(), { audit });
+    ask("first");
+    await screen.findByRole("alert");
+    ask("second");
+    await screen.findByTestId("chat-msg-ai");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("本機無法保存（storage 不可用）：顯示警告但仍可對話，不拋例外", async () => {
+    const store = createChatStore(() => null);
+    show("case-fixture-1", advice(), { store });
+    expect((await screen.findByTestId("chat-store-warning")).textContent).toMatch(/無法保存/);
+    ask("q");
+    await screen.findByTestId("chat-msg-ai");
+  });
+
+  it("說明文字寫明同一台電腦的其他登入者看得到，且對話內容不進稽核", () => {
+    show();
+    const note = screen.getByTestId("case-chat").textContent ?? "";
+    expect(note).toContain("對話保存在這台電腦的瀏覽器，同一台電腦的其他登入者看得到；送出時會寫入稽核（不含對話內容）。");
+    expect(note).not.toMatch(/尚未保存/);
   });
 });

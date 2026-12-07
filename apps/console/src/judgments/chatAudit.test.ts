@@ -49,6 +49,11 @@ describe("recordChatAudit：失敗一律回錯誤（不靜默）", () => {
     expect(!r.ok && r.message).not.toContain("backend-detail-fixture");
   });
 
+  it("fetch 回傳不是 Response（undefined）→ ok:false，不拋", async () => {
+    const r = await createRecordChatAudit({ fetch: vi.fn().mockResolvedValue(undefined), baseUrl: "" })(input);
+    expect(r).toEqual({ ok: false, status: 0, message: "稽核服務無法連線，這則尚未記為已送出" });
+  });
+
   it("網路中斷 → ok:false，不拋", async () => {
     const r = await createRecordChatAudit({ fetch: vi.fn().mockRejectedValue(new Error("net")), baseUrl: "" })(input);
     expect(r).toEqual({ ok: false, status: 0, message: "稽核服務無法連線，這則尚未記為已送出" });

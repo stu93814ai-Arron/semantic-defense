@@ -25,6 +25,8 @@ const mockedGet = vi.mocked(apiGet);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear(); // 總召 12/8 00:10 裁示：只修隔離
 });
 
 function renderPage(path = "/judgments/case-fixture-1"): void {
@@ -566,11 +568,18 @@ describe("JudgmentDetailPage F3 案件 AI 助理面板（假回覆；不觸發�
   };
 
   it("載入案件後面板帶入本案；送出得到假回覆，不送寫入、不開對話框，標示與聲明都在", async () => {
+    const fetchSpy = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify({ accepted: true, replay: false }), { status: 201, headers: { "Content-Type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
     await renderAdvice();
     const chat = screen.getByTestId("case-chat");
     expect(chat.textContent).toContain("已帶入案件 case-fixture-1");
     ask("question-fixture");
-    expect(screen.getByTestId("chat-msg-ai").textContent).toContain("不能代為封鎖／核准");
+    // 總召 12/8 00:10 裁示：回覆等稽核成功後才出現
+    expect((await screen.findByTestId("chat-msg-ai")).textContent).toContain("不能代為封鎖／核准");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe("/api/chat/audit");
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();

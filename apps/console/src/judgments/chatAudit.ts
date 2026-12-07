@@ -44,6 +44,7 @@ export function createRecordChatAudit(opts: { fetch?: FetchLike; baseUrl?: strin
     } catch {
       return { ok: false, status: 0, message: UNREACHABLE };
     }
+    if (typeof res?.ok !== "boolean") return { ok: false, status: 0, message: UNREACHABLE };
     if (!res.ok) return { ok: false, status: res.status, message: statusMessage(res.status) };
     const body: unknown = await res.json().catch(() => null);
     const ok = ChatAuditResponseSchema.safeParse(body);
