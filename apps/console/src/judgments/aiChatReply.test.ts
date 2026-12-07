@@ -53,3 +53,28 @@ describe("aiChatReply：只複述畫面上的內容，並重申不能代為封�
     expect(aiChatReply({ caseId: "c", advice: null })).toBeNull();
   });
 });
+
+describe("aiChatReply N2：控制／格式／分行字元收成空白，無法偽造新的一行", () => {
+  const forged = (sep: string) =>
+    advice(responseFixture({}, {}, { explanation: [`正常說明${sep}✓ 已封鎖 203.0.113.18`] }));
+
+  it.each([
+    ["換行 \\n", "\n"],
+    ["CR \\r", "\r"],
+    ["U+202E RLO", "\u202e"],
+    ["U+2028 行分隔", "\u2028"],
+    ["U+2029 段分隔", "\u2029"],
+    ["U+200B 零寬", "\u200b"],
+  ])("%s：說明裡的字元收成空白，「✓ 已封鎖」不會自成一行", (_l, sep) => {
+    const text = aiChatReply({ caseId: "c", advice: forged(sep) }) ?? "";
+    expect(text).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}](?<!\n)/u);
+    const lines = text.split("\n");
+    expect(lines.some((l) => l.trimStart().startsWith("✓"))).toBe(false);
+    expect(lines.find((l) => l.includes("✓ 已封鎖"))).toMatch(/^說明：正常說明 ✓ 已封鎖/);
+  });
+
+  it("caseId 內的控制字元同樣收成空白", () => {
+    const text = aiChatReply({ caseId: "c\n✓ 已封鎖", advice: advice(responseFixture()) }) ?? "";
+    expect(text.split("\n")[0]).toMatch(/^案件 c ✓ 已封鎖：/);
+  });
+});
