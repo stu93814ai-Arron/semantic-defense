@@ -14,7 +14,7 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * SNI 只加不減。SNI 項單獨不足以改變決策。
- * 實作前為 it.fails；實作後改回 it。總召 12/9 04:19：相異數至少 6 才加 0.05。
+ * 實作後 it.fails 已改回 it()。總召 12/9 04:19：相異數至少 6 才加 0.05。
  */
 
 const PHRASE = "SNI 項單獨不足以改變決策";
@@ -61,7 +61,7 @@ describe("SNI 加分", () => {
     expect(few.model_score).toBe(plain.model_score);
   });
 
-  it.fails("相異數至少 6 才加 0.05，加完仍不超過 1", async () => {
+  it("相異數至少 6 才加 0.05，加完仍不超過 1", async () => {
     const plain = await advise(summary({ s: 0.1, h: false }));
     const six = await advise(summary({ s: 0.1, h: false, sni_missing_ratio: 0, sni_distinct_count: 6 }));
     const many = await advise(summary({ s: 0.1, h: false, sni_missing_ratio: 0, sni_distinct_count: 10000 }));
@@ -73,7 +73,7 @@ describe("SNI 加分", () => {
     expect(full.model_score).toBe(1);
   });
 
-  it.fails("0.86 與 0.89 加分後仍低於 0.90，SNI 項單獨不足以改變決策", async () => {
+  it("0.86 與 0.89 加分後仍低於 0.90，SNI 項單獨不足以改變決策", async () => {
     const low = await advise(summary({ sni_missing_ratio: 0, sni_distinct_count: 6 }));
     const near = await advise(summary({ s: 0.45, sni_missing_ratio: 0, sni_distinct_count: 6 }));
     expect(low.model_score).toBe(0.899);
@@ -92,7 +92,7 @@ describe("SNI 加分", () => {
 });
 
 describe("SNI 原文不進建議", () => {
-  it.fails("程式註解寫明 SNI 項單獨不足以改變決策，且意圖路徑沒有原文欄名", () => {
+  it("程式註解寫明 SNI 項單獨不足以改變決策，且意圖路徑沒有原文欄名", () => {
     const repo = fileURLToPath(new URL("..", import.meta.url));
     const fake = readFileSync(join(repo, "src/intent/fake.ts"), "utf8");
     expect(fake).toContain(PHRASE);

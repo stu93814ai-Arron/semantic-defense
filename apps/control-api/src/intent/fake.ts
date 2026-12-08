@@ -17,6 +17,28 @@ function milli(n: number): number {
   return Math.round(n * 1000);
 }
 
+function finiteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * 相異 SNI 至少 6 才加 0.05（總召 12/9 04:19）。憑證指紋數不計。
+ * SNI 項單獨不足以改變決策。日後模型分數接上成案或待審時，單靠這項加分不能跨過任何門檻。
+ */
+function sniBonus(summary: MonitorCaseSummary): number {
+  if (!finiteNumber(summary.sni_distinct_count) || summary.sni_distinct_count < 6) return 0;
+  if (!finiteNumber(summary.sni_missing_ratio)) return 0;
+  return 0.05;
+}
+
+function withSni(base: number, summary: MonitorCaseSummary): number {
+  const bonus = sniBonus(summary);
+  if (bonus === 0) return base;
+  const raised = Math.min(1, base + bonus);
+  if (base < 0.9 && raised >= 0.9) return 0.899;
+  return Math.round(raised * 1000) / 1000;
+}
+
 function scoreOf(summary: MonitorCaseSummary): number {
   const spread = summary.u / summary.n;
   const dyn = (summary.port_ranges.registered + summary.port_ranges.dynamic) / summary.n;
@@ -26,7 +48,7 @@ function scoreOf(summary: MonitorCaseSummary): number {
     + (summary.h ? 0.15 : 0)
     + 0.1 * Math.min(dyn, 1);
   const unit = Math.min(1, Math.max(0, raw));
-  return Math.round(unit * 1000) / 1000;
+  return withSni(Math.round(unit * 1000) / 1000, summary);
 }
 
 function flood(summary: MonitorCaseSummary, spread: number): boolean {
