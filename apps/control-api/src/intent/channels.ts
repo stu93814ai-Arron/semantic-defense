@@ -95,6 +95,11 @@ function busy(): ChannelBusy {
   return { ok: false, reason: "channel_busy" };
 }
 
+/** 通道在 fn 的 promise 落定時才還。忽略中止、一直不結束的工作會占住名額（fail-closed）。 */
+function releaseWhenSettled(task: Promise<unknown>, release: () => void): void {
+  void task.then(release, release);
+}
+
 function positiveMs(timeoutMs: number | undefined): timeoutMs is number {
   return typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0;
 }
@@ -102,6 +107,7 @@ function positiveMs(timeoutMs: number | undefined): timeoutMs is number {
 /**
  * 先中止再拒絕，讓逾時贏過監聽器裡同步完成的工作。
  * 工作先結束就清掉計時，避免事後再中止。
+ * 這裡不釋放通道：租約要等 fn 自己的 promise 落定（見 releaseWhenSettled）。
  */
 function runLimited<T>(work: T | Promise<T>, timeoutMs: number | undefined, abort: () => void): Promise<T> {
   const task = Promise.resolve(work);
@@ -138,8 +144,8 @@ export class IntentChannelPool {
   }
 
   /**
-   * 取得後執行 fn，並在 finally 釋放。
-   * fn 回傳、丟例外、拒絕，或 timeoutMs 到點，都只釋放一次。
+   * 取得後執行 fn。呼叫端在 timeoutMs 到點被拒絕，訊息不變。
+   * 通道要等 fn 的 promise 落定才釋放；中止後立刻結束的工作，結果與立刻釋放相同。
    * 滿載則立刻回忙碌，不呼叫 fn。
    */
   async withChannel<T>(
@@ -150,11 +156,9 @@ export class IntentChannelPool {
     const got = this.acquire(kind);
     if (!got.ok) return got;
     const ac = new AbortController();
-    try {
-      return await runLimited(fn(ac.signal), opts?.timeoutMs, () => { ac.abort(); });
-    } finally {
-      got.lease.release();
-    }
+    const task = Promise.resolve().then(() => fn(ac.signal));
+    releaseWhenSettled(task, () => { got.lease.release(); });
+    return await runLimited(task, opts?.timeoutMs, () => { ac.abort(); });
   }
 
   private slot(kind: IntentChannelKind): Slot | undefined {

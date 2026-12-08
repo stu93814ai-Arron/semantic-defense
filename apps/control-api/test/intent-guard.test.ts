@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseMonitorCaseSummary, type MonitorCaseSummary } from "@semantic-defense/contracts";
 
 /**
- * S4a 資安條件 A1、A2(a)、A3。實作前為 it.fails；實作後改回 it。
+ * S4a 資安條件 A1、A2(a)、A3。實作後 it.fails 已改回 it()。
  * A1：log 丟例外時執行器仍 resolve，且沒有未捕捉例外。
  * A2：忽略 abort、永不結束的工作仍占分析名額，直到它自己結束。
  * A3：有 signal 時執行器不自建計時器；通道逾時是唯一計時器。
@@ -128,7 +128,7 @@ function freeCount(pool: Pool, kind: Kind, limit: number): number {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("A1 log 丟例外仍 resolve", () => {
-  it.fails("畸形輸出是 invalid，沒有未捕捉例外", async () => {
+  it("畸形輸出是 invalid，沒有未捕捉例外", async () => {
     vi.useFakeTimers();
     const ears = listen();
     try {
@@ -138,7 +138,7 @@ describe("A1 log 丟例外仍 resolve", () => {
     } finally { ears.stop(); }
   });
 
-  it.fails("模型拒絕是 unavailable，沒有未捕捉例外", async () => {
+  it("模型拒絕是 unavailable，沒有未捕捉例外", async () => {
     vi.useFakeTimers();
     const ears = listen();
     try {
@@ -148,7 +148,7 @@ describe("A1 log 丟例外仍 resolve", () => {
     } finally { ears.stop(); }
   });
 
-  it.fails("摘要未過契約是 unavailable 且不呼叫模型", async () => {
+  it("摘要未過契約是 unavailable 且不呼叫模型", async () => {
     vi.useFakeTimers();
     const ears = listen();
     try {
@@ -162,7 +162,7 @@ describe("A1 log 丟例外仍 resolve", () => {
     } finally { ears.stop(); }
   });
 
-  it.fails("逾時仍 resolve 為 timeout，沒有未捕捉例外", async () => {
+  it("逾時仍 resolve 為 timeout，沒有未捕捉例外", async () => {
     vi.useFakeTimers();
     const ears = listen();
     try {
@@ -177,7 +177,7 @@ describe("A1 log 丟例外仍 resolve", () => {
 });
 
 describe("A2 忽略中止的工作占名額", () => {
-  it.fails("連續 600 次逾時後同時存活的分析工作不超過 6，聊天仍可取得，結束後額度恢復", async () => {
+  it("連續 600 次逾時後同時存活的分析工作不超過 6，聊天仍可取得，結束後額度恢復", async () => {
     vi.useFakeTimers();
     const pool = new (await loadPool()).IntentChannelPool();
     const ran = await burst(pool);
@@ -194,7 +194,7 @@ describe("A2 忽略中止的工作占名額", () => {
 });
 
 describe("A3 單一計時器與外部 signal", () => {
-  it.fails("進行中只有通道的一個計時器；3999 不逾時，4000 才逾時且執行器回 timeout", async () => {
+  it("進行中只有通道的一個計時器；3999 不逾時，4000 才逾時且執行器回 timeout", async () => {
     vi.useFakeTimers();
     const mod = await loadExecute();
     expect(mod.INTENT_TIMEOUT_MS).toBe(4_000);
