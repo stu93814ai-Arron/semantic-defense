@@ -7,7 +7,7 @@ import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * M2：一個案件寫入失敗不得中斷本輪，下輪也不先重打它。實作前為 it.fails。
+ * M2：一個案件寫入失敗不得中斷本輪，下輪也不先重打它。實作後 it.fails 已改回 it()。
  */
 
 const FAIL = "00000000-0000-4000-8000-000000000001";
@@ -65,7 +65,7 @@ afterAll(async () => { if (app) await app.close(); });
 beforeEach(async () => { await resetAdviceRows(app); });
 
 describe("單一案件失敗", () => {
-  it.fails("後面的案件同一輪仍會寫入，下一輪不會先重打失敗的那筆", async () => {
+  it("後面的案件同一輪仍會寫入，下一輪不會先重打失敗的那筆", async () => {
     for (let n = 1; n <= 21; n += 1) await pinCaseId(app, await openFlow(app, adviceIp(n)), cid(n));
     await app.db.exec(`CREATE OR REPLACE FUNCTION sd_test_block_one() RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN

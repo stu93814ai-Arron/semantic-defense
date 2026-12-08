@@ -15,6 +15,7 @@ const ACTOR = "system:intent";
 const BUSY_REASON = "channel_busy";
 const SUMMARY_LOG = "意圖建議摘要未建立";
 const FAIL_LOG = "意圖建議步驟失敗";
+const CASE_FAIL_LOG = "意圖建議案件失敗";
 const FAKE_IDENTITY: IntentModelIdentity = { id: "fake-intent", version: "1", kind: "fake" };
 
 export type AdviceLog = {
@@ -206,21 +207,30 @@ async function persist(
   });
 }
 
-async function oneCase(db: Db, opts: AdviceStepOpts, caseId: string): Promise<"used" | "skip"> {
+async function handleCase(db: Db, opts: AdviceStepOpts, caseId: string): Promise<"used" | "skip"> {
   const at = opts.now();
+  await markAttempt(db, caseId, at);
   const built = await buildMonitorCaseSummary(db, caseId);
   if (!built.ok) {
-    await markAttempt(db, caseId, at);
     opts.log.warn({ case_id: caseId, reason: built.reason }, SUMMARY_LOG);
     return "used";
   }
   const windowStart = Date.parse(built.summary.window_start);
-  if (await alreadyAdvised(db, caseId, windowStart)) return "skip";
+  if (await alreadyAdvised(db, caseId, windowStart)) return "used";
   const sha = summarySha256(built.summary);
   const started = Date.now();
   const result = await advise(opts.model, opts.pool, built.summary, started);
   await persist(db, opts.model, { caseId, windowStart, sha, at }, result);
   return "used";
+}
+
+async function oneCase(db: Db, opts: AdviceStepOpts, caseId: string): Promise<"used" | "skip"> {
+  try {
+    return await handleCase(db, opts, caseId);
+  } catch {
+    opts.log.error({ case_id: caseId }, CASE_FAIL_LOG);
+    return "used";
+  }
 }
 
 async function walk(db: Db, opts: AdviceStepOpts): Promise<void> {
@@ -236,7 +246,8 @@ async function walk(db: Db, opts: AdviceStepOpts): Promise<void> {
 /**
  * 判定 tick 之後的建議步驟。模型呼叫在交易外。
  * 摘要建不起來不寫列、不呼叫模型，只記原因碼與 case_id，並計入本輪名額。
- * 例外吞掉，只留一句固定日誌。
+ * 每個案件先記 attempted_at。案件例外只留一句固定日誌，並繼續下一個。
+ * 步驟本身的例外另留一句，不含案件內容。
  */
 export async function runCaseAdviceStep(db: Db, opts: AdviceStepOpts): Promise<void> {
   try {

@@ -110,7 +110,7 @@ describe("建議步驟", () => {
     const rows = await app.db.query<{ case_id: string }>("SELECT case_id FROM case_advice");
     expect(rows.rows.map((row) => row.case_id)).toEqual([good]);
     const attempts = await app.db.query<{ n: string }>("SELECT count(*) AS n FROM case_advice_attempts");
-    expect(Number(attempts.rows[0]?.n)).toBe(25);
+    expect(Number(attempts.rows[0]?.n)).toBe(26);
   });
 
   it("沒有流量表時記 schema_mismatch，查詢不丟例外", async () => {
@@ -170,14 +170,15 @@ describe("失敗、逾時與回滾", () => {
     await openFlow(app, adviceIp(1));
     await run(modelOf(() => Promise.resolve({ model_score: "RAW" })));
     expect((await adviceRows())[0]?.status).toBe("invalid");
-    const logs: string[] = [];
+    const logs: { keys: string; msg: string }[] = [];
     await resetAdviceRows(app);
     await openFlow(app, adviceIp(1));
     await run({
       identity: { id: "bad id", version: "1", kind: "fake" },
       advise: () => Promise.resolve(OK_OUTPUT),
-    }, { error: (_obj, msg) => { logs.push(msg ?? ""); } });
-    expect(logs).toEqual(["意圖建議步驟失敗"]);
+    }, { error: (obj, msg) => { logs.push({ keys: Object.keys(obj).sort().join(), msg: msg ?? "" }); } });
+    expect(logs).toEqual([{ keys: "case_id", msg: "意圖建議案件失敗" }]);
+    expect(JSON.stringify(logs).includes("bad")).toBe(false);
     expect(await adviceRows()).toHaveLength(0);
     expect((await app.db.query("SELECT state, max_confidence FROM blacklist_cases")).rows).toEqual(before);
   });
