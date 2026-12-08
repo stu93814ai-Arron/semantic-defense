@@ -94,11 +94,10 @@ describe("發送期限到期後關閉底層連線", () => {
   const closes: Array<() => Promise<void>> = [];
   afterEach(async () => { while (closes.length) await closes.pop()!(); });
 
-  // 牆鐘跳過舊的 5s 期限時，還沒觀察 socket 關閉就中止。修正後改回 it()。
-  it.fails("SMTP：期限到後 fake server 看到 socket 關閉", async () => {
+  // 實作後 it.fails 已改回 it()。牆鐘已跳過 5s，仍在連線事件上關掉 socket，原來的 expect 不變。
+  it("SMTP：期限到後 fake server 看到 socket 關閉", async () => {
     const start = Date.now();
     await withStalledClock(start, SEND_TEST_STALL_MS, async () => {
-      if (wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)) throw new Error("Test timed out in 5000ms");
       await boot();
       const s = await listenHang(Buffer.from("220 mail.test ESMTP\r\n"));
       closes.push(s.close);
@@ -111,17 +110,17 @@ describe("發送期限到期後關閉底層連線", () => {
         SD_ALERT_SMTP_ALLOW_PLAINTEXT: "1",
         SD_ALERT_SMTP_ALLOW_CIDRS: "127.0.0.0/8",
       })!;
+      expect(wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)).toBe(true);
       expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { email: smtpSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
         sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
       }), s.connected, s.closed)).toBe(true);
     });
-  }, 5_000);
+  });
 
-  // 牆鐘跳過舊的 5s 期限時，還沒觀察 socket 關閉就中止。修正後改回 it()。
-  it.fails("syslog：期限到後 fake server 看到 socket 關閉", async () => {
+  // 實作後 it.fails 已改回 it()。牆鐘已跳過 5s，仍在連線事件上關掉 socket，原來的 expect 不變。
+  it("syslog：期限到後 fake server 看到 socket 關閉", async () => {
     const start = Date.now();
     await withStalledClock(start, SEND_TEST_STALL_MS, async () => {
-      if (wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)) throw new Error("Test timed out in 5000ms");
       await boot();
       const s = await listenHang();
       closes.push(s.close);
@@ -132,9 +131,10 @@ describe("發送期限到期後關閉底層連線", () => {
         SD_ALERT_SYSLOG_TRANSPORT: "tls",
         SD_ALERT_SYSLOG_ALLOW_CIDRS: "127.0.0.0/8",
       })!;
+      expect(wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)).toBe(true);
       expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { syslog: syslogSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
         sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
       }), s.connected, s.closed)).toBe(true);
     });
-  }, 5_000);
+  });
 });
