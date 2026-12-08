@@ -185,6 +185,32 @@ const SCHEMA_STATEMENTS = [
   "CREATE INDEX IF NOT EXISTS alert_outbox_due ON alert_outbox (next_attempt_at, kind) WHERE status = 'pending'",
   "ALTER TABLE alert_outbox ADD COLUMN IF NOT EXISTS failed_at BIGINT NULL",
   "UPDATE alert_outbox SET failed_at = next_attempt_at WHERE status = 'failed' AND failed_at IS NULL",
+  // 摘要讀取用。非法字與 zone 回 NULL，不讓整段查詢失敗。IPv4-mapped 折成內嵌 v4，與案件 hostCidr 的 v4 鍵對得上。不改寫入。
+  `CREATE OR REPLACE FUNCTION sd_flow_src_inet(raw text) RETURNS inet
+LANGUAGE plpgsql STABLE AS $sd$
+DECLARE
+  value inet;
+  shown text;
+  tail text;
+BEGIN
+  IF raw IS NULL OR strpos(raw, '%') > 0 THEN
+    RETURN NULL;
+  END IF;
+  value := raw::inet;
+  IF family(value) = 4 THEN
+    RETURN value;
+  END IF;
+  shown := host(value);
+  IF left(shown, 7) = '::ffff:' THEN
+    tail := substring(shown FROM 8);
+    RETURN tail::inet;
+  END IF;
+  RETURN value;
+EXCEPTION
+  WHEN invalid_text_representation OR data_exception THEN
+    RETURN NULL;
+END
+$sd$`,
 ];
 
 /** 固定鍵：跨連線序列化 schema 遷移。 */

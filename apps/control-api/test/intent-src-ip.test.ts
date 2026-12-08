@@ -12,7 +12,7 @@ import { buildApp, type ControlApi } from "./helpers/app.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * A5：src_ip 在讀取時用 sd_flow_src_inet 比對。實作前為 it.fails；實作後改回 it。
+ * A5：src_ip 在讀取時用 sd_flow_src_inet 比對。實作後 it.fails 已改回 it()。
  * hostCidr 拒絕 IPv4-mapped，也拒絕 192.0.2.1（文件位址）。讀取把 mapped 折成內嵌 v4，
  * 所以只與 hostCidr 會接受的 v4 案件鍵對上，不另開一案。
  */
@@ -70,7 +70,7 @@ afterAll(async () => { if (app) await app.close(); });
 beforeEach(async () => { await resetDb(); });
 
 describe("src_ip inet 讀取", () => {
-  it.fails("三種 IPv6 寫法都計入 n、u 與 SNI，非法字與 zone 不計入也不讓查詢失敗", async () => {
+  it("三種 IPv6 寫法都計入 n、u 與 SNI，非法字與 zone 不計入也不讓查詢失敗", async () => {
     const ip = "2001:db9::1";
     const id = await openCase(ip);
     await rawFlow("v6-a", "2001:db9::1", 443, "a.example");
@@ -85,7 +85,7 @@ describe("src_ip inet 讀取", () => {
     expect(summary.sni_distinct_count).toBe(3);
   });
 
-  it.fails("IPv4-mapped 折到 hostCidr 接受的 v4，192.0.2.1 兩種寫法都不成案件鍵但仍算同一位址", async () => {
+  it("IPv4-mapped 折到 hostCidr 接受的 v4，192.0.2.1 兩種寫法都不成案件鍵但仍算同一位址", async () => {
     expect(hostCidr("64.0.113.20")).toBe("64.0.113.20/32");
     expect(hostCidr("::ffff:64.0.113.20")).toBeNull();
     expect(hostCidr("192.0.2.1")).toBeNull();
@@ -107,7 +107,7 @@ describe("src_ip inet 讀取", () => {
     expect(doc.rows).toHaveLength(3);
   });
 
-  it.fails("位址參數維持 $3，含引號與 SQL 片段時不丟錯也不多算", async () => {
+  it("位址參數維持 $3，含引號與 SQL 片段時不丟錯也不多算", async () => {
     const body = windowSqlSource();
     expect(body).toContain("sd_flow_src_inet(src_ip) = sd_flow_src_inet($3)");
     expect(body.includes("src_ip::inet")).toBe(false);

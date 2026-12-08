@@ -4,6 +4,8 @@ import type { Queryable } from "./db.js";
  * 案件窗內的 SNI／憑證計數（總召 12/2 15:02 裁示）。
  * 只回筆數。原文與指紋留在這個函式裡，不進 intent／摘要／回傳值。
  * 兩欄不齊時 tallies 為 null，呼叫端省略三個計數。
+ * src_ip 用 sd_flow_src_inet 比較，不在 WHERE 直接轉型：Postgres 不保證先過濾再轉型。
+ * 函式吞掉非法字與 zone；IPv4-mapped 折成內嵌 v4 後再比。$3 維持參數。
  */
 
 export type TlsTallies = { rows: number; missing: number; hosts: number; certs: number };
@@ -29,7 +31,8 @@ function pairKey(sensorId: string, appId: string): string {
 function windowSql(withTls: boolean): string {
   const tls = withTls ? `, ${SNI_COL} AS host, ${CERT_COL} AS fp` : "";
   return `SELECT app_id, sensor_id, dst_port, bytes_out, packets, duration_ms${tls}
-    FROM flow_events WHERE ts_ms >= $1 AND ts_ms < $2 AND src_ip = $3`;
+    FROM flow_events WHERE ts_ms >= $1 AND ts_ms < $2
+      AND sd_flow_src_inet(src_ip) = sd_flow_src_inet($3)`;
 }
 
 async function tlsColumnsReady(q: Queryable): Promise<boolean> {
