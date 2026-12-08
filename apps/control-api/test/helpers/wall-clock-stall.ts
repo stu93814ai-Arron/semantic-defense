@@ -6,10 +6,6 @@ export const LOCK_TEST_DEADLINE_MS = 20_000;
 /** 比舊期限多 1 秒。只改 Date，不真的睡，也不換掉 pg 用的 setTimeout。 */
 export const LOCK_TEST_STALL_MS = LOCK_TEST_DEADLINE_MS + 1_000;
 
-export function deadlineTimeoutMessage(deadlineMs: number): string {
-  return `Test timed out in ${deadlineMs}ms`;
-}
-
 export function wallClockPastDeadline(startMs: number, deadlineMs: number): boolean {
   return Date.now() - startMs >= deadlineMs;
 }

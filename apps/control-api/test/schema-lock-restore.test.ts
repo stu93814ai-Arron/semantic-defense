@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { type ClientHook, expectOpenDbRejected, settleOpenDb, useClientHooks } from "./helpers/pg-client-hook.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 import {
-  deadlineTimeoutMessage, LOCK_TEST_DEADLINE_MS, LOCK_TEST_STALL_MS, wallClockPastDeadline, withStalledClock,
+  LOCK_TEST_DEADLINE_MS, LOCK_TEST_STALL_MS, wallClockPastDeadline, withStalledClock,
 } from "./helpers/wall-clock-stall.js";
 
 const DB_SRC = join(dirname(fileURLToPath(import.meta.url)), "../src/db.ts");
@@ -43,12 +43,68 @@ function isAdvisoryLockAttempt(sql: string): boolean {
   return sql.includes("pg_advisory_lock(") && !sql.includes("unlock");
 }
 
-/** 舊的 20s 牆鐘期限：跳過之後，取鎖那一句先被期限殺掉，到不了原來的 expect。 */
-function abortLockPastDeadline(start: number): NonNullable<ClientHook["onQuery"]> {
+const WAITER_POLL_LIMIT = 1_000;
+const ADVISORY_KEY_SPAN = 2 ** 32;
+
+function advisoryKeyParts(key: number): { classid: number; objid: number } {
+  return { classid: Math.floor(key / ADVISORY_KEY_SPAN), objid: key % ADVISORY_KEY_SPAN };
+}
+
+function yieldImmediate(): Promise<void> {
+  return new Promise((resolve) => { setImmediate(resolve); });
+}
+
+async function advisoryWaiterPid(client: pg.Client, parts: { classid: number; objid: number }): Promise<number | undefined> {
+  const found = await client.query<{ pid: number }>(
+    `SELECT pid FROM pg_locks
+     WHERE locktype = 'advisory' AND classid = $1 AND objid = $2 AND objsubid = 1
+       AND NOT granted
+       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+    [parts.classid, parts.objid],
+  );
+  const pid = found.rows[0]?.pid;
+  return pid === undefined ? undefined : Number(pid);
+}
+
+async function cancelBackend(client: pg.Client, pid: number): Promise<void> {
+  await client.query("SELECT pg_cancel_backend($1)", [pid]);
+}
+
+/**
+ * 取鎖那一句會堵住。等 pg_locks 出現等待者再取消該後端，
+ * Postgres 仍回 57014，不必坐等 statement_timeout 的牆鐘。
+ * 輪詢上限是讓出次數，不是毫秒。
+ */
+async function cancelWhenAdvisoryWaiter(url: string, key: number, attempt: Promise<unknown>): Promise<void> {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  let settled = false;
+  void attempt.then(() => { settled = true; }, () => { settled = true; });
+  try {
+    const parts = advisoryKeyParts(key);
+    for (let i = 0; i < WAITER_POLL_LIMIT; i += 1) {
+      if (settled) return;
+      const pid = await advisoryWaiterPid(client, parts);
+      if (pid === undefined) {
+        await yieldImmediate();
+        continue;
+      }
+      await cancelBackend(client, pid);
+      return;
+    }
+    if (!settled) throw new Error("advisory lock waiter did not appear");
+  } finally {
+    await client.end();
+  }
+}
+
+function releaseLockWhenWaiter(url: string): NonNullable<ClientHook["onQuery"]> {
   return async (info) => {
-    const past = isAdvisoryLockAttempt(info.sql) && wallClockPastDeadline(start, LOCK_TEST_DEADLINE_MS);
-    if (past) throw new Error(deadlineTimeoutMessage(LOCK_TEST_DEADLINE_MS));
-    return failRestore(info);
+    if (!isAdvisoryLockAttempt(info.sql)) return failRestore(info);
+    const pending = info.run();
+    void pending.catch(() => {});
+    await cancelWhenAdvisoryWaiter(url, SCHEMA_LOCK, pending);
+    return pending;
   };
 }
 
@@ -88,17 +144,18 @@ describe("acquireSchemaLock 還原 statement_timeout", () => {
     expect(afterRestore).toBe(baseline);
   });
 
-  // 牆鐘跳過舊的 20s 期限時，這支仍走期限中止，原來的 expect 失敗。修正後改回 it()。
-  it.fails("取鎖失敗且還原也失敗時，仍拋取鎖的原錯（不是還原錯）", async () => {
+  // 實作後 it.fails 已改回 it()。牆鐘已跳過 20s，仍等 pg_locks 的等待者再取消，原來的 expect 不變。
+  it("取鎖失敗且還原也失敗時，仍拋取鎖的原錯（不是還原錯）", async () => {
     const url = requireDatabaseUrl();
     const holder = new pg.Client({ connectionString: url });
     await holder.connect();
     await holder.query("SELECT pg_advisory_lock($1)", [SCHEMA_LOCK]);
     const start = Date.now();
-    installClientHook({ onQuery: abortLockPastDeadline(start) });
+    installClientHook({ onQuery: releaseLockWhenWaiter(url) });
     try {
       await withStalledClock(start, LOCK_TEST_STALL_MS, async () => {
         const err = await expectOpenDbRejected();
+        expect(wallClockPastDeadline(start, LOCK_TEST_DEADLINE_MS)).toBe(true);
         expect((err as Error).message).toBe(MIGRATE_ADVISORY_LOCK_FAILED);
         expect(((err as Error).message) || "").not.toBe(MIGRATE_TIMEOUT_RESTORE_FAILED);
       });
@@ -106,7 +163,7 @@ describe("acquireSchemaLock 還原 statement_timeout", () => {
       await holder.query("SELECT pg_advisory_unlock($1)", [SCHEMA_LOCK]).catch(() => {});
       await holder.end().catch(() => {});
     }
-  }, 20_000);
+  });
 
   it("遷移連線以 release(true) 丟棄，不還回 pool", async () => {
     const releases: unknown[] = [];
