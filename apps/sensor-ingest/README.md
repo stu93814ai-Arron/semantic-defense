@@ -19,7 +19,15 @@
 - 啟動時 `ensureFlowSchema`（flow-store）在一個交易內、持有 advisory lock：補欄、建 `flow_ts_ms(TEXT)`（只吞 data_exception 與 feature_not_supported → NULL）、回填 `WHERE ts_ms IS NULL`、建索引 `flow_events_group_ms`、移除舊索引 `flow_events_group`。回填每次啟動都跑，會全表掃描 flow_events——見 `docs/deploy-checklist.md` R15。
 
 ## 保留期
-年齡 ≥ 7 天（`now - received_at >= 7 * 24 * 60 * 60 * 1000`）即刪；每次寫入前執行，另 export `purgeExpired(db, now)`。
+年齡 ≥ 7 天（`now - received_at >= 7 * 24 * 60 * 60 * 1000`）即刪；每次寫入前執行，另 export `purgeExpired(db, now)`。`tls_sni` 與 `tls_server_cert_sha256` 跟整列一起刪，不另設期限。
+
+## 感測器擷取規格（TLS，總召 12/2 15:02 裁示）
+不解密、不解析 X.509。第一版只存這兩個可省略欄位，不計分。
+
+- `tls_sni`：ClientHello 的 SNI，含 ECH outer。只送小寫 ASCII LDH（IDN 只送 punycode；每段 ≤63、整名 ≤253）。不改大小寫、不去結尾點。不合法就整筆不送。
+- `tls_server_cert_sha256`：只取伺服端到客戶端方向 Certificate 訊息裡的 leaf，對原始 DER 做 SHA-256，64 個小寫 hex。不碰客戶端 Certificate。TLS 1.3 省略此欄。不送憑證上的文字、三個憑證布林（`self_signed`、`expired`、`name_mismatch`）、客戶端憑證的任何欄位或衍生值。
+
+400 不回顯 SNI 或指紋原文。原文不進摘要、提示、稽核、log、EDL。
 
 ## 測試
 `node scripts/with-pg.mjs pnpm exec vitest run --project sensor-ingest`。認證邏輯以 inject＋`requireHttps:false`；HTTPS 強制以預設設定 inject（426）及 openssl 自簽憑證的真實 TLS listen（200）驗證。測試表建於獨立 schema `sensor_ingest_test`。

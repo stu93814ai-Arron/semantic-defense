@@ -30,3 +30,5 @@ PLAN.md 標為 `uuid` 的欄位必須為 UUID 格式，非法格式整份拒絕�
 - `count`、`normal_neighbor_count` 必須為**整數**（拒絕 `-1`、`1.5`；若執行期可傳入則亦拒 `NaN`／`Infinity`）
 
 本目錄假資料已符合 R1／R2（UUID、白名單識別字、非負整數計數）。
+
+O5a（總召 12/2 15:02 裁示）：`flows/client-cert-negative.json`、`flows/tls13-omit.json`、`flows/server-leaf.json`。只取伺服端 leaf 的雜湊；客戶端憑證與 TLS 1.3 不產生指紋。

@@ -37,6 +37,13 @@
 }
 ```
 不得含封包內容、TLS 解密結果、URL、標頭。保留 7 天後刪除。
+
+總召 12/2 15:02 裁示另允許兩個可省略欄位（第一版只存、不計分）：
+
+- `tls_sni`：小寫 LDH 主機名，含 ECH outer SNI。不合法整份拒收。
+- `tls_server_cert_sha256`：伺服端到客戶端 Certificate 的 leaf，原始 DER 的 SHA-256（64 個小寫 hex）。感測器不解析 X.509，只取該 leaf；TLS 1.3 省略。不收客戶端憑證、三個憑證布林、憑證文字。
+
+原文隨 `flow_events` 留 7 天，不進摘要、提示、稽核、log、EDL。
 欄位規則：src_ip／dst_ip 僅單一 IPv4／IPv6（不收 CIDR）；src_port／dst_port int 1–65535；protocol ∈ ["tcp","udp"]；bytes_in／bytes_out／packets／duration_ms 為非負整數。
 bytes_out 是從 dst 回到 src 的方向（不新增欄位）。
 
