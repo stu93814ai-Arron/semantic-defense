@@ -4,7 +4,7 @@ import type { Db } from "./db.js";
 import {
   INTENT_CHANNEL_TIMEOUT, type ChannelBusy, type IntentChannelPool,
 } from "./intent/channels.js";
-import { executeIntent, INTENT_TIMEOUT_MS, type IntentRunResult } from "./intent/execute.js";
+import { executeIntent, INTENT_TIMEOUT_MS, type IntentCall, type IntentRunResult } from "./intent/execute.js";
 import type { IntentModel, IntentModelIdentity } from "./intent/model.js";
 import { buildMonitorCaseSummary, summarySha256 } from "./intent/summary.js";
 
@@ -123,8 +123,9 @@ export async function insertCaseAdvice(db: Db, row: AdviceWrite): Promise<boolea
   });
 }
 
-function isBusy(value: IntentRunResult | ChannelBusy): value is ChannelBusy {
-  return "reason" in value;
+function isBusy(value: unknown): value is ChannelBusy {
+  if (typeof value !== "object" || value === null || !("reason" in value)) return false;
+  return value.reason === "channel_busy";
 }
 
 function latencySince(start: number): number {
@@ -135,20 +136,29 @@ function latencySince(start: number): number {
 async function advise(
   model: IntentModel, pool: IntentChannelPool, summary: MonitorCaseSummary, started: number,
 ): Promise<Advised> {
-  try {
-    const out = await pool.withChannel(
-      "analysis",
-      (signal) => executeIntent(model, summary, undefined, { signal }),
-      { timeoutMs: INTENT_TIMEOUT_MS },
-    );
-    if (isBusy(out)) return { kind: "busy" };
-    return { kind: "run", run: out };
-  } catch (err) {
-    if (err instanceof Error && err.message === INTENT_CHANNEL_TIMEOUT) {
-      return { kind: "timeout", latency: latencySince(started) };
-    }
+  let call: IntentCall | undefined;
+  const channel = pool.withChannel(
+    "analysis",
+    (signal) => {
+      call = executeIntent(model, summary, undefined, { signal });
+      return call.settled;
+    },
+    { timeoutMs: INTENT_TIMEOUT_MS },
+  );
+  const guarded = channel.then((value) => value, (err: unknown) => {
+    if (err instanceof Error && err.message === INTENT_CHANNEL_TIMEOUT) return undefined;
     throw err;
+  });
+  await Promise.resolve();
+  if (!call) {
+    const out = await guarded;
+    if (isBusy(out)) return { kind: "busy" };
+    return { kind: "timeout", latency: latencySince(started) };
   }
+  void guarded.then(() => undefined, () => undefined);
+  const run = await call;
+  if (run.status === "timeout") return { kind: "timeout", latency: latencySince(started) };
+  return { kind: "run", run };
 }
 
 async function candidates(db: Db): Promise<string[]> {

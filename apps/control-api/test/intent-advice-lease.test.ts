@@ -8,7 +8,7 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * M1：advise 忽略 signal 時，分析名額要留到它真正結束。
- * 結果仍在 4 秒回 timeout。實作前為 it.fails。
+ * 結果仍在 4 秒回 timeout。實作後 it.fails 已改回 it()。
  */
 
 type Log = { warn(obj: object, msg?: string): void; error(obj: object, msg?: string): void };
@@ -70,7 +70,7 @@ beforeEach(async () => {
 });
 
 describe("忽略 signal 仍占名額", () => {
-  it.fails("多輪之後同時存活的分析工作不超過上限，滿載寫 unavailable，結束後額度恢復", async () => {
+  it("多輪之後同時存活的分析工作不超過上限，滿載寫 unavailable，結束後額度恢復", async () => {
     const pool = slots();
     const hung = model();
     await openFlow(app, adviceIp(1));

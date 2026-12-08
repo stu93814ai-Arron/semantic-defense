@@ -24,6 +24,9 @@ export type IntentRunResult =
 export type IntentLog = (entry: IntentLogEntry) => void;
 export type ExecuteIntentOpts = { signal?: AbortSignal };
 
+/** 結果 promise 到點就落定；settled 要等 advise 自己結束，通道租約跟這一個。 */
+export type IntentCall = Promise<IntentRunResult> & { readonly settled: Promise<void> };
+
 type FailStatus = IntentLogEntry["status"];
 type Finish = (row: IntentRunResult, failure: FailStatus | null) => void;
 
@@ -87,41 +90,54 @@ function finishOf(
   };
 }
 
-function adviseInto(
-  model: IntentModel, summary: MonitorCaseSummary, signal: AbortSignal, start: number, finish: Finish,
-): void {
-  void Promise.resolve()
-    .then(() => model.advise(summary, signal))
-    .then(
-      (raw) => {
-        const out = judged(raw, start);
-        finish(out.row, out.failure);
-      },
-      () => finish(failed("unavailable", start), "unavailable"),
-    );
+function adviseCall(model: IntentModel, summary: MonitorCaseSummary, signal: AbortSignal): Promise<unknown> {
+  return Promise.resolve().then(() => model.advise(summary, signal));
+}
+
+function followAdvise(pending: Promise<unknown>, start: number, finish: Finish, detach: () => void): void {
+  void pending.then(
+    (raw) => {
+      detach();
+      const out = judged(raw, start);
+      finish(out.row, out.failure);
+    },
+    () => {
+      detach();
+      finish(failed("unavailable", start), "unavailable");
+    },
+  );
+}
+
+function asCall(result: Promise<IntentRunResult>, pending: Promise<unknown>): IntentCall {
+  const settled = pending.then(() => undefined, () => undefined);
+  return Object.assign(result, { settled });
 }
 
 function arm(
   model: IntentModel, summary: MonitorCaseSummary, start: number, log: IntentLog | undefined,
-): Promise<IntentRunResult> {
+): IntentCall {
   const ac = new AbortController();
   const taken = openGuard();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return new Promise((resolve) => {
+  let pending: Promise<unknown> = Promise.resolve();
+  const result = new Promise<IntentRunResult>((resolve) => {
     const finish = finishOf(resolve, log, taken, () => { clearTimeout(timer); });
     timer = setTimeout(() => {
       ac.abort();
       finish(failed("timeout", start), "timeout");
     }, INTENT_TIMEOUT_MS);
-    adviseInto(model, summary, ac.signal, start, finish);
+    pending = adviseCall(model, summary, ac.signal);
+    followAdvise(pending, start, finish, () => undefined);
   });
+  return asCall(result, pending);
 }
 
 function armSignaled(
   model: IntentModel, summary: MonitorCaseSummary, start: number, log: IntentLog | undefined, signal: AbortSignal,
-): Promise<IntentRunResult> {
+): IntentCall {
   const taken = openGuard();
-  return new Promise((resolve) => {
+  let pending: Promise<unknown> = Promise.resolve();
+  const result = new Promise<IntentRunResult>((resolve) => {
     const finish = finishOf(resolve, log, taken);
     const onAbort = (): void => { finish(failed("timeout", start), "timeout"); };
     if (signal.aborted) {
@@ -129,31 +145,31 @@ function armSignaled(
       return;
     }
     signal.addEventListener("abort", onAbort, { once: true });
-    adviseInto(model, summary, signal, start, (row, failure) => {
-      signal.removeEventListener("abort", onAbort);
-      finish(row, failure);
-    });
+    pending = adviseCall(model, summary, signal);
+    followAdvise(pending, start, finish, () => { signal.removeEventListener("abort", onAbort); });
   });
+  return asCall(result, pending);
 }
 
-function unavailableEarly(log: IntentLog | undefined): Promise<IntentRunResult> {
-  const row = unavailableNow();
-  return Promise.resolve(row).then((value) => {
+function unavailableEarly(log: IntentLog | undefined): IntentCall {
+  const result = Promise.resolve(unavailableNow()).then((value) => {
     emit(log, "unavailable");
     return value;
   });
+  return asCall(result, Promise.resolve());
 }
 
 /**
  * 單次呼叫模型。輸入再驗一次，未過契約者不送出。
  * 沒有 signal 時自己用 INTENT_TIMEOUT_MS 中止，不重試；之後才到的回傳直接丟掉。
  * 有 signal 時不再自建計時器或 AbortController，中止即 timeout。
+ * 回傳的結果到點就落定；settled 要等 advise 結束，忽略中止的工作就一直占著。
  * 回傳只對到契約的狀態與固定錯誤碼。log 只有固定短句，不含模型原文。
  * log 丟例外仍 resolve（先 resolve 再記，記的例外吞掉）。
  */
 export function executeIntent(
   model: IntentModel, summary: MonitorCaseSummary, log?: IntentLog, opts?: ExecuteIntentOpts,
-): Promise<IntentRunResult> {
+): IntentCall {
   const start = Date.now();
   if (!parseMonitorCaseSummary(summary).ok) return unavailableEarly(log);
   if (opts?.signal) return armSignaled(model, summary, start, log, opts.signal);
