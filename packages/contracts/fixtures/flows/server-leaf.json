@@ -1,0 +1,10 @@
+{
+  "direction": "server_to_client",
+  "tls": "1.2",
+  "leafDerSha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+  "self_signed": true,
+  "expired": true,
+  "name_mismatch": false,
+  "subject": "CN=server-leaf-text-do-not-store.example",
+  "pem": "-----BEGIN CERTIFICATE-----server-leaf-text-do-not-store"
+}

@@ -1,0 +1,7 @@
+{
+  "direction": "server_to_client",
+  "tls": "1.3",
+  "leafDerSha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+  "subject": "CN=tls13-marker-do-not-store.example",
+  "pem": "-----BEGIN CERTIFICATE-----tls13-marker-do-not-store"
+}
