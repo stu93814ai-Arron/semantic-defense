@@ -4,6 +4,7 @@ import { Id, NonNegInt, Port, Rfc3339 } from "./primitives.js";
 
 const Reason = z.enum(["n", "u", "s", "h"]);
 const Unit01 = z.number().finite().min(0).max(1);
+const CountCap = NonNegInt.max(10000);
 const PosCount = NonNegInt.refine((n) => n >= 1, { message: "min_1" });
 
 const TopDstPort = z.strictObject({
@@ -39,6 +40,10 @@ function uniquePorts(rows: readonly { port: number }[]): boolean {
   return new Set(rows.map((r) => r.port)).size === rows.length;
 }
 
+/** ratio 為 1 表示窗內沒有任何 SNI，相異數必須是 0（總召 12/2 15:02 裁示）。省略 distinct 不算 0。 */
+function missingSniHasNoHosts(v: { sni_missing_ratio?: number; sni_distinct_count?: number }): boolean {
+  return v.sni_missing_ratio !== 1 || v.sni_distinct_count === 0;
+}
 
 type Feat = { n: number; u: number; s: number; h: boolean; reasons: readonly string[] };
 
@@ -52,7 +57,8 @@ function reasonsMatchFeatures(v: Feat): boolean {
   );
 }
 
-/** PLAN-ADDENDUM-MONITOR：監看成案摘要（意圖模型唯一輸入；strict，禁 IP／自由文字／原 id）。 */
+/** PLAN-ADDENDUM-MONITOR：監看成案摘要（意圖模型唯一輸入；strict，禁 IP／自由文字／原 id）。
+ * O5b 另加三個可省略計數（總召 12/2 15:02 裁示）：沒有字串、沒有 sni_status。省略時不補欄位。 */
 export const MonitorCaseSummarySchema = z
   .strictObject({
     case_id: Id,
@@ -71,6 +77,9 @@ export const MonitorCaseSummarySchema = z
     bytes_out: Dist,
     packets: Dist,
     src_scope: z.enum(["private", "public"]),
+    sni_missing_ratio: Unit01.optional(),
+    sni_distinct_count: CountCap.optional(),
+    cert_fp_distinct_count: CountCap.optional(),
   })
   .refine(
     (v) => Date.parse(v.window_end) - Date.parse(v.window_start) === FLOW_WINDOW_MS,
@@ -104,6 +113,10 @@ export const MonitorCaseSummarySchema = z
   .refine((v) => reasonsMatchFeatures(v), {
     message: "reasons_features",
     path: ["reasons"],
+  })
+  .refine(missingSniHasNoHosts, {
+    message: "sni_missing_distinct",
+    path: ["sni_distinct_count"],
   });
 
 export type MonitorCaseSummary = z.infer<typeof MonitorCaseSummarySchema>;

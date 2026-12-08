@@ -315,7 +315,7 @@ describe("MonitorCaseSummarySchema 成案下限", () => {
 });
 
 /**
- * O5b 摘要計數（總召 12/2 15:02 裁示）。實作前 it.fails。
+ * O5b 摘要計數（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
  * 只加三個可省略數值：沒有字串、沒有 sni_status。
  * sni_missing_ratio 為 1 時 sni_distinct_count 必須是 0。
  * 三欄都省略時，解析結果與沒有這些欄位相同。
@@ -388,7 +388,7 @@ describe("O5b 摘要計數（總召 12/2 15:02 裁示）", () => {
     expectOmittedCountsMatchAbsent();
   });
 
-  it.fails("收下 0–1 的有限比例與上限 10000 的非負整數，拒絕 NaN／越界／字串", () => {
+  it("收下 0–1 的有限比例與上限 10000 的非負整數，拒絕 NaN／越界／字串", () => {
     expectCountRoundTrip({ sni_missing_ratio: 0, sni_distinct_count: 0, cert_fp_distinct_count: 0 });
     expectCountRoundTrip({ sni_missing_ratio: 0.5 });
     expectCountRoundTrip({ sni_distinct_count: 4 });
@@ -397,7 +397,7 @@ describe("O5b 摘要計數（總召 12/2 15:02 裁示）", () => {
     for (const extra of BAD_COUNTS) expect(parseMonitorCaseSummary(patch(extra)).ok, JSON.stringify(extra)).toBe(false);
   });
 
-  it.fails("sni_missing_ratio 為 1 時 sni_distinct_count 必須為 0；字串與 sni_status 不進契約", () => {
+  it("sni_missing_ratio 為 1 時 sni_distinct_count 必須為 0；字串與 sni_status 不進契約", () => {
     expectCountRoundTrip({ sni_missing_ratio: 1, sni_distinct_count: 0 });
     expectCountRoundTrip({ sni_missing_ratio: 1, sni_distinct_count: 0, cert_fp_distinct_count: 4 });
     expect(parseMonitorCaseSummary(patch({ sni_missing_ratio: 1, sni_distinct_count: 1 })).ok).toBe(false);

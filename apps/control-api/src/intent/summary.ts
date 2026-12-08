@@ -5,10 +5,11 @@ import {
 } from "@semantic-defense/contracts";
 import type { Queryable } from "../db.js";
 import { isGlobalUnicast } from "../net-scope.js";
+import { readCaseWindow, type TlsTallies, type WindowFactRow } from "../tls-window-counts.js";
 
 /**
- * 案件摘要建構器（S3）。只輸出已通過 parseMonitorCaseSummary 的摘要，或固定失敗。
- * 不寫日誌、不回原始列。契約 strict，不加欄位。
+ * 案件摘要建構器（S3、O5b）。只輸出已通過 parseMonitorCaseSummary 的摘要，或固定失敗。
+ * 不寫日誌、不回原始列。
  *
  * 選窗：該案命中裡信心最高的 window_start；同分取較晚者。窗的信心是該窗各列 confidence 的最大，
  * 不用 ontime_confidence。window_end = window_start + FLOW_WINDOW_MS。
@@ -20,6 +21,8 @@ import { isGlobalUnicast } from "../net-scope.js";
  * bytes_out／packets 的 median：排序後奇數取正中；偶數取兩個中間值的較小者（index n/2 - 1），不平均。
  * src_scope：isGlobalUnicast(案件 IP) 為 public，其餘（含 RFC1918、ULA、CGNAT、198.18/15）為 private。
  * summarySha256：驗證後對鍵排序的 JSON 取 SHA-256 hex；只回雜湊。
+ * SNI／憑證只進三個可省略計數（總召 12/2 15:02 裁示）：沒有 SNI 的流比例、相異 SNI 數、相異指紋數。
+ * 原文與指紋不進本目錄。沒有流、沒有表，或兩欄不齊時不計算，不產生 NaN／Infinity；省略等於沒有這些欄位。
  */
 
 export type SummaryResult =
@@ -43,9 +46,10 @@ type CaseRow = {
   expires_at: string | number; resolved_at: string | number | null;
 };
 type Fact = { app_id: string; sensor_id: string; dst_port: number; bytes_out: number; packets: number; duration_ms: number };
-type FactRow = {
-  app_id: string; sensor_id: string; dst_port: number | string;
-  bytes_out: number | string; packets: number | string; duration_ms: number | string;
+type CountFields = {
+  sni_missing_ratio: number;
+  sni_distinct_count: number;
+  cert_fp_distinct_count: number;
 };
 
 function hex(text: string | undefined, size: number): boolean {
@@ -138,6 +142,17 @@ function distOf(values: number[]): { min: number; median: number; max: number } 
   return { min: sorted.at(0) ?? 0, median: lowerMedian(values), max: sorted.at(-1) ?? 0 };
 }
 
+function countFields(t: TlsTallies | null): CountFields | undefined {
+  if (t === null || t.rows <= 0 || t.hosts > 10000 || t.certs > 10000) return undefined;
+  const ratio = t.missing / t.rows;
+  if (!Number.isFinite(ratio)) return undefined;
+  return {
+    sni_missing_ratio: ratio,
+    sni_distinct_count: t.hosts,
+    cert_fp_distinct_count: t.certs,
+  };
+}
+
 function toEvent(fact: Fact, ts: string): FlowMetadataEvent {
   return {
     flow_id: STUB_FLOW, app_id: GROUP_TS_APP, ts, src_ip: GROUP_SRC, dst_ip: GROUP_SRC,
@@ -146,7 +161,7 @@ function toEvent(fact: Fact, ts: string): FlowMetadataEvent {
   };
 }
 
-function assemble(caseId: string, windowStart: number, facts: Fact[], scope: "private" | "public"): unknown {
+function assemble(caseId: string, windowStart: number, facts: Fact[], scope: "private" | "public", tallies: TlsTallies | null): unknown {
   const ts = new Date(windowStart).toISOString();
   const [verdict] = judgeFlows(facts.map((fact) => toEvent(fact, ts)));
   if (!verdict) return null;
@@ -159,6 +174,7 @@ function assemble(caseId: string, windowStart: number, facts: Fact[], scope: "pr
     bytes_out: distOf(facts.map((fact) => fact.bytes_out)),
     packets: distOf(facts.map((fact) => fact.packets)),
     src_scope: scope,
+    ...countFields(tallies),
   };
 }
 
@@ -211,8 +227,7 @@ async function loadHits(q: Queryable, row: CaseRow): Promise<Hit[]> {
   }));
 }
 
-function toFact(row: FactRow, keys: Set<string>): Fact | null {
-  if (!keys.has(pairKey(row.sensor_id, row.app_id))) return null;
+function toFact(row: WindowFactRow): Fact {
   return {
     app_id: row.app_id, sensor_id: row.sensor_id, dst_port: Number(row.dst_port),
     bytes_out: Number(row.bytes_out), packets: Number(row.packets), duration_ms: Number(row.duration_ms),
@@ -224,19 +239,12 @@ async function flowsReady(q: Queryable): Promise<boolean> {
   return found.rows[0]?.ok === true;
 }
 
-async function loadFacts(q: Queryable, caseIp: string, windowStart: number, hits: Hit[]): Promise<Fact[]> {
-  if (!(await flowsReady(q))) return [];
-  const address = addressOf(caseIp);
-  const keys = keysFor(hits, windowStart);
-  const found = await q.query<FactRow>(
-    `SELECT app_id, sensor_id, dst_port, bytes_out, packets, duration_ms
-     FROM flow_events WHERE ts_ms >= $1 AND ts_ms < $2 AND src_ip = $3`,
-    [windowStart, windowStart + FLOW_WINDOW_MS, address],
+async function loadFacts(q: Queryable, caseIp: string, windowStart: number, hits: Hit[]): Promise<{ facts: Fact[]; tallies: TlsTallies | null }> {
+  if (!(await flowsReady(q))) return { facts: [], tallies: null };
+  const loaded = await readCaseWindow(
+    q, addressOf(caseIp), windowStart, windowStart + FLOW_WINDOW_MS, keysFor(hits, windowStart),
   );
-  return found.rows.flatMap((row) => {
-    const fact = toFact(row, keys);
-    return fact === null ? [] : [fact];
-  });
+  return { facts: loaded.rows.map(toFact), tallies: loaded.tallies };
 }
 
 /** 組某案件的監看摘要。找不到案件、沒有命中窗、或結果不合法，都回固定失敗，不附原始資料。 */
@@ -246,6 +254,6 @@ export async function buildMonitorCaseSummary(q: Queryable, caseId: string): Pro
   const hits = await loadHits(q, found);
   const windowStart = pickWindow(hits);
   if (windowStart === null) return NO_WINDOW;
-  const facts = await loadFacts(q, found.ip, windowStart, hits);
-  return accepted(assemble(found.case_id, windowStart, facts, scopeOf(found.ip)));
+  const loaded = await loadFacts(q, found.ip, windowStart, hits);
+  return accepted(assemble(found.case_id, windowStart, loaded.facts, scopeOf(found.ip), loaded.tallies));
 }

@@ -27,8 +27,9 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 const T0 = Date.parse("2026-11-09T00:00:00.000Z");
 const WIN = FLOW_WINDOW_MS;
 const KEYS = [
-  "app_count", "bytes_out", "case_id", "confidence", "h", "n", "packets", "port_ranges",
-  "reasons", "s", "sensor_count", "src_scope", "top_dst_ports", "u", "window_end", "window_start",
+  "app_count", "bytes_out", "case_id", "cert_fp_distinct_count", "confidence", "h", "n", "packets",
+  "port_ranges", "reasons", "s", "sensor_count", "sni_distinct_count", "sni_missing_ratio", "src_scope",
+  "top_dst_ports", "u", "window_end", "window_start",
 ];
 const RICH_IP = "64.0.113.77";
 const RICH_DST = "8.8.4.4";
@@ -379,7 +380,7 @@ describe("固定失敗與雜湊", () => {
 });
 
 /**
- * O5b 窗內計數（總召 12/2 15:02 裁示）。實作前 it.fails。
+ * O5b 窗內計數（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
  * 沒有流、沒有表、或 TLS 欄不齊：不產生 NaN／Infinity。欄不齊時省略三計數，與沒有這些欄位相同。
  * 欄齊且有流：沒有 SNI 的比例、相異 SNI 數、相異指紋數。序列化後不含 SNI 原文或指紋 hex。
  */
@@ -467,7 +468,7 @@ describe("O5b 窗內 SNI／憑證計數（總召 12/2 15:02 裁示）", () => {
     });
   });
 
-  it.fails("有流且欄齊：全缺為 1／0／0，序列化不含原文", async () => {
+  it("有流且欄齊：全缺為 1／0／0，序列化不含原文", async () => {
     const ip = "64.0.113.80";
     const summary = await built(ip, [one(ip, T0, 443), one(ip, T0, 80)]);
     expect(sniRatio(summary)).toBe(1);
@@ -477,7 +478,7 @@ describe("O5b 窗內 SNI／憑證計數（總召 12/2 15:02 裁示）", () => {
     assertClosed(summary, [ip]);
   });
 
-  it.fails("依窗內流計算比例與相異數，相同值只算一次，序列化不含原文或指紋", async () => {
+  it("依窗內流計算比例與相異數，相同值只算一次，序列化不含原文或指紋", async () => {
     const ip = "64.0.113.81";
     const mixed = await built(ip, [
       one(ip, T0, 443, { sni: SNI_A, cert: FP_A, flowId: fid(81) }),
@@ -502,7 +503,7 @@ describe("O5b 窗內 SNI／憑證計數（總召 12/2 15:02 裁示）", () => {
     assertClosed(shared, [SNI_A, SNI_B, FP_A, "64.0.113.82"]);
   });
 
-  it.fails("不計入窗外、他址、未命中 sensor 的流", async () => {
+  it("不計入窗外、他址、未命中 sensor 的流", async () => {
     const ip = "64.0.113.83";
     const other = "64.0.113.84";
     const id = await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [
