@@ -51,6 +51,8 @@ type HitIn = { start: number; confidence: number; sensor: string; appId: string;
 type FlowIn = {
   ip: string; at: number; port: number; sensor: string; appId: string; bytes: number;
   packets: number; duration: number; flowId: string; dst: string; srcPort: number;
+  sni?: string;
+  cert?: string;
 };
 
 let app: ControlApi;
@@ -78,11 +80,14 @@ function one(ip: string, at: number, port: number, over: Partial<FlowIn> = {}): 
 }
 
 function toFlow(row: FlowIn): FlowMetadataEvent {
-  return {
+  const flow: FlowMetadataEvent = {
     flow_id: row.flowId, app_id: row.appId, ts: new Date(row.at).toISOString(), src_ip: row.ip, dst_ip: row.dst,
     src_port: row.srcPort, dst_port: row.port, protocol: "tcp", bytes_in: 1, bytes_out: row.bytes,
     packets: row.packets, duration_ms: row.duration,
   };
+  if (row.sni !== undefined) flow.tls_sni = row.sni;
+  if (row.cert !== undefined) flow.tls_server_cert_sha256 = row.cert;
+  return flow;
 }
 
 function seat(i: number): { sensor: string; appId: string } {
@@ -370,5 +375,149 @@ describe("固定失敗與雜湊", () => {
     expect(src.includes(".log(")).toBe(false);
     expect(src.includes("stdout")).toBe(false);
     expect(src.includes("stderr")).toBe(false);
+  });
+});
+
+/**
+ * O5b 窗內計數（總召 12/2 15:02 裁示）。實作前 it.fails。
+ * 沒有流、沒有表、或 TLS 欄不齊：不產生 NaN／Infinity。欄不齊時省略三計數，與沒有這些欄位相同。
+ * 欄齊且有流：沒有 SNI 的比例、相異 SNI 數、相異指紋數。序列化後不含 SNI 原文或指紋 hex。
+ */
+const SNI_A = "leak-o5b-a.example";
+const SNI_B = "leak-o5b-b.example";
+const FP_A = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const FP_B = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+function sniRatio(summary: MonitorCaseSummary): unknown {
+  return (summary as { sni_missing_ratio?: unknown }).sni_missing_ratio;
+}
+function sniDistinct(summary: MonitorCaseSummary): unknown {
+  return (summary as { sni_distinct_count?: unknown }).sni_distinct_count;
+}
+function certDistinct(summary: MonitorCaseSummary): unknown {
+  return (summary as { cert_fp_distinct_count?: unknown }).cert_fp_distinct_count;
+}
+
+function assertNoNonFinite(value: unknown): void {
+  if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
+  else if (Array.isArray(value)) for (const item of value) assertNoNonFinite(item);
+  else if (value !== null && typeof value === "object") {
+    for (const item of Object.values(value as Record<string, unknown>)) assertNoNonFinite(item);
+  }
+}
+
+function plainCountKeys(): string[] {
+  return KEYS.filter((key) => key !== "sni_missing_ratio" && key !== "sni_distinct_count" && key !== "cert_fp_distinct_count");
+}
+
+async function built(ip: string, flows: FlowIn[]): Promise<MonitorCaseSummary> {
+  const { buildMonitorCaseSummary: build } = await api();
+  return expectSummary(await build(app.db, await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], flows)));
+}
+
+async function summaryWithoutTlsColumns(drop: () => Promise<unknown>): Promise<void> {
+  const { buildMonitorCaseSummary: build, summarySha256: digest } = await api();
+  const ip = "64.0.113.85";
+  const id = await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [one(ip, T0, 443, { flowId: fid(85) })]);
+  try {
+    await drop();
+    const result = await build(app.db, id);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.keys(result.summary).sort()).toEqual(plainCountKeys());
+    const text = JSON.stringify(result);
+    expect(text).not.toContain("sni_missing_ratio");
+    expect(text).not.toContain("sni_distinct_count");
+    expect(text).not.toContain("cert_fp_distinct_count");
+    assertNoNonFinite(result);
+    const parsed = parseMonitorCaseSummary(result.summary);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value).toEqual(result.summary);
+    expect(digest(result.summary)).toBe(digest(parsed.value));
+    assertClosed(result, [ip, fid(85)]);
+  } finally {
+    await createFlowTables(app.db);
+  }
+}
+
+describe("O5b 窗內 SNI／憑證計數（總召 12/2 15:02 裁示）", () => {
+  it("沒有流或沒有表時固定 schema_mismatch，且沒有 NaN／Infinity", async () => {
+    const { buildMonitorCaseSummary: build } = await api();
+    const empty = await seedSimple("64.0.113.86", T0, [hitAt(T0, 0.6, T0)], []);
+    const noFlows = await build(app.db, empty);
+    expect(noFlows).toEqual({ ok: false, reason: "schema_mismatch" });
+    assertNoNonFinite(noFlows);
+    expect(JSON.stringify(noFlows)).not.toMatch(/NaN|Infinity/);
+    await resetDb();
+    const id = await seedSimple("64.0.113.87", T0, [hitAt(T0, 0.6, T0)], [one("64.0.113.87", T0, 443)]);
+    await app.db.exec("DROP TABLE flow_events");
+    const noTable = await build(app.db, id);
+    expect(noTable).toEqual({ ok: false, reason: "schema_mismatch" });
+    assertNoNonFinite(noTable);
+    expect(JSON.stringify(noTable)).not.toMatch(/NaN|Infinity/);
+  });
+
+  it("TLS 欄不齊時省略三計數，與沒有這些欄位相同", async () => {
+    await summaryWithoutTlsColumns(() => app.db.exec("ALTER TABLE flow_events DROP COLUMN IF EXISTS tls_sni"));
+    await resetDb();
+    await summaryWithoutTlsColumns(async () => {
+      await app.db.exec("ALTER TABLE flow_events DROP COLUMN IF EXISTS tls_sni");
+      await app.db.exec("ALTER TABLE flow_events DROP COLUMN IF EXISTS tls_server_cert_sha256");
+    });
+  });
+
+  it.fails("有流且欄齊：全缺為 1／0／0，序列化不含原文", async () => {
+    const ip = "64.0.113.80";
+    const summary = await built(ip, [one(ip, T0, 443), one(ip, T0, 80)]);
+    expect(sniRatio(summary)).toBe(1);
+    expect(sniDistinct(summary)).toBe(0);
+    expect(certDistinct(summary)).toBe(0);
+    assertNoNonFinite(summary);
+    assertClosed(summary, [ip]);
+  });
+
+  it.fails("依窗內流計算比例與相異數，相同值只算一次，序列化不含原文或指紋", async () => {
+    const ip = "64.0.113.81";
+    const mixed = await built(ip, [
+      one(ip, T0, 443, { sni: SNI_A, cert: FP_A, flowId: fid(81) }),
+      one(ip, T0, 443, { sni: SNI_A, cert: FP_A, flowId: fid(82) }),
+      one(ip, T0, 8443, { sni: SNI_B, cert: FP_B, flowId: fid(83) }),
+      one(ip, T0, 80, { flowId: fid(84) }),
+    ]);
+    expect(mixed.n).toBe(4);
+    expect(sniRatio(mixed)).toBe(0.25);
+    expect(sniDistinct(mixed)).toBe(2);
+    expect(certDistinct(mixed)).toBe(2);
+    assertClosed(mixed, [SNI_A, SNI_B, FP_A, FP_B, "leak-o5b", ip]);
+    await resetDb();
+    const shared = await built("64.0.113.82", [
+      one("64.0.113.82", T0, 443, { sni: SNI_A, cert: FP_A }),
+      one("64.0.113.82", T0, 80, { sni: SNI_B, cert: FP_A }),
+      one("64.0.113.82", T0, 22, { sni: SNI_A }),
+    ]);
+    expect(sniRatio(shared)).toBe(0);
+    expect(sniDistinct(shared)).toBe(2);
+    expect(certDistinct(shared)).toBe(1);
+    assertClosed(shared, [SNI_A, SNI_B, FP_A, "64.0.113.82"]);
+  });
+
+  it.fails("不計入窗外、他址、未命中 sensor 的流", async () => {
+    const ip = "64.0.113.83";
+    const other = "64.0.113.84";
+    const id = await seedSimple(ip, T0, [hitAt(T0, 0.6, T0)], [
+      one(ip, T0, 443, { sni: SNI_A, cert: FP_A }),
+      one(ip, T0 + WIN, 443, { sni: SNI_B, cert: FP_B }),
+      one(other, T0, 443, { sni: SNI_B, cert: FP_B }),
+      one(ip, T0, 80, { sensor: "sensor-x", appId: "app-x", sni: SNI_B, cert: FP_B }),
+    ]);
+    const { buildMonitorCaseSummary: build } = await api();
+    const summary = expectSummary(await build(app.db, id));
+    expect(summary.n).toBe(1);
+    expect(sniRatio(summary)).toBe(0);
+    expect(sniDistinct(summary)).toBe(1);
+    expect(certDistinct(summary)).toBe(1);
+    assertClosed(summary, [SNI_A, SNI_B, FP_A, FP_B, ip, other]);
+    assertNoNonFinite(summary);
   });
 });

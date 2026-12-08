@@ -313,3 +313,96 @@ describe("MonitorCaseSummarySchema 成案下限", () => {
     expect(r.ok).toBe(false);
   });
 });
+
+/**
+ * O5b 摘要計數（總召 12/2 15:02 裁示）。實作前 it.fails。
+ * 只加三個可省略數值：沒有字串、沒有 sni_status。
+ * sni_missing_ratio 為 1 時 sni_distinct_count 必須是 0。
+ * 三欄都省略時，解析結果與沒有這些欄位相同。
+ */
+const LEAK_SNI = "leak-o5b.example";
+const LEAK_FP = "0123456789abcdef".repeat(4);
+const BAD_COUNTS: Obj[] = [
+  { sni_missing_ratio: Number.NaN },
+  { sni_missing_ratio: Number.POSITIVE_INFINITY },
+  { sni_missing_ratio: Number.NEGATIVE_INFINITY },
+  { sni_missing_ratio: -0.01 },
+  { sni_missing_ratio: 1.0000001 },
+  { sni_missing_ratio: null },
+  { sni_missing_ratio: true },
+  { sni_missing_ratio: "0" },
+  { sni_missing_ratio: LEAK_SNI },
+  { sni_distinct_count: -1 },
+  { sni_distinct_count: 1.5 },
+  { sni_distinct_count: 10001 },
+  { sni_distinct_count: null },
+  { sni_distinct_count: "1" },
+  { sni_distinct_count: false },
+  { cert_fp_distinct_count: -1 },
+  { cert_fp_distinct_count: 1.2 },
+  { cert_fp_distinct_count: 10001 },
+  { cert_fp_distinct_count: null },
+  { cert_fp_distinct_count: false },
+  { cert_fp_distinct_count: LEAK_FP },
+];
+
+function countMessages(extra: Obj): string[] {
+  const r = parseMonitorCaseSummary(patch(extra));
+  return r.ok ? [] : r.errors.map((e) => e.message);
+}
+
+function expectCountRoundTrip(extra: Obj): void {
+  const raw = patch(extra);
+  const r = parseMonitorCaseSummary(raw);
+  expect(r.ok, JSON.stringify(extra)).toBe(true);
+  if (r.ok) expect(r.value).toEqual(raw);
+}
+
+function expectOmittedCountsMatchAbsent(): void {
+  const raw = base();
+  const r = parseMonitorCaseSummary(raw);
+  expect(r.ok).toBe(true);
+  if (!r.ok) return;
+  expect(r.value).toEqual(raw);
+  expect(JSON.stringify(r.value)).toBe(JSON.stringify(raw));
+  expect(Object.keys(r.value)).toEqual(Object.keys(raw));
+  for (const key of ["sni_missing_ratio", "sni_distinct_count", "cert_fp_distinct_count", "sni_status"]) {
+    expect(Object.prototype.hasOwnProperty.call(r.value, key)).toBe(false);
+  }
+}
+
+function expectCountErrorsHideSecrets(): void {
+  expect(countMessages({ sni_status: "missing" })).toContain("unrecognized_keys");
+  expect(countMessages({ sni_missing_ratio: LEAK_SNI })).not.toContain("unrecognized_keys");
+  expect(countMessages({ sni_distinct_count: "2" })).not.toContain("unrecognized_keys");
+  expect(countMessages({ cert_fp_distinct_count: LEAK_FP })).not.toContain("unrecognized_keys");
+  for (const extra of [{ sni_missing_ratio: LEAK_SNI }, { sni_distinct_count: LEAK_SNI }, { cert_fp_distinct_count: LEAK_FP }, { sni_status: LEAK_SNI }]) {
+    const body = JSON.stringify(parseMonitorCaseSummary(patch(extra)));
+    expect(body).not.toContain(LEAK_SNI);
+    expect(body).not.toContain(LEAK_FP);
+  }
+}
+
+describe("O5b 摘要計數（總召 12/2 15:02 裁示）", () => {
+  it("三欄都省略時，解析結果與沒有這些欄位相同", () => {
+    expectOmittedCountsMatchAbsent();
+  });
+
+  it.fails("收下 0–1 的有限比例與上限 10000 的非負整數，拒絕 NaN／越界／字串", () => {
+    expectCountRoundTrip({ sni_missing_ratio: 0, sni_distinct_count: 0, cert_fp_distinct_count: 0 });
+    expectCountRoundTrip({ sni_missing_ratio: 0.5 });
+    expectCountRoundTrip({ sni_distinct_count: 4 });
+    expectCountRoundTrip({ cert_fp_distinct_count: 3 });
+    expectCountRoundTrip({ sni_missing_ratio: 0, sni_distinct_count: 10000, cert_fp_distinct_count: 10000 });
+    for (const extra of BAD_COUNTS) expect(parseMonitorCaseSummary(patch(extra)).ok, JSON.stringify(extra)).toBe(false);
+  });
+
+  it.fails("sni_missing_ratio 為 1 時 sni_distinct_count 必須為 0；字串與 sni_status 不進契約", () => {
+    expectCountRoundTrip({ sni_missing_ratio: 1, sni_distinct_count: 0 });
+    expectCountRoundTrip({ sni_missing_ratio: 1, sni_distinct_count: 0, cert_fp_distinct_count: 4 });
+    expect(parseMonitorCaseSummary(patch({ sni_missing_ratio: 1, sni_distinct_count: 1 })).ok).toBe(false);
+    expect(parseMonitorCaseSummary(patch({ sni_missing_ratio: 1 })).ok).toBe(false);
+    expect(parseMonitorCaseSummary(patch({ sni_missing_ratio: 1, cert_fp_distinct_count: 0 })).ok).toBe(false);
+    expectCountErrorsHideSecrets();
+  });
+});
