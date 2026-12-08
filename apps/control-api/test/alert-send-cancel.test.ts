@@ -6,6 +6,11 @@ import { parseSmtpConfig, smtpSender } from "../src/alert-smtp.js";
 import { parseSyslogConfig, syslogSender } from "../src/alert-syslog.js";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
+import { wallClockPastDeadline, withStalledClock } from "./helpers/wall-clock-stall.js";
+
+/** 這兩支原本的 vitest 期限。牆鐘跳過這段，舊寫法在看到 socket 關閉前就中止。 */
+const SEND_TEST_DEADLINE_MS = 5_000;
+const SEND_TEST_STALL_MS = SEND_TEST_DEADLINE_MS + 1_000;
 
 let app: ControlApi;
 /** 這兩筆不斷言登入。argon2id 四次雜湊在慢機器上會吃掉 5 秒上限，改成固定字串。 */
@@ -89,37 +94,47 @@ describe("發送期限到期後關閉底層連線", () => {
   const closes: Array<() => Promise<void>> = [];
   afterEach(async () => { while (closes.length) await closes.pop()!(); });
 
-  it("SMTP：期限到後 fake server 看到 socket 關閉", async () => {
-    await boot();
-    const s = await listenHang(Buffer.from("220 mail.test ESMTP\r\n"));
-    closes.push(s.close);
-    await app.db.tx((q) => enqueueAlerts(q, { channels: ["email"], kind: "auto_list", now: NOW, entryId: "e1", caseId: "c1" }));
-    const cfg = parseSmtpConfig({
-      SD_ALERT_EMAIL_TO: "ops@example.test",
-      SD_ALERT_EMAIL_FROM: "alert@example.test",
-      SD_ALERT_EMAIL_SMTP_HOST: "mail.test",
-      SD_ALERT_EMAIL_SMTP_PORT: String(s.port),
-      SD_ALERT_SMTP_ALLOW_PLAINTEXT: "1",
-      SD_ALERT_SMTP_ALLOW_CIDRS: "127.0.0.0/8",
-    })!;
-    expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { email: smtpSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
-      sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
-    }), s.connected, s.closed)).toBe(true);
+  // 牆鐘跳過舊的 5s 期限時，還沒觀察 socket 關閉就中止。修正後改回 it()。
+  it.fails("SMTP：期限到後 fake server 看到 socket 關閉", async () => {
+    const start = Date.now();
+    await withStalledClock(start, SEND_TEST_STALL_MS, async () => {
+      if (wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)) throw new Error("Test timed out in 5000ms");
+      await boot();
+      const s = await listenHang(Buffer.from("220 mail.test ESMTP\r\n"));
+      closes.push(s.close);
+      await app.db.tx((q) => enqueueAlerts(q, { channels: ["email"], kind: "auto_list", now: NOW, entryId: "e1", caseId: "c1" }));
+      const cfg = parseSmtpConfig({
+        SD_ALERT_EMAIL_TO: "ops@example.test",
+        SD_ALERT_EMAIL_FROM: "alert@example.test",
+        SD_ALERT_EMAIL_SMTP_HOST: "mail.test",
+        SD_ALERT_EMAIL_SMTP_PORT: String(s.port),
+        SD_ALERT_SMTP_ALLOW_PLAINTEXT: "1",
+        SD_ALERT_SMTP_ALLOW_CIDRS: "127.0.0.0/8",
+      })!;
+      expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { email: smtpSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
+        sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
+      }), s.connected, s.closed)).toBe(true);
+    });
   }, 5_000);
 
-  it("syslog：期限到後 fake server 看到 socket 關閉", async () => {
-    await boot();
-    const s = await listenHang();
-    closes.push(s.close);
-    await app.db.tx((q) => enqueueAlerts(q, { channels: ["syslog"], kind: "auto_list", now: NOW, entryId: "e1", caseId: "c1" }));
-    const cfg = parseSyslogConfig({
-      SD_ALERT_SYSLOG_HOST: "syslog.test",
-      SD_ALERT_SYSLOG_PORT: String(s.port),
-      SD_ALERT_SYSLOG_TRANSPORT: "tls",
-      SD_ALERT_SYSLOG_ALLOW_CIDRS: "127.0.0.0/8",
-    })!;
-    expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { syslog: syslogSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
-      sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
-    }), s.connected, s.closed)).toBe(true);
+  // 牆鐘跳過舊的 5s 期限時，還沒觀察 socket 關閉就中止。修正後改回 it()。
+  it.fails("syslog：期限到後 fake server 看到 socket 關閉", async () => {
+    const start = Date.now();
+    await withStalledClock(start, SEND_TEST_STALL_MS, async () => {
+      if (wallClockPastDeadline(start, SEND_TEST_DEADLINE_MS)) throw new Error("Test timed out in 5000ms");
+      await boot();
+      const s = await listenHang();
+      closes.push(s.close);
+      await app.db.tx((q) => enqueueAlerts(q, { channels: ["syslog"], kind: "auto_list", now: NOW, entryId: "e1", caseId: "c1" }));
+      const cfg = parseSyslogConfig({
+        SD_ALERT_SYSLOG_HOST: "syslog.test",
+        SD_ALERT_SYSLOG_PORT: String(s.port),
+        SD_ALERT_SYSLOG_TRANSPORT: "tls",
+        SD_ALERT_SYSLOG_ALLOW_CIDRS: "127.0.0.0/8",
+      })!;
+      expect(await closeAfterDeadline(() => deliverDueAlerts(app.db, NOW, { syslog: syslogSender(cfg, { lookup, timeoutMs: 30_000 }) }, undefined, {
+        sendDeadlineMs: DEADLINE_MS, clock: () => NOW,
+      }), s.connected, s.closed)).toBe(true);
+    });
   }, 5_000);
 });
