@@ -26,6 +26,23 @@ export const CORE_COVERAGE_INCLUDE = [
 ];
 // E2E（Playwright）不在 vitest 內跑
 const E2E = ["**/e2e/**", "**/*.e2e.*", "**/node_modules/**", "**/dist/**"];
+// 15–20 秒期限包住真實 lock_timeout、statement_timeout 或牆鐘等待，或會數叢集級 pg_locks。
+// 並行群組裡 worker 若沒把期限計時器跑出來，訊息仍是 Test timed out in 20000ms，
+// duration 卻是計時器真正觸發的時刻（守門員看到 48265ms 與 49718ms）。
+// fileParallelism: false 進序列階段，排在並行群組之後、一次一個檔。不改斷言、不拉長逾時。
+const CONTROL_API_SERIAL = [
+  "apps/control-api/test/judge-auto.test.ts",
+  "apps/control-api/test/judge-pending-backfill.test.ts",
+  "apps/control-api/test/ci-lock-race.test.ts",
+  "apps/control-api/test/username-normalize.test.ts",
+  "apps/control-api/test/schema-lock-restore.test.ts",
+  "apps/control-api/test/alert-r16-kinds.test.ts",
+  "apps/control-api/test/migrate-unlock-mask.test.ts",
+  "apps/control-api/test/pending-approve-cap.test.ts",
+  "apps/control-api/test/pending-approve-conflict.test.ts",
+  "apps/control-api/test/whitelist-auto-revoke.test.ts",
+  "apps/control-api/test/alert-webhook.test.ts",
+];
 export default defineConfig({
   test: {
     execArgv: ["--require", GUARD_REAL_KILL],
@@ -38,21 +55,14 @@ export default defineConfig({
       // groupOrder 0 時 vitest 把這些檔放進序列階段，排在下面的並行群組之後。
       { extends: true, test: { name: "flow-store", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
         fileParallelism: false, isolate: true, include: ["packages/flow-store/{src,test}/**/*.test.ts"] } },
-      // 這三支會看到叢集級 pg_locks，或用預設 template1 建庫。跟並行檔錯開，避免鎖計數與 CREATE DATABASE 互撞。
-      // 不改斷言。isolate 維持 true。同樣落在序列階段（fileParallelism: false）。
+      // 見 CONTROL_API_SERIAL。跟並行的 CREATE DATABASE／pg_terminate_backend 錯開。不改斷言。
       { extends: true, test: { name: "control-api-serial", environment: "node", exclude: E2E, testTimeout: 60_000, hookTimeout: 60_000,
         fileParallelism: false, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
-        include: [
-          "apps/control-api/test/judge-auto.test.ts",
-          "apps/control-api/test/judge-pending-backfill.test.ts",
-          "apps/control-api/test/ci-lock-race.test.ts",
-        ] } },
+        include: CONTROL_API_SERIAL } },
       // scripts/per-file-db.mjs 給每個檔自己的庫，TRUNCATE／advisory lock／CONCURRENTLY 都不跨檔。
       { extends: true, test: { name: "control-api", environment: "node", exclude: [
         ...E2E,
-        "apps/control-api/test/judge-auto.test.ts",
-        "apps/control-api/test/judge-pending-backfill.test.ts",
-        "apps/control-api/test/ci-lock-race.test.ts",
+        ...CONTROL_API_SERIAL,
       ], testTimeout: 60_000, hookTimeout: 60_000,
         fileParallelism: true, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
         include: ["apps/control-api/{src,test}/**/*.test.ts"] } },

@@ -126,11 +126,13 @@ async function seedChat(actor: string, conversationId: string | null, n: number)
   );
 }
 
-/** 等 advisory lock 出現等待者。setImmediate 只讓出事件圈，不睡固定時間。 */
+/** 等本庫出現 advisory lock 等待者。pg_locks 不帶 database 會數到別庫。setImmediate 只讓出事件圈。 */
 async function waitLockWaiter(classid: number): Promise<void> {
   for (;;) {
     const r = await app!.db.query<{ n: string }>(
-      "SELECT count(*)::text AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = $1 AND NOT granted",
+      `SELECT count(*)::text AS n FROM pg_locks
+       WHERE locktype = 'advisory' AND classid = $1 AND NOT granted
+         AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
       [classid],
     );
     if (Number(r.rows[0]?.n) > 0) return;
