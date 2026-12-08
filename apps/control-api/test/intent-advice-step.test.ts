@@ -8,7 +8,7 @@ import { createFlowTables } from "@semantic-defense/flow-store/testing";
 import { IntentChannelPool } from "../src/intent/channels.js";
 import { JUDGE_LOCK } from "../src/judge.js";
 import { buildApp, type ControlApi } from "./helpers/app.js";
-import { adviceIp, OK_OUTPUT, openBare, openFlow, resetAdviceRows } from "./helpers/advice-seed.js";
+import { adviceIp, OK_OUTPUT, openBare, openFlow, pinCaseId, resetAdviceRows } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
@@ -28,6 +28,11 @@ type Step = {
 
 let app: ControlApi;
 const calls = { n: 0 };
+const LAST_CASE = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+
+function lowCase(n: number): string {
+  return `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+}
 
 async function load(): Promise<Step> {
   const href = new URL("../src/case-advice.js", import.meta.url).href;
@@ -94,12 +99,14 @@ describe("建議步驟", () => {
     expect(await adviceRows()).toHaveLength(30);
   });
 
-  it("摘要失敗不寫列、不呼叫模型，也不會永遠占著名額", async () => {
+  it("摘要失敗不寫列、不呼叫模型，排最後的正常案件兩輪內會被處理", async () => {
     const warned: object[] = [];
-    for (let n = 1; n <= 25; n += 1) await openBare(app, adviceIp(n));
-    const good = await openFlow(app, adviceIp(40));
+    for (let n = 1; n <= 25; n += 1) await pinCaseId(app, await openBare(app, adviceIp(n)), lowCase(n));
+    const good = await pinCaseId(app, await openFlow(app, adviceIp(40)), LAST_CASE);
     await run(okModel(), { warn: (obj) => { warned.push(obj); } });
     expect(warned.length + calls.n).toBeLessThanOrEqual(20);
+    expect(calls.n).toBe(0);
+    expect(await adviceRows()).toHaveLength(0);
     const mark = warned.length;
     const seen = calls.n;
     expect(warned.every((obj) => Object.keys(obj).sort().join() === "case_id,reason")).toBe(true);
