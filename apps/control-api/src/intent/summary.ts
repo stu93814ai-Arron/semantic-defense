@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  FLOW_WINDOW_MS, judgeFlows, parseMonitorCaseSummary,
+  FLOW_WINDOW_MS, judgeFlows, medianOf, parseMonitorCaseSummary,
   type FlowMetadataEvent, type MonitorCaseSummary,
 } from "@semantic-defense/contracts";
 import type { Queryable } from "../db.js";
@@ -15,10 +15,12 @@ import { readCaseWindow, type TlsTallies, type WindowFactRow } from "../tls-wind
  * 不用 ontime_confidence。window_end = window_start + FLOW_WINDOW_MS。
  * 命中歸屬：case_hits.src_ip 等於案件 IP，且 first_seen_at ∈ [created_at, resolved_at ?? expires_at)。
  *
- * n／u／s／h／confidence／reasons 來自 judgeFlows（同一窗的 flow 先折成同一組）。不另寫計分。
+ * (sensor, app) 先合併再判定：n 是各組筆數的和，u 是埠的聯集。
+ * h、confidence、reasons 來自這批合併後流量的 judgeFlows，與摘要分布共用 medianOf。
+ * app_count、sensor_count 仍是組數，不因合併而變成 1。
  * top_dst_ports：count 遞減，同 count 取較小埠；長度 min(u, 5)。
  * port_ranges：0–1023、1024–49151、49152–65535，三段相加等於 n。
- * bytes_out／packets 的 median：排序後奇數取正中；偶數取兩個中間值的較小者（index n/2 - 1），不平均。
+ * bytes_out／packets 的 median：奇數取正中；偶數取兩個中間值的平均後無條件進位（契約仍是整數）。
  * src_scope：isGlobalUnicast(案件 IP) 為 public，其餘（含 RFC1918、ULA、CGNAT、198.18/15）為 private。
  * summarySha256：驗證後對鍵排序的 JSON 取 SHA-256 hex；只回雜湊。
  * SNI／憑證只進三個可省略計數（總召 12/2 15:02 裁示）：沒有 SNI 的流比例、相異 SNI 數、相異指紋數。
@@ -129,17 +131,9 @@ function topPorts(facts: Fact[], unique: number): { port: number; count: number 
     .map(([port, count]) => ({ port, count }));
 }
 
-/** 偶數筆取較低的中間值，不平均（契約 median 必須是整數）。 */
-function lowerMedian(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  const idx = sorted.length % 2 === 1 ? mid : mid - 1;
-  return sorted.at(idx) ?? 0;
-}
-
 function distOf(values: number[]): { min: number; median: number; max: number } {
   const sorted = [...values].sort((a, b) => a - b);
-  return { min: sorted.at(0) ?? 0, median: lowerMedian(values), max: sorted.at(-1) ?? 0 };
+  return { min: sorted.at(0) ?? 0, median: Math.ceil(medianOf(values)), max: sorted.at(-1) ?? 0 };
 }
 
 function countFields(t: TlsTallies | null): CountFields | undefined {

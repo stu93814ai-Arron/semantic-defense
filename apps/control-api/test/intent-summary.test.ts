@@ -17,7 +17,7 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
  * - 命中歸屬：src_ip 對上案件，且 first_seen_at ∈ [created_at, resolved_at ?? expires_at)。窗起點可以早於開案。
  * - top_dst_ports：count 遞減，同 count 較小埠在前，長度 min(u, 5)。
  * - port_ranges：1–1023／1024–49151／49152–65535，三段相加 = n。
- * - median：排序後奇數取正中；偶數取兩個中間值的較小者（不平均）。
+ * - median：排序後奇數取正中；偶數取兩個中間值的平均後無條件進位（總召 12/9 04:19 裁示、04:21 釐清）。
  * - src_scope：isGlobalUnicast 為 public，其餘為 private。
  * - n／u／s／h／confidence／reasons 與把同一窗 flow 折成一組的 judgeFlows 相同。
  * - 輸出必過 parseMonitorCaseSummary；不合法、無流量、無表 → {ok:false, reason:"schema_mismatch"}。
@@ -243,7 +243,7 @@ describe("選窗與命中歸屬", () => {
 });
 
 describe("聚合、分布、範圍", () => {
-  it("特徵沿用 judgeFlows；埠序、長度、三段加總、偶數 median、計數，且不含識別子", async () => {
+  it("特徵沿用 judgeFlows；埠序、長度、三段加總、平均後進位、計數，且不含識別子", async () => {
     const { buildMonitorCaseSummary: build } = await api();
     const summary = expectSummary(await build(app.db, await seedRich()));
     const verdict = collapsed(richRows(), summary.window_start);
@@ -254,7 +254,7 @@ describe("聚合、分布、範圍", () => {
     expect(summary.u).toBe(10);
     expect(summary.h).toBe(false);
     expect(summary.s).toBeGreaterThan(0);
-    expect(summary.packets.median).toBe(3);
+    expect(summary.packets.median).toBe(4);
     expect(summary.top_dst_ports).toEqual([
       { port: 443, count: 3 }, { port: 22, count: 2 }, { port: 80, count: 2 },
       { port: 8080, count: 1 }, { port: 8443, count: 1 },
@@ -263,8 +263,8 @@ describe("聚合、分布、範圍", () => {
     expect(summary.port_ranges).toEqual({ well_known: 7, registered: 2, dynamic: 5 });
     const ranges = summary.port_ranges;
     expect(ranges.well_known + ranges.registered + ranges.dynamic).toBe(summary.n);
-    expect(summary.bytes_out).toEqual({ min: 0, median: 30, max: 100 });
-    expect(summary.packets).toEqual({ min: 1, median: 3, max: 5 });
+    expect(summary.bytes_out).toEqual({ min: 0, median: 35, max: 100 });
+    expect(summary.packets).toEqual({ min: 1, median: 4, max: 5 });
     expect(summary.app_count).toBe(2);
     expect(summary.sensor_count).toBe(2);
     expect(summary.src_scope).toBe("public");

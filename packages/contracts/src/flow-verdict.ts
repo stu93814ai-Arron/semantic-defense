@@ -35,12 +35,13 @@ export type FlowVerdict = FlowScore & {
 /** 分組鍵：目前只用 app_id；之後加 sensor 只需改這裡。 */
 const groupKey = (f: FlowMetadataEvent, win: number) => JSON.stringify([f.app_id, f.src_ip, win]);
 
-const median = (xs: number[]): number => {
-  const a = [...xs].sort((x, y) => x - y);
-  const m = a.length >> 1;
-  const hi = a.at(m) ?? 0;
-  return a.length % 2 ? hi : ((a.at(m - 1) ?? 0) + hi) / 2;
-};
+/** 排序後奇數取正中；偶數取兩個中間值的平均，不取整。判定與摘要共用。 */
+export function medianOf(xs: number[]): number {
+  const sorted = [...xs].sort((x, y) => x - y);
+  const mid = sorted.length >> 1;
+  const hi = sorted.at(mid) ?? 0;
+  return sorted.length % 2 ? hi : ((sorted.at(mid - 1) ?? 0) + hi) / 2;
+}
 
 /** 依特徵計分；confidence 四捨五入到 1e-9 以避免浮點誤差影響門檻比較。 */
 export function scoreFeatures({ n, u, s, h }: FlowFeatures, thresholds: FlowThresholds = DEFAULT_FLOW_THRESHOLDS): FlowScore {
@@ -78,7 +79,7 @@ export function judgeFlows(
     const u = new Set(g.map((f) => f.dst_port)).size;
     const short = g.filter((f) => f.duration_ms < SHORT_DURATION_MS && f.bytes_out === 0).length;
     const s = n >= MIN_N_FOR_SH ? short / n : 0;
-    const h = n >= MIN_N_FOR_SH && u >= LOW_PACKET_MIN_U && median(g.map((f) => f.packets)) <= LOW_PACKET_MEDIAN;
+    const h = n >= MIN_N_FOR_SH && u >= LOW_PACKET_MIN_U && medianOf(g.map((f) => f.packets)) <= LOW_PACKET_MEDIAN;
     return {
       app_id, src_ip, window_start: new Date(win * FLOW_WINDOW_MS).toISOString(),
       n, u, s, h, ...scoreFeatures({ n, u, s, h }, thresholds),
