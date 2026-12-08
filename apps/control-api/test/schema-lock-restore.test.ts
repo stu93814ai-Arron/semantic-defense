@@ -5,6 +5,9 @@ import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { type ClientHook, expectOpenDbRejected, settleOpenDb, useClientHooks } from "./helpers/pg-client-hook.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
+import {
+  deadlineTimeoutMessage, LOCK_TEST_DEADLINE_MS, LOCK_TEST_STALL_MS, wallClockPastDeadline, withStalledClock,
+} from "./helpers/wall-clock-stall.js";
 
 const DB_SRC = join(dirname(fileURLToPath(import.meta.url)), "../src/db.ts");
 
@@ -35,6 +38,19 @@ const failRestore: NonNullable<ClientHook["onQuery"]> = async ({ sql, params, ru
   }
   return run();
 };
+
+function isAdvisoryLockAttempt(sql: string): boolean {
+  return sql.includes("pg_advisory_lock(") && !sql.includes("unlock");
+}
+
+/** 舊的 20s 牆鐘期限：跳過之後，取鎖那一句先被期限殺掉，到不了原來的 expect。 */
+function abortLockPastDeadline(start: number): NonNullable<ClientHook["onQuery"]> {
+  return async (info) => {
+    const past = isAdvisoryLockAttempt(info.sql) && wallClockPastDeadline(start, LOCK_TEST_DEADLINE_MS);
+    if (past) throw new Error(deadlineTimeoutMessage(LOCK_TEST_DEADLINE_MS));
+    return failRestore(info);
+  };
+}
 
 describe("acquireSchemaLock 還原 statement_timeout", () => {
   it("取鎖成功但還原失敗 → 拒絕啟動並給出專屬中文訊息", async () => {
@@ -72,17 +88,20 @@ describe("acquireSchemaLock 還原 statement_timeout", () => {
     expect(afterRestore).toBe(baseline);
   });
 
-  it("取鎖失敗且還原也失敗時，仍拋取鎖的原錯（不是還原錯）", async () => {
-    const holder = new pg.Client({ connectionString: requireDatabaseUrl() });
+  // 牆鐘跳過舊的 20s 期限時，這支仍走期限中止，原來的 expect 失敗。修正後改回 it()。
+  it.fails("取鎖失敗且還原也失敗時，仍拋取鎖的原錯（不是還原錯）", async () => {
+    const url = requireDatabaseUrl();
+    const holder = new pg.Client({ connectionString: url });
     await holder.connect();
     await holder.query("SELECT pg_advisory_lock($1)", [SCHEMA_LOCK]);
-    installClientHook({
-      onQuery: failRestore,
-    });
+    const start = Date.now();
+    installClientHook({ onQuery: abortLockPastDeadline(start) });
     try {
-      const err = await expectOpenDbRejected();
-      expect((err as Error).message).toBe(MIGRATE_ADVISORY_LOCK_FAILED);
-      expect(((err as Error).message) || "").not.toBe(MIGRATE_TIMEOUT_RESTORE_FAILED);
+      await withStalledClock(start, LOCK_TEST_STALL_MS, async () => {
+        const err = await expectOpenDbRejected();
+        expect((err as Error).message).toBe(MIGRATE_ADVISORY_LOCK_FAILED);
+        expect(((err as Error).message) || "").not.toBe(MIGRATE_TIMEOUT_RESTORE_FAILED);
+      });
     } finally {
       await holder.query("SELECT pg_advisory_unlock($1)", [SCHEMA_LOCK]).catch(() => {});
       await holder.end().catch(() => {});

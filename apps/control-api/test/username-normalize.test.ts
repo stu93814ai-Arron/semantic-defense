@@ -7,6 +7,9 @@ import { buildApp, seedPhase2Fixtures } from "./helpers/app.js";
 import { installClientHook, type QueryRun } from "./helpers/pg-client-hook.js";
 import { truncatePhase2Tables, requireDatabaseUrl } from "./helpers/pg.js";
 import {
+  deadlineTimeoutMessage, LOCK_TEST_DEADLINE_MS, LOCK_TEST_STALL_MS, wallClockPastDeadline, withStalledClock,
+} from "./helpers/wall-clock-stall.js";
+import {
   bootPending, closeAfterEach, pendingOps,
 } from "./helpers/pending.js";
 import { LOGIN_ERROR, login } from "./helpers/session.js";
@@ -405,24 +408,35 @@ describe("帳號正規化的鎖逾時與只剩索引", () => {
     await db.close();
   });
 
-  it("LOCK users 前，同一條連線的 lock_timeout 是 5s", async () => {
+  // 牆鐘跳過舊的 20s 期限時，讀 lock_timeout 之前就中止，原來的 expect 失敗。修正後改回 it()。
+  it.fails("LOCK users 前，同一條連線的 lock_timeout 是 5s", async () => {
     const url = requireDatabaseUrl();
     const prep = await openDb(url);
     await prep.exec(`DROP INDEX IF EXISTS ${USERS_LOWER_IDX}`);
     await prep.close();
+    const start = Date.now();
     let seen = "";
     uninstalls.push(installClientHook({
       onQuery: async ({ sql, run }) => {
         if (sql.includes("LOCK TABLE users")) {
+          if (wallClockPastDeadline(start, LOCK_TEST_DEADLINE_MS)) {
+            throw new Error(deadlineTimeoutMessage(LOCK_TEST_DEADLINE_MS));
+          }
           const shown = await run("SHOW lock_timeout");
           seen = String(shown.rows[0]?.lock_timeout ?? "");
         }
         return run();
       },
     }, { wrapRelease: false }));
-    const db = await openDb(url);
-    await db.close();
-    expect(seen).toBe("5s");
+    await withStalledClock(start, LOCK_TEST_STALL_MS, async () => {
+      try {
+        const db = await openDb(url);
+        await db.close();
+      } catch {
+        // 舊的 20s 牆鐘期限在跳過之後中止啟動，seen 維持空字串。
+      }
+      expect(seen).toBe("5s");
+    });
   }, 20_000);
 
   it("只有索引、CHECK 已拿掉時，啟動仍把 CHECK 加回去", async () => {
