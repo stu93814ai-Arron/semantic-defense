@@ -6,7 +6,7 @@ import { DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * M4(a)：建議步驟獨立單飛。實作前為 it.fails。總召 12/9 07:14 裁示。
+ * M4(a)：建議步驟獨立單飛。實作後 it.fails 已改回 it()。總召 12/9 07:14 裁示。
  */
 
 const SKIP_LOG = "意圖建議步驟仍在進行";
@@ -36,7 +36,7 @@ async function waitFor(pred: () => Promise<boolean>, ms: number): Promise<boolea
   return false;
 }
 
-it.fails("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和日誌都增加", async () => {
+it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和日誌都增加", async () => {
   const seeder = await bootJudgeApp({ judgeIntervalMs: 0 });
   try {
     await seeder.db.query(

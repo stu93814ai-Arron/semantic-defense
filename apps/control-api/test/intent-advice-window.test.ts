@@ -10,7 +10,7 @@ import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * M4(b)：已有終態的目前窗不進候選。新窗仍要建議。實作前排除測試為 it.fails。
+ * M4(b)：已有終態的目前窗不進候選。新窗仍要建議。實作後 it.fails 已改回 it()。
  * 總召 12/9 07:14 裁示。
  */
 
@@ -54,7 +54,7 @@ afterAll(async () => { if (app) await app.close(); });
 beforeEach(async () => { calls = 0; await resetAdviceRows(app); });
 
 describe("已有終態不占上限", () => {
-  it.fails("三十筆已建議的案件不改 attempted_at，新案件這一輪就處理", async () => {
+  it("三十筆已建議的案件不改 attempted_at，新案件這一輪就處理", async () => {
     for (let n = 1; n <= 30; n += 1) await openFlow(app, adviceIp(n));
     await run(T0);
     await run(T0);

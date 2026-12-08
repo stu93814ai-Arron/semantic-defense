@@ -8,7 +8,7 @@ import { executeIntent, INTENT_TIMEOUT_MS, type IntentCall, type IntentRunResult
 import type { IntentModel, IntentModelIdentity } from "./intent/model.js";
 import { buildMonitorCaseSummary, summarySha256 } from "./intent/summary.js";
 
-/** 每個 tick 最多處理這麼多筆（含摘要失敗）。已有建議的窗直接跳過，不占名額。 */
+/** 每個 tick 最多碰這麼多筆候選。成功、失敗、摘要建不起來都計入。已有終態的目前窗不進候選。 */
 export const ADVICE_PER_TICK = 20;
 
 const ACTOR = "system:intent";
@@ -162,13 +162,32 @@ async function advise(
   return { kind: "run", run };
 }
 
+/**
+ * 目前窗跟摘要一樣：命中窗裡信心最高，同分取較晚（總召 12/9 07:14）。
+ * 該窗已有建議列就排除，不讀進來、不占上限。沒有命中窗的留下，摘要失敗仍會計入。
+ * 新窗對不到舊列，案件會再進來。這段複寫 pickWindow；若日後分歧，ON CONFLICT 仍不覆寫舊列。
+ */
+const CANDIDATE_SQL = `WITH scored AS (
+  SELECT c.case_id, h.window_start, max(h.confidence) AS score
+  FROM blacklist_cases c
+  JOIN case_hits h ON h.src_ip = c.ip
+    AND h.first_seen_at >= c.created_at
+    AND h.first_seen_at < COALESCE(c.resolved_at, c.expires_at)
+  WHERE c.state = 'open'
+  GROUP BY c.case_id, h.window_start
+), picked AS (
+  SELECT DISTINCT ON (case_id) case_id, window_start FROM scored
+  ORDER BY case_id, score DESC, window_start DESC
+)
+SELECT c.case_id FROM blacklist_cases c
+LEFT JOIN picked p ON p.case_id = c.case_id
+LEFT JOIN case_advice a ON a.case_id = c.case_id AND a.window_start = p.window_start
+LEFT JOIN case_advice_attempts att ON att.case_id = c.case_id
+WHERE c.state = 'open' AND a.case_id IS NULL
+ORDER BY att.attempted_at ASC NULLS FIRST, c.case_id`;
+
 async function candidates(db: Db): Promise<string[]> {
-  const found = await db.query<{ case_id: string }>(
-    `SELECT c.case_id FROM blacklist_cases c
-     LEFT JOIN case_advice_attempts a ON a.case_id = c.case_id
-     WHERE c.state = 'open'
-     ORDER BY a.attempted_at ASC NULLS FIRST, c.case_id`,
-  );
+  const found = await db.query<{ case_id: string }>(CANDIDATE_SQL);
   return found.rows.map((row) => row.case_id);
 }
 

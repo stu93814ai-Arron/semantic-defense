@@ -89,6 +89,8 @@ declare module "fastify" {
     authRouteAudit: AuthRouteAuditEntry[];
     /** 未注入為 null（停用）。僅測試可注入。 */
     intentModel: IntentModel | null;
+    /** 建議步驟仍在跑時又到判定 tick 的跳過次數。測試讀這個。 */
+    adviceSkipped: number;
   }
   interface FastifyRequest { user?: import("./auth.js").SessionUser }
   interface FastifyContextConfig { roles?: Role[] | "public" | "any" }
@@ -264,25 +266,39 @@ function assertTestOnlyIntentModel(opts: BuildAppOptions): void {
   }
 }
 
-function adviseAfterTick(app: ControlApi, db: Db, now: Clock, pool: IntentChannelPool): Promise<void> | undefined {
-  if (app.intentModel === null) return undefined;
-  return runCaseAdviceStep(db, { model: app.intentModel, pool, now, log: app.log });
+const ADVICE_SKIP_LOG = "意圖建議步驟仍在進行";
+
+function beginAdvice(
+  app: ControlApi, db: Db, now: Clock, pool: IntentChannelPool,
+  advising: { current: Promise<void> | undefined },
+): void {
+  if (app.intentModel === null) return;
+  if (advising.current) {
+    app.adviceSkipped += 1;
+    app.log.warn({}, ADVICE_SKIP_LOG);
+    return;
+  }
+  const model = app.intentModel;
+  advising.current = runCaseAdviceStep(db, { model, pool, now, log: app.log })
+    .catch(() => { app.log.error({}, "意圖建議步驟失敗"); })
+    .finally(() => { advising.current = undefined; });
 }
 
-/** 定期跑判定 tick（同一實例不重疊）；回傳的 stop 清 timer 並等進行中的 tick 結束。 */
+/** 判定 tick 自己不重疊。建議是另一條單飛鏈：tick 提交後才啟動，判定不等它。 */
 function startJudgeTimer(
   app: ControlApi, db: Db, now: Clock, ms: number, opts: TickOpts, cfg: JudgeAlertConfig, pool: IntentChannelPool,
 ): () => Promise<void> {
   if (ms <= 0) return async () => {};
-  let inflight: Promise<unknown> | undefined;
+  let judging: Promise<unknown> | undefined;
+  const advising: { current: Promise<void> | undefined } = { current: undefined };
   const t = setInterval(() => {
-    inflight ??= runJudgeTickWithAlerts(db, now(), app.log, opts, cfg)
+    if (judging) return;
+    judging = runJudgeTickWithAlerts(db, now(), app.log, opts, cfg)
       .catch((err: unknown) => app.log.error({ err: safeErr(err as Parameters<typeof safeErr>[0]) }, "judge tick failed"))
-      .then(() => adviseAfterTick(app, db, now, pool))
-      .catch(() => { app.log.error({}, "意圖建議步驟失敗"); })
-      .finally(() => { inflight = undefined; });
+      .then(() => { beginAdvice(app, db, now, pool, advising); })
+      .finally(() => { judging = undefined; });
   }, ms);
-  return async () => { clearInterval(t); await inflight; };
+  return async () => { clearInterval(t); await judging; await advising.current; };
 }
 
 /** 定期發送到期 outbox（同一實例不重疊）；發送在交易外。 */
@@ -358,6 +374,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     allowEmptyJson(app);
     app.decorate("db", db);
     app.decorate("intentModel", opts.intentModel ?? null);
+    app.decorate("adviceSkipped", 0);
     installRouteAudit(app);
     hookTimers(app, db, now, opts, judgeAlerts, intentChannels);
     app.addHook("preHandler", createAuthPreHandler(db, idleTimeoutMs, now));
