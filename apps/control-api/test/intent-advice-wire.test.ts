@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
+import { OK_OUTPUT } from "./helpers/advice-seed.js";
+import { buildApp, type ControlApi } from "./helpers/app.js";
+import { DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.js";
+import { requireDatabaseUrl } from "./helpers/pg.js";
+
+/**
+ * 計時器接線。模型省略時行為與以前相同。有模型時，tick 結束才跑建議，且不與 tick 重疊。
+ * 實作前為 it.fails；實作後改回 it。
+ */
+
+const IP = "64.0.113.20";
+let app: ControlApi | undefined;
+
+async function waitUntil(pred: () => Promise<boolean>): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < 8_000) {
+    if (await pred()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("timed out");
+}
+
+async function seed(): Promise<void> {
+  const seeder = await bootJudgeApp({ judgeIntervalMs: 0 });
+  try {
+    await seeder.db.query(
+      `INSERT INTO sensor_tokens (sensor_id, token_hash, created_by, created_at, revoked_at, allowed_cidrs, allowed_app_ids)
+       VALUES ('s-1', 'fake-hash-not-a-token', (SELECT min(id) FROM users), $1, NULL, '{0.0.0.0/0}', '{app-1}')`,
+      [T0 - DAY],
+    );
+    const rows = Array.from({ length: 30 }, (_v, i) => ({
+      flow: flowEvent(IP, T0 - 5 * MIN, 1000 + i, true), sensorId: "s-1", receivedAt: T0 - 5 * MIN + 10_000,
+    }));
+    expect(await insertFlowEvents(seeder.db, rows)).toBe(30);
+  } finally {
+    await seeder.close();
+  }
+}
+
+async function cases(): Promise<number> {
+  const r = await app!.db.query<{ n: string }>("SELECT count(*) AS n FROM blacklist_cases");
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+async function advice(): Promise<number> {
+  const r = await app!.db.query<{ n: string }>("SELECT count(*) AS n FROM case_advice");
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+afterEach(async () => { if (app) await app.close(); app = undefined; });
+
+describe("建議步驟接在判定之後", () => {
+  it.fails("沒有模型時 tick 仍會開案，而且不寫建議", async () => {
+    await seed();
+    app = await buildApp({
+      idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
+    });
+    await waitUntil(async () => (await cases()) >= 1);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await cases()).toBeGreaterThanOrEqual(1);
+    expect(await advice()).toBe(0);
+  });
+
+  it.fails("有模型時同一條不重疊的鏈會寫出一筆建議", async () => {
+    await seed();
+    app = await buildApp({
+      idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
+      intentModel: { advise: () => Promise.resolve(OK_OUTPUT) },
+    });
+    await waitUntil(async () => (await advice()) >= 1);
+    expect(await advice()).toBe(1);
+    expect(await cases()).toBe(1);
+  });
+});
