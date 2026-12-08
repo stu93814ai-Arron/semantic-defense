@@ -23,7 +23,7 @@ function finiteNumber(value: unknown): value is number {
 
 /**
  * 相異 SNI 至少 6 才加 0.05（總召 12/9 04:19）。憑證指紋數不計。
- * SNI 項單獨不足以改變決策。日後模型分數接上成案或待審時，單靠這項加分不能跨過任何門檻。
+ * SNI 加分不能單獨讓分數跨過 0.90 自動列入，最多只能推進到人工審核區。
  */
 function sniBonus(summary: MonitorCaseSummary): number {
   if (!finiteNumber(summary.sni_distinct_count) || summary.sni_distinct_count < 6) return 0;
