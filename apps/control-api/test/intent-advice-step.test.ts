@@ -13,7 +13,7 @@ import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * 建議步驟。實作前為 it.fails；實作後改回 it。
+ * 建議步驟。實作後 it.fails 已改回 it()。
  * 模型在交易外。滿載只寫 unavailable，稽核 reason 固定 channel_busy，且只寫一筆。
  */
 
@@ -82,7 +82,7 @@ describe("建議步驟", () => {
     expect(src.includes("CASE_ADVICE_ERROR_CODES")).toBe(false);
   });
 
-  it.fails("每輪最多 20 筆，第二輪才處理剩下的", async () => {
+  it("每輪最多 20 筆，第二輪才處理剩下的", async () => {
     const step = await load();
     expect(step.ADVICE_PER_TICK).toBe(20);
     for (let n = 1; n <= 30; n += 1) await openFlow(app, adviceIp(n));
@@ -94,7 +94,7 @@ describe("建議步驟", () => {
     expect(await adviceRows()).toHaveLength(30);
   });
 
-  it.fails("摘要失敗不寫列、不呼叫模型，也不會永遠占著名額", async () => {
+  it("摘要失敗不寫列、不呼叫模型，也不會永遠占著名額", async () => {
     const warned: object[] = [];
     for (let n = 1; n <= 25; n += 1) await openBare(app, adviceIp(n));
     const good = await openFlow(app, adviceIp(40));
@@ -113,7 +113,7 @@ describe("建議步驟", () => {
     expect(Number(attempts.rows[0]?.n)).toBe(25);
   });
 
-  it.fails("沒有流量表時記 schema_mismatch，查詢不丟例外", async () => {
+  it("沒有流量表時記 schema_mismatch，查詢不丟例外", async () => {
     const warned: { reason?: string }[] = [];
     await openFlow(app, adviceIp(1));
     await app.db.exec("DROP TABLE flow_events");
@@ -129,7 +129,7 @@ describe("建議步驟", () => {
 });
 
 describe("滿載與失敗", () => {
-  it.fails("滿載時案件與封鎖名單不變，20 列都不可用且每案稽核只寫一筆", async () => {
+  it("滿載時案件與封鎖名單不變，20 列都不可用且每案稽核只寫一筆", async () => {
     const slots = pool();
     for (let n = 0; n < 6; n += 1) expect(slots.acquire("analysis").ok).toBe(true);
     for (let n = 1; n <= 20; n += 1) await openFlow(app, adviceIp(n));
@@ -161,7 +161,7 @@ describe("滿載與失敗", () => {
 });
 
 describe("失敗、逾時與回滾", () => {
-  it.fails("模型拒絕、回傳不合法、步驟例外都不改案件", async () => {
+  it("模型拒絕、回傳不合法、步驟例外都不改案件", async () => {
     await openFlow(app, adviceIp(1));
     const before = (await app.db.query("SELECT state, max_confidence FROM blacklist_cases")).rows;
     await run(modelOf(() => Promise.reject(new Error("boom"))));
@@ -182,7 +182,7 @@ describe("失敗、逾時與回滾", () => {
     expect((await app.db.query("SELECT state, max_confidence FROM blacklist_cases")).rows).toEqual(before);
   });
 
-  it.fails("通道逾時寫成 timeout，模型呼叫當下判定鎖仍可取得", async () => {
+  it("通道逾時寫成 timeout，模型呼叫當下判定鎖仍可取得", async () => {
     await load();
     await openFlow(app, adviceIp(1));
     let release: (value: unknown) => void = () => {};
@@ -215,7 +215,7 @@ describe("失敗、逾時與回滾", () => {
     expect(Number(row?.latency_ms)).toBeGreaterThanOrEqual(4000);
   });
 
-  it.fails("稽核失敗會把建議列一起回滾", async () => {
+  it("稽核失敗會把建議列一起回滾", async () => {
     await openFlow(app, adviceIp(1));
     await app.db.exec(`CREATE OR REPLACE FUNCTION sd_test_block_advice() RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN

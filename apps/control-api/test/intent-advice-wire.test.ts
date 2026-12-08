@@ -7,7 +7,7 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * 計時器接線。模型省略時行為與以前相同。有模型時，tick 結束才跑建議，且不與 tick 重疊。
- * 實作前為 it.fails；實作後改回 it。
+ * 實作後 it.fails 已改回 it()。
  */
 
 const IP = "64.0.113.20";
@@ -52,7 +52,7 @@ async function advice(): Promise<number> {
 afterEach(async () => { if (app) await app.close(); app = undefined; });
 
 describe("建議步驟接在判定之後", () => {
-  it.fails("沒有模型時 tick 仍會開案，而且不寫建議", async () => {
+  it("沒有模型時 tick 仍會開案，而且不寫建議", async () => {
     await seed();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
@@ -63,7 +63,7 @@ describe("建議步驟接在判定之後", () => {
     expect(await advice()).toBe(0);
   });
 
-  it.fails("有模型時同一條不重疊的鏈會寫出一筆建議", async () => {
+  it("有模型時同一條不重疊的鏈會寫出一筆建議", async () => {
     await seed();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,

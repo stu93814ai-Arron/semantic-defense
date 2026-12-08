@@ -12,7 +12,8 @@ import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
 import { registerChatAuditRoutes, type ChatAuditGate } from "./chat-audit.js";
 import type { IntentModel } from "./intent/model.js";
-import { parseIntentChannels } from "./intent/channels.js";
+import { IntentChannelPool, parseIntentChannels, type IntentChannelCounts } from "./intent/channels.js";
+import { runCaseAdviceStep } from "./case-advice.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -263,13 +264,22 @@ function assertTestOnlyIntentModel(opts: BuildAppOptions): void {
   }
 }
 
+function adviseAfterTick(app: ControlApi, db: Db, now: Clock, pool: IntentChannelPool): Promise<void> | undefined {
+  if (app.intentModel === null) return undefined;
+  return runCaseAdviceStep(db, { model: app.intentModel, pool, now, log: app.log });
+}
+
 /** 定期跑判定 tick（同一實例不重疊）；回傳的 stop 清 timer 並等進行中的 tick 結束。 */
-function startJudgeTimer(app: ControlApi, db: Db, now: Clock, ms: number, opts: TickOpts, cfg: JudgeAlertConfig): () => Promise<void> {
+function startJudgeTimer(
+  app: ControlApi, db: Db, now: Clock, ms: number, opts: TickOpts, cfg: JudgeAlertConfig, pool: IntentChannelPool,
+): () => Promise<void> {
   if (ms <= 0) return async () => {};
   let inflight: Promise<unknown> | undefined;
   const t = setInterval(() => {
     inflight ??= runJudgeTickWithAlerts(db, now(), app.log, opts, cfg)
       .catch((err: unknown) => app.log.error({ err: safeErr(err as Parameters<typeof safeErr>[0]) }, "judge tick failed"))
+      .then(() => adviseAfterTick(app, db, now, pool))
+      .catch(() => { app.log.error({}, "意圖建議步驟失敗"); })
       .finally(() => { inflight = undefined; });
   }, ms);
   return async () => { clearInterval(t); await inflight; };
@@ -304,13 +314,17 @@ function defaultSenders(opts: BuildAppOptions): Partial<Record<AlertChannel, Ale
   return senders;
 }
 
-function hookTimers(app: ControlApi, db: Db, now: Clock, opts: BuildAppOptions, judgeAlerts: JudgeAlertConfig): void {
+function hookTimers(
+  app: ControlApi, db: Db, now: Clock, opts: BuildAppOptions, judgeAlerts: JudgeAlertConfig, channels: IntentChannelCounts,
+): void {
   const alertChannels = enabledAlertChannels(process.env, opts.alertChannels);
   const tickOpts = {
     autoBreakerPerHour: opts.autoBreakerPerHour, autoListEnabled: opts.autoListEnabled,
     autoListHandshakeReady: opts.autoListHandshakeReady, alertChannels,
   };
-  const stopJudge = startJudgeTimer(app, db, now, opts.judgeIntervalMs ?? 5000, tickOpts, judgeAlerts);
+  const stopJudge = startJudgeTimer(
+    app, db, now, opts.judgeIntervalMs ?? 5000, tickOpts, judgeAlerts, new IntentChannelPool(channels),
+  );
   const stopAlert = startAlertTimer(app, db, now, opts.alertDeliverIntervalMs ?? 1000, defaultSenders(opts));
   app.addHook("onClose", async () => { await stopJudge(); await stopAlert(); await db.close(); });
 }
@@ -330,7 +344,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
   parseSyslogConfig(process.env);
   const smtp = parseSmtpConfig(process.env);
   // 通道設定不合法就在開資料庫前拒絕啟動。都沒設則用預設，不改既有路由。
-  parseIntentChannels(process.env);
+  const intentChannels = parseIntentChannels(process.env);
   const idleTimeoutMs = opts.idleTimeoutMs ?? 30 * 60_000;
   const rl = opts.loginRateLimit ?? { maxFailures: 5, windowMs: 60_000 };
   const now = opts.now ?? Date.now;
@@ -345,7 +359,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     app.decorate("db", db);
     app.decorate("intentModel", opts.intentModel ?? null);
     installRouteAudit(app);
-    hookTimers(app, db, now, opts, judgeAlerts);
+    hookTimers(app, db, now, opts, judgeAlerts, intentChannels);
     app.addHook("preHandler", createAuthPreHandler(db, idleTimeoutMs, now));
     registerLogin(app, db, limiter, now);
     registerSessionRoutes(app, db);

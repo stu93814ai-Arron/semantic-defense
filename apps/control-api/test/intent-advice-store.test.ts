@@ -9,7 +9,7 @@ import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * 建議列與稽核。實作前為 it.fails；實作後改回 it。
+ * 建議列與稽核。實作後 it.fails 已改回 it()。
  * channel_busy 不進契約錯誤碼。身分由控制面填，不採用模型自報。
  */
 
@@ -46,14 +46,14 @@ describe("建議契約與寫入", () => {
     expect([...CASE_ADVICE_ERROR_CODES]).toEqual(["timeout", "invalid", "unavailable"]);
   });
 
-  it.fails("省略身分時用假模型，假模型自帶同一組身分", async () => {
+  it("省略身分時用假模型，假模型自帶同一組身分", async () => {
     const store = await load();
     const bare = { advise: () => Promise.resolve(OK_OUTPUT) };
     expect(store.adviceIdentity(bare)).toEqual({ id: "fake-intent", version: "1", kind: "fake" });
     expect(store.adviceIdentity(new FakeIntentModel())).toEqual({ id: "fake-intent", version: "1", kind: "fake" });
   });
 
-  it.fails("成功與失敗都過 CaseAdviceSchema，失敗的模型欄位是 null", async () => {
+  it("成功與失敗都過 CaseAdviceSchema，失敗的模型欄位是 null", async () => {
     const store = await load();
     const model = { advise: () => Promise.resolve(OK_OUTPUT) };
     const ok = store.adviceFromRun(
@@ -69,7 +69,7 @@ describe("建議契約與寫入", () => {
     });
   });
 
-  it.fails("寫入與稽核同一交易，衝突不覆寫也不再寫稽核", async () => {
+  it("寫入與稽核同一交易，衝突不覆寫也不再寫稽核", async () => {
     const store = await load();
     const caseId = await openBare(app, "64.0.113.20");
     const advice = CaseAdviceSchema.parse(store.busyAdvice(SHA, T0));

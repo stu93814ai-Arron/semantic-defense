@@ -143,7 +143,7 @@ function collapsed(rows: FlowIn[], windowStart: string) {
 }
 
 async function resetDb(): Promise<void> {
-  await app.db.exec("TRUNCATE TABLE blacklist_cases, case_hits RESTART IDENTITY");
+  await app.db.exec("TRUNCATE TABLE blacklist_cases, case_hits RESTART IDENTITY CASCADE");
   const ready = await app.db.query<{ ok: boolean }>("SELECT to_regclass('flow_events') IS NOT NULL AS ok");
   if (ready.rows[0]?.ok !== true) {
     await createFlowTables(app.db);

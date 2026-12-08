@@ -121,6 +121,8 @@ function wait(output: IntentModelOutput, signal: AbortSignal): Promise<IntentMod
 }
 
 export class FakeIntentModel implements IntentModel {
+  readonly identity = { id: "fake-intent", version: "1", kind: "fake" as const };
+
   constructor(private readonly mode: FakeIntentMode = "ok") {}
 
   advise(summary: MonitorCaseSummary, signal: AbortSignal): Promise<unknown> {

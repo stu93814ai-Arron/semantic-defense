@@ -32,7 +32,7 @@ function summaryOf(built: Awaited<ReturnType<typeof buildMonitorCaseSummary>>): 
 }
 
 async function resetDb(): Promise<void> {
-  await app.db.exec("TRUNCATE TABLE blacklist_cases, case_hits RESTART IDENTITY");
+  await app.db.exec("TRUNCATE TABLE blacklist_cases, case_hits RESTART IDENTITY CASCADE");
   await app.db.exec("TRUNCATE TABLE flow_events");
 }
 

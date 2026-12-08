@@ -211,6 +211,37 @@ EXCEPTION
     RETURN NULL;
 END
 $sd$`,
+  `CREATE TABLE IF NOT EXISTS case_advice (
+  case_id UUID NOT NULL REFERENCES blacklist_cases(case_id) ON DELETE CASCADE,
+  window_start BIGINT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('ok','timeout','invalid','unavailable')),
+  error_code TEXT NULL CHECK (error_code IS NULL OR error_code IN ('timeout','invalid','unavailable')),
+  model_id TEXT NULL,
+  model_version TEXT NULL,
+  model_kind TEXT NULL CHECK (model_kind IS NULL OR model_kind IN ('fake','local','grok')),
+  model_score DOUBLE PRECISION NULL CHECK (model_score IS NULL OR (model_score >= 0 AND model_score <= 1)),
+  intent_class TEXT NULL,
+  recommend_list BOOLEAN NULL,
+  ttl_hours INTEGER NULL,
+  explanation JSONB NULL,
+  summary_sha256 TEXT NOT NULL CHECK (summary_sha256 ~ '^[0-9a-f]{64}$'),
+  latency_ms BIGINT NOT NULL CHECK (latency_ms >= 0),
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (case_id, window_start),
+  CHECK ((status = 'ok') = (model_score IS NOT NULL)),
+  CHECK ((status = 'ok') = (error_code IS NULL)),
+  CHECK (status = 'ok' OR error_code = status),
+  CHECK (status = 'ok' OR (
+    model_id IS NULL AND model_version IS NULL AND model_kind IS NULL
+    AND intent_class IS NULL AND recommend_list IS NULL
+    AND ttl_hours IS NULL AND explanation IS NULL
+  ))
+)`,
+  "CREATE INDEX IF NOT EXISTS case_advice_created_at ON case_advice (created_at)",
+  `CREATE TABLE IF NOT EXISTS case_advice_attempts (
+  case_id UUID PRIMARY KEY REFERENCES blacklist_cases(case_id) ON DELETE CASCADE,
+  attempted_at BIGINT NOT NULL
+)`,
 ];
 
 /** 固定鍵：跨連線序列化 schema 遷移。 */

@@ -15,7 +15,7 @@ import { AUTO_ON, DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.
 
 /**
  * O1：模型分數不開案、不改待審、不改自動上榜。白名單仍在模型之前。
- * 實作前為 it.fails；實作後改回 it。
+ * 實作後 it.fails 已改回 it()。
  */
 
 const IP = "64.0.113.20";
@@ -104,7 +104,7 @@ describe("模型不干涉成案", () => {
     }
   });
 
-  it.fails("白名單在模型之前：不開案、不寫建議", async () => {
+  it("白名單在模型之前：不開案、不寫建議", async () => {
     await app.db.query(
       "INSERT INTO allowlist_entries VALUES ($1, $2, 'office', 'admin1', $3, NULL)",
       [randomUUID(), `${IP}/32`, T0 - DAY],
@@ -120,7 +120,7 @@ describe("模型不干涉成案", () => {
     }
   });
 
-  it.fails("規則約 0.6 時高分與零分模型都不開榜，核准後與對照相同", async () => {
+  it("規則約 0.6 時高分與零分模型都不開榜，核准後與對照相同", async () => {
     expect(judgeFlows(mildFlows(IP))[0]?.confidence).toBe(0.6);
     await putFlows(mildFlows(IP), T0 - 5 * MIN + 10_000);
     await tick();
@@ -141,7 +141,7 @@ describe("模型不干涉成案", () => {
     expect(await snap()).toEqual(withModel);
   });
 
-  it.fails("零分模型壓不住高分規則，三窗兩應用仍自動上榜", async () => {
+  it("零分模型壓不住高分規則，三窗兩應用仍自動上榜", async () => {
     const plan = [[25, "app-1"], [15, "app-2"], [5, "app-1"]] as const;
     for (const [off, appId] of plan) {
       await putFlows(Array.from({ length: 30 }, (_v, i) => flowEvent(IP, T0 - off * MIN, 1000 + i, true, appId)), T0 - off * MIN + 10_000);
