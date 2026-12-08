@@ -5,7 +5,7 @@ import { RETENTION_MS, ensureFlowSchema, insertFlow, purgeExpired, type FlowDb }
 import { useSchemaDb, type SchemaDb } from "./helpers.js";
 
 /**
- * O5a flow_events 兩欄（總召 12/2 15:02 裁示）。
+ * O5a flow_events 兩欄（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
  * 遷移補 nullable 欄；寫入後隨 7 天清除一起刪；指紋 CHECK 拒非 64 小寫 hex。
  */
 
@@ -25,7 +25,7 @@ const flow = (extra: Record<string, unknown> = {}): FlowMetadataEvent => ({
 } as FlowMetadataEvent);
 
 describe("O5a tls 欄遷移與 7 天保留（總召 12/2 15:02 裁示）", () => {
-  it.fails("舊表補上兩欄，既有列為 NULL；重跑不改值", async () => {
+  it("舊表補上兩欄，既有列為 NULL；重跑不改值", async () => {
     await ensureFlowSchema(db);
     await h.exec("ALTER TABLE flow_events DROP COLUMN IF EXISTS tls_sni");
     await h.exec("ALTER TABLE flow_events DROP COLUMN IF EXISTS tls_server_cert_sha256");
@@ -50,7 +50,7 @@ describe("O5a tls 欄遷移與 7 天保留（總召 12/2 15:02 裁示）", () =>
     expect(vals.rows).toEqual([{ tls_sni: null, tls_server_cert_sha256: null }]);
   });
 
-  it.fails("寫入兩欄；滿 7 天連同原文刪除，未滿的留下", async () => {
+  it("寫入兩欄；滿 7 天連同原文刪除，未滿的留下", async () => {
     await ensureFlowSchema(db);
     const old = flow({ tls_sni: SNI, tls_server_cert_sha256: HASH });
     const young = flow({ tls_sni: "young.example.com", tls_server_cert_sha256: HASH });
@@ -62,7 +62,7 @@ describe("O5a tls 欄遷移與 7 天保留（總召 12/2 15:02 裁示）", () =>
     expect(JSON.stringify(left.rows)).not.toContain(SNI);
   });
 
-  it.fails("指紋 CHECK 拒大寫與非 hex；SNI CHECK 拒大寫；合法值可改寫", async () => {
+  it("指紋 CHECK 拒大寫與非 hex；SNI CHECK 拒大寫；合法值可改寫", async () => {
     await ensureFlowSchema(db);
     expect(await insertFlow(db, flow({ tls_sni: "ok.example", tls_server_cert_sha256: HASH }), "s-1", T0)).toBe(true);
     const read = await db.query<{ tls_sni: string; tls_server_cert_sha256: string }>(

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildIngest, openTestDb, seedToken } from "./helpers.js";
 
 /**
- * O5a ingest（總召 12/2 15:02 裁示）。
+ * O5a ingest（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
  * 合法可省略欄位寫入；不合法整筆 400，且回應與 log 不回顯原文。
  * 客戶端憑證欄位不得寫成 tls_server_cert_sha256。
  */
@@ -39,7 +39,7 @@ async function setup(lines: string[]) {
 const FIX = new URL("../../../packages/contracts/fixtures/flows/client-cert-negative.json", import.meta.url);
 
 describe("O5a POST /v1/flows TLS 欄位（總召 12/2 15:02 裁示）", () => {
-  it.fails("省略為 NULL；合法值寫入；201、回應與 log 不含原文", async () => {
+  it("省略為 NULL；合法值寫入；201、回應與 log 不含原文", async () => {
     const lines: string[] = [];
     const { app, post } = await setup(lines);
     expect((await post(flow())).statusCode).toBe(201);
@@ -59,7 +59,7 @@ describe("O5a POST /v1/flows TLS 欄位（總召 12/2 15:02 裁示）", () => {
     await app.close();
   });
 
-  it.fails("不合法整筆 400，不回顯、不入庫、不進 log、不寫 flow_rejections", async () => {
+  it("不合法整筆 400，不回顯、不入庫、不進 log、不寫 flow_rejections", async () => {
     const lines: string[] = [];
     const { app, post } = await setup(lines);
     const sni = "Bad_Host.example";
@@ -83,7 +83,7 @@ describe("O5a POST /v1/flows TLS 欄位（總召 12/2 15:02 裁示）", () => {
     await app.close();
   });
 
-  it.fails("負向 fixture：客戶端憑證不產生 tls_server_cert_sha256", async () => {
+  it("負向 fixture：客戶端憑證不產生 tls_server_cert_sha256", async () => {
     const lines: string[] = [];
     const { app, post } = await setup(lines);
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- 固定 fixture 路徑

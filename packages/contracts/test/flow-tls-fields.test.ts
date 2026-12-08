@@ -6,7 +6,7 @@ import * as contracts from "../src/index.js";
 import { parseFlowMetadataEvent } from "../src/index.js";
 
 /**
- * O5a 流量契約（總召 12/2 15:02 裁示）。
+ * O5a 流量契約（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
  * tls_sni、tls_server_cert_sha256 可省略；不合法整份拒收且錯誤不含原文。
  * 客戶端憑證、三個憑證布林、憑證文字不產生伺服端指紋。TLS 1.3 省略指紋。
  */
@@ -40,7 +40,7 @@ const label = (n: number, ch: string) => ch.repeat(n);
 const NAME_253 = `${label(63, "a")}.${label(63, "b")}.${label(63, "c")}.${label(61, "d")}`;
 
 describe("O5a 可省略 TLS 欄位（總召 12/2 15:02 裁示）", () => {
-  it.fails("省略或合法 LDH／64 小寫 hex 收下，且不改寫（含 ECH outer SNI、punycode）", () => {
+  it("省略或合法 LDH／64 小寫 hex 收下，且不改寫（含 ECH outer SNI、punycode）", () => {
     expect(NAME_253.length).toBe(253);
     const absent = parseFlowMetadataEvent(base());
     expect(absent.ok).toBe(true);
@@ -59,7 +59,7 @@ describe("O5a 可省略 TLS 欄位（總召 12/2 15:02 裁示）", () => {
     }
   });
 
-  it.fails("不合法 SNI 或指紋整份拒收，錯誤不含原文、也不是未知鍵", () => {
+  it("不合法 SNI 或指紋整份拒收，錯誤不含原文、也不是未知鍵", () => {
     const badSni = ["Example.COM", "example.com.", ".example.com", "ex..ample.com", "a_b.example", "192.0.2.55",
       "2001:db8::1", "::1", "例子.example", "-bad.example", "bad-.example", "ok.example-", "",
       `${label(64, "a")}.example`, `${NAME_253}e`, " example.com", "example.com ", "XN--fiqs8s.example"];
@@ -84,7 +84,9 @@ describe("O5a 可省略 TLS 欄位（總召 12/2 15:02 裁示）", () => {
       expect(JSON.stringify(r)).not.toContain("unrecognized_keys");
     }
   });
+});
 
+describe("O5a 不收客戶端憑證與非伺服端 leaf（總召 12/2 15:02 裁示）", () => {
   it("不收三個憑證布林、客戶端欄位與憑證文字", () => {
     const marker = "CN=client-marker-do-not-store.example";
     const hash = "0123456789abcdef".repeat(4);
@@ -99,7 +101,7 @@ describe("O5a 可省略 TLS 欄位（總召 12/2 15:02 裁示）", () => {
     }
   });
 
-  it.fails("負向 fixture：客戶端憑證與 TLS 1.3 不產生指紋；伺服端 leaf 只回雜湊", () => {
+  it("負向 fixture：客戶端憑證與 TLS 1.3 不產生指紋；伺服端 leaf 只回雜湊", () => {
     const fn = leafFn();
     expect(typeof fn).toBe("function");
     const client = load("flows/client-cert-negative.json");
@@ -114,6 +116,7 @@ describe("O5a 可省略 TLS 欄位（總召 12/2 15:02 裁示）", () => {
     expect(fn!({ ...server, tls: "1.1" })).toBe(server.leafDerSha256);
     expect(fn!({ ...server, direction: "client_to_server" })).toBeUndefined();
     expect(fn!({ ...server, tls: "1.4" })).toBeUndefined();
+    expect(fn!({ ...server, tls: 13 })).toBeUndefined();
     expect(fn!({ ...server, leafDerSha256: "ABC" })).toBeUndefined();
     expect(fn!({ ...server, leafDerSha256: 1 })).toBeUndefined();
     expect(fn!({ ...client, self_signed: false, subject: client.subject })).toBeUndefined();

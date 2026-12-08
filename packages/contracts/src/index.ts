@@ -86,6 +86,7 @@ export {
   FlowMetadataEventSchema,
   type FlowMetadataEvent,
 } from "./flow-metadata-event.js";
+export { serverLeafCertSha256, type TlsLeafObserve } from "./tls-leaf.js";
 export const parseFlowMetadataEvent = (input: unknown) =>
   safeParse(FlowMetadataEventSchema, input);
 

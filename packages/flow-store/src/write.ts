@@ -75,12 +75,14 @@ export async function runWithPoolSession<T>(
 const onSession = <T>(db: FlowDb, fn: (q: FlowSession) => Promise<T>): Promise<T> =>
   db.withSession(fn);
 
+/** tls_sni／tls_server_cert_sha256 與整列一起留 7 天（purgeExpired，總召 12/2 15:02 裁示）。 */
 const EVENTS_DDL = `CREATE TABLE IF NOT EXISTS flow_events (
   flow_id TEXT NOT NULL, app_id TEXT NOT NULL, ts TEXT NOT NULL,
   src_ip TEXT NOT NULL, dst_ip TEXT NOT NULL, src_port INTEGER NOT NULL, dst_port INTEGER NOT NULL,
   protocol TEXT NOT NULL, bytes_in BIGINT NOT NULL, bytes_out BIGINT NOT NULL,
   packets BIGINT NOT NULL, duration_ms BIGINT NOT NULL,
   sensor_id TEXT NOT NULL, received_at BIGINT NOT NULL, ts_ms BIGINT NULL,
+  tls_sni TEXT NULL, tls_server_cert_sha256 TEXT NULL,
   PRIMARY KEY (sensor_id, flow_id)
 )`;
 
@@ -179,6 +181,29 @@ async function inShortTx<T>(q: FlowSession, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const TLS_SNI_CHECK = "flow_events_tls_sni_check";
+const TLS_CERT_CHECK = "flow_events_tls_cert_sha_check";
+
+/** 舊表補兩欄與 CHECK。SNI 的 IP 字面值由契約拒絕；這裡鎖長度與小寫 LDH、指紋鎖 64 小寫 hex。 */
+async function ensureTlsColumns(q: FlowSession): Promise<void> {
+  if (!(await columnExists(q, "flow_events", "tls_sni"))) {
+    await q.query("ALTER TABLE flow_events ADD COLUMN tls_sni TEXT NULL");
+  }
+  if (!(await columnExists(q, "flow_events", "tls_server_cert_sha256"))) {
+    await q.query("ALTER TABLE flow_events ADD COLUMN tls_server_cert_sha256 TEXT NULL");
+  }
+  if ((await constraintValidated(q, "flow_events", TLS_SNI_CHECK)) === null) {
+    await q.query(
+      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_sni_check CHECK (tls_sni IS NULL OR (char_length(tls_sni) <= 253 AND tls_sni ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$'))",
+    );
+  }
+  if ((await constraintValidated(q, "flow_events", TLS_CERT_CHECK)) === null) {
+    await q.query(
+      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_cert_sha_check CHECK (tls_server_cert_sha256 IS NULL OR tls_server_cert_sha256 ~ '^[0-9a-f]{64}$')",
+    );
+  }
+}
+
 async function runDdl(q: FlowSession): Promise<void> {
   await inShortTx(q, async () => {
     await q.query("SET LOCAL lock_timeout = '5s'");
@@ -186,6 +211,7 @@ async function runDdl(q: FlowSession): Promise<void> {
     if (!(await columnExists(q, "flow_events", "ts_ms"))) {
       await q.query("ALTER TABLE flow_events ADD COLUMN ts_ms BIGINT NULL");
     }
+    await ensureTlsColumns(q);
     await q.query(TS_MS_FN);
     await q.query(REJECTIONS_DDL);
     await ensureReasonCheck(q);
@@ -300,7 +326,7 @@ export async function ensureFlowSchema(db: FlowDb, opts?: { hooks?: FlowSchemaHo
   });
 }
 
-/** 刪除年齡 ≥ 7 天的 flow_events／flow_rejections，回兩表刪除總筆數。 */
+/** 刪除年齡 ≥ 7 天的 flow_events／flow_rejections，回兩表刪除總筆數。tls 原文隨列刪除。 */
 export async function purgeExpired(db: FlowSession, now: number): Promise<number> {
   const cutoff = now - RETENTION_MS;
   const ev = await db.query<{ flow_id: string }>(
@@ -322,11 +348,12 @@ const tsMsOf = (ts: string): number | null => {
 export async function insertFlow(db: FlowSession, f: FlowMetadataEvent, sensorId: string, now: number): Promise<boolean> {
   const r = await db.query<{ flow_id: string }>(
     `INSERT INTO flow_events (flow_id, app_id, ts, src_ip, dst_ip, src_port, dst_port, protocol,
-       bytes_in, bytes_out, packets, duration_ms, sensor_id, received_at, ts_ms)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       bytes_in, bytes_out, packets, duration_ms, sensor_id, received_at, ts_ms, tls_sni, tls_server_cert_sha256)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
      ON CONFLICT (sensor_id, flow_id) DO NOTHING RETURNING flow_id`,
     [f.flow_id, f.app_id, f.ts, f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.protocol,
-      f.bytes_in, f.bytes_out, f.packets, f.duration_ms, sensorId, now, tsMsOf(f.ts)],
+      f.bytes_in, f.bytes_out, f.packets, f.duration_ms, sensorId, now, tsMsOf(f.ts),
+      f.tls_sni ?? null, f.tls_server_cert_sha256 ?? null],
   );
   return r.rows.length === 1;
 }
