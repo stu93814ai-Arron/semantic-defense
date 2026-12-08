@@ -18,6 +18,11 @@ export async function resetAdviceRows(app: ControlApi): Promise<void> {
   );
 }
 
+export async function pinCaseId(app: ControlApi, from: string, to: string): Promise<string> {
+  await app.db.query("UPDATE blacklist_cases SET case_id = $1 WHERE case_id = $2", [to, from]);
+  return to;
+}
+
 export async function openBare(app: ControlApi, ip: string): Promise<string> {
   const row = await app.db.tx((q) => accumulateCase(q, { ip, confidence: 0.6, late: false }, T0));
   return row.case_id;
