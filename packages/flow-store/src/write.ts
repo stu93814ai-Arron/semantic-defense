@@ -169,6 +169,24 @@ async function validateReasonCheck(q: FlowSession): Promise<void> {
   }
 }
 
+const TLS_SNI_CHECK = "flow_events_tls_sni_check";
+const TLS_CERT_CHECK = "flow_events_tls_cert_sha_check";
+
+/** 與 reason CHECK 相同：只 VALIDATE 尚未驗證的約束，不在 lock_timeout 短交易裡掃描。 */
+async function validateTlsChecks(q: FlowSession): Promise<void> {
+  await q.query(`SET statement_timeout = ${flowIndexTimeoutMs()}`);
+  try {
+    if ((await constraintValidated(q, "flow_events", TLS_SNI_CHECK)) === false) {
+      await q.query("ALTER TABLE flow_events VALIDATE CONSTRAINT flow_events_tls_sni_check");
+    }
+    if ((await constraintValidated(q, "flow_events", TLS_CERT_CHECK)) === false) {
+      await q.query("ALTER TABLE flow_events VALIDATE CONSTRAINT flow_events_tls_cert_sha_check");
+    }
+  } finally {
+    await q.query("RESET statement_timeout");
+  }
+}
+
 async function inShortTx<T>(q: FlowSession, fn: () => Promise<T>): Promise<T> {
   await q.query("BEGIN");
   try {
@@ -181,10 +199,7 @@ async function inShortTx<T>(q: FlowSession, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const TLS_SNI_CHECK = "flow_events_tls_sni_check";
-const TLS_CERT_CHECK = "flow_events_tls_cert_sha_check";
-
-/** 舊表補兩欄與 CHECK。SNI 的 IP 字面值由契約拒絕；這裡鎖長度與小寫 LDH、指紋鎖 64 小寫 hex。 */
+/** 舊表補兩欄，短交易內只 ADD NOT VALID。SNI 的 IP 字面值由契約拒絕。 */
 async function ensureTlsColumns(q: FlowSession): Promise<void> {
   if (!(await columnExists(q, "flow_events", "tls_sni"))) {
     await q.query("ALTER TABLE flow_events ADD COLUMN tls_sni TEXT NULL");
@@ -194,12 +209,12 @@ async function ensureTlsColumns(q: FlowSession): Promise<void> {
   }
   if ((await constraintValidated(q, "flow_events", TLS_SNI_CHECK)) === null) {
     await q.query(
-      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_sni_check CHECK (tls_sni IS NULL OR (char_length(tls_sni) <= 253 AND tls_sni ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$'))",
+      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_sni_check CHECK (tls_sni IS NULL OR (char_length(tls_sni) <= 253 AND tls_sni ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$')) NOT VALID",
     );
   }
   if ((await constraintValidated(q, "flow_events", TLS_CERT_CHECK)) === null) {
     await q.query(
-      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_cert_sha_check CHECK (tls_server_cert_sha256 IS NULL OR tls_server_cert_sha256 ~ '^[0-9a-f]{64}$')",
+      "ALTER TABLE flow_events ADD CONSTRAINT flow_events_tls_cert_sha_check CHECK (tls_server_cert_sha256 IS NULL OR tls_server_cert_sha256 ~ '^[0-9a-f]{64}$') NOT VALID",
     );
   }
 }
@@ -318,6 +333,7 @@ export async function ensureFlowSchema(db: FlowDb, opts?: { hooks?: FlowSchemaHo
     try {
       await runDdl(q);
       await validateReasonCheck(q);
+      await validateTlsChecks(q);
       await ensureGroupIndexes(q);
       await backfillTsMs(q, opts?.hooks);
     } finally {

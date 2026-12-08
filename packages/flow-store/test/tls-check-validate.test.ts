@@ -4,7 +4,7 @@ import { useSchemaDb, type SchemaDb } from "./helpers.js";
 
 /**
  * TLS CHECK 與 reason CHECK 同一種遷移：短交易內 ADD NOT VALID，交易外 VALIDATE。
- * 實作前 it.fails；修正後改回 it()。
+ * 修正後 it.fails 已改回 it()。
  */
 
 const RESET = ["DROP TABLE IF EXISTS flow_events", "DROP TABLE IF EXISTS flow_rejections", "DROP FUNCTION IF EXISTS flow_ts_ms(TEXT)"];
@@ -17,7 +17,7 @@ const CHECKS = ["flow_events_tls_sni_check", "flow_events_tls_cert_sha_check", "
 const pos = (sqls: string[], pred: (s: string) => boolean): number => sqls.findIndex(pred);
 
 describe("TLS CHECK 遷移對齊 reason CHECK", () => {
-  it.fails("NOT VALID 在短交易內、VALIDATE 在交易外，最後已驗證，重跑不重建", async () => {
+  it("NOT VALID 在短交易內、VALIDATE 在交易外，最後已驗證，重跑不重建", async () => {
     await ensureFlowSchema(db);
     await h.exec("ALTER TABLE flow_events DROP CONSTRAINT IF EXISTS flow_events_tls_sni_check");
     await h.exec("ALTER TABLE flow_events DROP CONSTRAINT IF EXISTS flow_events_tls_cert_sha_check");
