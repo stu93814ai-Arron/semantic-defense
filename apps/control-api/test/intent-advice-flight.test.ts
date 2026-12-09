@@ -2,11 +2,13 @@ import { expect, it } from "vitest";
 import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import { OK_OUTPUT } from "./helpers/advice-seed.js";
 import { buildApp, type ControlApi } from "./helpers/app.js";
+import { restoreClock, useIntervalClock, waitFor } from "./helpers/fake-interval.js";
 import { DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * M4(a)：建議步驟獨立單飛。實作後 it.fails 已改回 it()。總召 12/9 07:14 裁示。
+ * 判定 timer 只假造 setInterval，每次推進 200ms。
  */
 
 const SKIP_LOG = "意圖建議步驟仍在進行";
@@ -27,15 +29,6 @@ async function cases(app: ControlApi): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-async function waitFor(pred: () => Promise<boolean>, ms: number): Promise<boolean> {
-  const start = Date.now();
-  while (Date.now() - start < ms) {
-    if (await pred()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return false;
-}
-
 it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和日誌都增加", async () => {
   const seeder = await bootJudgeApp({ judgeIntervalMs: 0 });
   try {
@@ -49,22 +42,27 @@ it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和�
   const lines: string[] = [];
   let calls = 0;
   const gate: { open: (value: unknown) => void } = { open: () => {} };
-  const app = await buildApp({
-    idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
-    intentModel: { advise: () => { calls += 1; return new Promise((resolve) => { gate.open = resolve; }); } },
-    logger: { level: "info", stream: { write: (line: string) => { lines.push(line); } } },
-  });
+  useIntervalClock();
   try {
-    expect(await waitFor(async () => calls >= 1, 6_000)).toBe(true);
-    await flows(app, "64.0.113.21", T0 - 1_000);
-    expect(await waitFor(async () => (await cases(app)) >= 2, 2_500)).toBe(true);
-    expect(calls).toBe(1);
-    expect(skips(app)).toBeGreaterThan(0);
-    const notes = lines.filter((line) => line.includes(SKIP_LOG));
-    expect(notes.length).toBeGreaterThan(0);
-    expect(notes.join("").includes("64.0.113")).toBe(false);
+    const app = await buildApp({
+      idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
+      intentModel: { advise: () => { calls += 1; return new Promise((resolve) => { gate.open = resolve; }); } },
+      logger: { level: "info", stream: { write: (line: string) => { lines.push(line); } } },
+    });
+    try {
+      expect(await waitFor(async () => calls >= 1, 6_000)).toBe(true);
+      await flows(app, "64.0.113.21", T0 - 1_000);
+      expect(await waitFor(async () => (await cases(app)) >= 2, 2_500)).toBe(true);
+      expect(calls).toBe(1);
+      expect(skips(app)).toBeGreaterThan(0);
+      const notes = lines.filter((line) => line.includes(SKIP_LOG));
+      expect(notes.length).toBeGreaterThan(0);
+      expect(notes.join("").includes("64.0.113")).toBe(false);
+    } finally {
+      gate.open(OK_OUTPUT);
+      await app.close();
+    }
   } finally {
-    gate.open(OK_OUTPUT);
-    await app.close();
+    restoreClock();
   }
 }, 20_000);
