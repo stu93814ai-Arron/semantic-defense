@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import { OK_OUTPUT } from "./helpers/advice-seed.js";
 import { buildApp, type ControlApi } from "./helpers/app.js";
-import { advanceInterval, restoreClock, useIntervalClock, waitFor } from "./helpers/fake-interval.js";
+import { advanceInterval, restoreClock, useIntervalClock, waitFor, type WaitSample } from "./helpers/fake-interval.js";
 import { DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
@@ -14,8 +14,8 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 const IP = "64.0.113.20";
 let app: ControlApi | undefined;
 
-async function waitUntil(pred: () => Promise<boolean>): Promise<void> {
-  if (!(await waitFor(pred, 8_000))) throw new Error("timed out");
+async function waitUntil(check: () => Promise<WaitSample>, signal: AbortSignal): Promise<void> {
+  await waitFor(check, signal);
 }
 
 async function seed(): Promise<void> {
@@ -55,26 +55,33 @@ afterEach(async () => {
 });
 
 describe("建議步驟接在判定之後", () => {
-  it("沒有模型時 tick 仍會開案，而且不寫建議", async () => {
+  it("沒有模型時 tick 仍會開案，而且不寫建議", async (ctx) => {
     await seed();
     useIntervalClock();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
     });
-    await waitUntil(async () => (await cases()) >= 1);
+    await waitUntil(async () => {
+      const opened = await cases();
+      return { ok: opened >= 1, state: `cases=${opened}` };
+    }, ctx.signal);
     await advanceInterval(500);
     expect(await cases()).toBeGreaterThanOrEqual(1);
     expect(await advice()).toBe(0);
   });
 
-  it("有模型時同一條不重疊的鏈會寫出一筆建議", async () => {
+  it("有模型時同一條不重疊的鏈會寫出一筆建議", async (ctx) => {
     await seed();
     useIntervalClock();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
       intentModel: { advise: () => Promise.resolve(OK_OUTPUT) },
     });
-    await waitUntil(async () => (await advice()) >= 1);
+    await waitUntil(async () => {
+      const advised = await advice();
+      const opened = await cases();
+      return { ok: advised >= 1, state: `advice=${advised} cases=${opened}` };
+    }, ctx.signal);
     expect(await advice()).toBe(1);
     expect(await cases()).toBe(1);
   });
