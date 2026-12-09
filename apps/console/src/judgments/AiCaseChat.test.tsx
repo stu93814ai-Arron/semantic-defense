@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
 import { MODEL_FIXTURE, nonOkFixture, responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
@@ -368,5 +368,35 @@ describe("AiCaseChat F5-1：本機對話依使用者分開（總召 12/8 17:17 �
     } finally {
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe("AiCaseChat F5-1 M1：稽核等待中身分改變，晚到的回應不把前一個身分的對話畫到新身分畫面（領航 12/9 13:10）", () => {
+  function pendingAudit() {
+    let resolve!: (r: { ok: true; replay: boolean }) => void;
+    const audit = vi.fn<RecordChatAudit>().mockReturnValue(new Promise((r) => (resolve = r)));
+    return { audit, resolve: () => resolve({ ok: true, replay: false }) };
+  }
+  const panel = (userKey?: string) => <AiCaseChat caseId="case-fixture-1" advice={advice()} userKey={userKey} audit={auditRef} />;
+  let auditRef: RecordChatAudit;
+
+  it.each([
+    ["A → B", "alice", "bob"],
+    ["無身分 → B", undefined, "bob"],
+  ] as const)("%s：稽核回來後新身分畫面仍是 0 則，沒有送出前的文字；新身分的鍵沒被寫入", async (_l, before, after) => {
+    const p = pendingAudit();
+    auditRef = p.audit;
+    const { rerender } = render(panel(before));
+    ask("late-identity-secret-question");
+    await waitFor(() => expect(p.audit).toHaveBeenCalledTimes(1));
+    expect(bubbles()).toHaveLength(1);
+    rerender(panel(after));
+    await waitFor(() => expect(bubbles()).toHaveLength(0));
+    p.resolve();
+    await waitFor(() => expect(p.audit).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(bubbles()).toHaveLength(0);
+    expect(screen.getByTestId("case-chat").textContent).not.toContain("late-identity-secret-question");
+    expect(localStorage.getItem(chatStoreKey(after, "case-fixture-1"))).toBeNull();
   });
 });
