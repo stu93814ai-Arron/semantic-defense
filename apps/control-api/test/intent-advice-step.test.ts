@@ -277,6 +277,9 @@ END $fn$`);
     }
   });
 });
+
+const STEP_FAIL = "意圖建議步驟失敗";
+
 async function installXactProbe(): Promise<void> {
   await dropXactProbe();
   await app.db.exec(
@@ -312,6 +315,13 @@ async function dropXactProbe(): Promise<void> {
   await app.db.exec("DROP TABLE IF EXISTS sd_test_s13_xact");
 }
 
+async function restoreAttemptsTable(): Promise<void> {
+  await app.db.exec(`CREATE TABLE IF NOT EXISTS case_advice_attempts (
+  case_id UUID PRIMARY KEY REFERENCES blacklist_cases(case_id) ON DELETE CASCADE,
+  attempted_at BIGINT NOT NULL
+)`);
+}
+
 describe("建議與稽核同一交易", () => {
   it("建議列與 intent.advice 稽核在同一交易與同一後端", async () => {
     await openFlow(app, adviceIp(3));
@@ -330,6 +340,30 @@ describe("建議與稽核同一交易", () => {
       expect(advice?.xact_id).not.toBe("");
     } finally {
       await dropXactProbe();
+    }
+  });
+});
+
+describe("步驟外層失敗", () => {
+  it("候選查詢失敗時步驟仍 resolve，且只記一筆空物件的失敗日誌", async () => {
+    const errors: { keys: string; msg: string }[] = [];
+    await app.db.exec("DROP TABLE case_advice_attempts");
+    try {
+      let rejected = false;
+      const step = await load();
+      await step.runCaseAdviceStep(app.db, {
+        model: okModel(), pool: pool(), now: () => T0,
+        log: {
+          warn() {},
+          error(obj, msg) {
+            errors.push({ keys: Object.keys(obj).sort().join(), msg: msg ?? "" });
+          },
+        },
+      }).then(() => undefined, () => { rejected = true; });
+      expect(rejected).toBe(false);
+      expect(errors).toEqual([{ keys: "", msg: STEP_FAIL }]);
+    } finally {
+      await restoreAttemptsTable();
     }
   });
 });
