@@ -1,7 +1,7 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試讀 channels 原始碼 */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { CaseAdviceSchema } from "@semantic-defense/contracts";
 import { createFlowTables } from "@semantic-defense/flow-store/testing";
@@ -53,6 +53,40 @@ function modelOf(body: () => Promise<unknown>): Model {
 }
 
 const okModel = () => modelOf(() => Promise.resolve(OK_OUTPUT));
+
+const FAKE_STEP_MS = 200;
+
+async function advanceFake(ms: number): Promise<void> {
+  let left = ms;
+  while (left > 0) {
+    const step = Math.min(FAKE_STEP_MS, left);
+    await vi.advanceTimersByTimeAsync(step);
+    left -= step;
+  }
+}
+
+/** 通道逾時是 setTimeout(4000)，latency 用 Date.now()。只在模型已進入後才推進，每步最多 200ms。 */
+async function timeOutOnFakeClock(): Promise<{ settledAt3999: boolean; elapsed: number; row: Record<string, unknown> | undefined }> {
+  let settled = false;
+  let entered: () => void = () => {};
+  const ready = new Promise<void>((resolve) => { entered = resolve; });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  try {
+    const started = Date.now();
+    const pending = run(modelOf(() => {
+      entered();
+      return new Promise(() => {});
+    })).then(() => { settled = true; });
+    await ready;
+    await advanceFake(3_999);
+    const settledAt3999 = settled;
+    await vi.advanceTimersByTimeAsync(1);
+    await pending;
+    return { settledAt3999, elapsed: Date.now() - started, row: (await adviceRows())[0] };
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 async function run(model: Model, log?: Partial<Log>, slots: IntentChannelPool = pool()): Promise<void> {
   const step = await load();
@@ -214,13 +248,15 @@ describe("失敗、逾時與回滾", () => {
     expect((await adviceRows())[0]?.status).toBe("ok");
     await resetAdviceRows(app);
     await openFlow(app, adviceIp(2));
-    const started = Date.now();
-    await run(modelOf(() => new Promise(() => {})));
-    expect(Date.now() - started).toBeGreaterThanOrEqual(4000);
-    const row = (await adviceRows())[0];
+    const timed = await timeOutOnFakeClock();
+    expect(timed.settledAt3999).toBe(false);
+    expect(timed.elapsed).toBeGreaterThanOrEqual(4000);
+    expect(timed.elapsed).toBe(4000);
+    const row = timed.row;
     expect(row?.status).toBe("timeout");
     expect(row?.model_id).toBeNull();
     expect(Number(row?.latency_ms)).toBeGreaterThanOrEqual(4000);
+    expect(Number(row?.latency_ms)).toBe(4000);
   });
 
   it("稽核失敗會把建議列一起回滾", async () => {
