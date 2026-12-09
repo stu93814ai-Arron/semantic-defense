@@ -11,6 +11,7 @@ import { requireLoginCookie } from "./helpers/boot-fixtures.js";
  * 每個時間窗第一筆 429 才寫稽核（總召 12/2 14:02）。實作後 it.fails 已改回 it()。
  * 不使用 TEST_ONLY_RED_OK。併發用閘門與鎖等待，不睡牆鐘。
  * classid 須與 chat-audit.ts 的鎖常數相同。
+ * 同一 actor、同一內容、同一 clientRequestId 併發只留一筆：一個 201、一個 200 replay。
  */
 
 const PATH = "/api/chat/audit";
@@ -136,6 +137,38 @@ async function waitLockWaiter(classid: number): Promise<void> {
     if (Number(r.rows[0]?.n) > 0) return;
     await new Promise<void>((resolve) => { setImmediate(resolve); });
   }
+}
+
+/**
+ * 只看本測試庫裡尚未授予的 actor advisory lock。
+ * 另一個請求若已到 afterLock（沒有這把鎖），呼叫端設 stop.on，輪詢就此結束。
+ */
+async function actorLockWaitingHere(stop: { on: boolean }): Promise<boolean> {
+  while (!stop.on) {
+    let rows: unknown[];
+    try {
+      const found = await app!.db.query(
+        `SELECT 1 AS ok FROM pg_locks
+         WHERE locktype = 'advisory' AND classid = $1 AND NOT granted
+           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+         LIMIT 1`,
+        [CHAT_ACTOR_LOCK],
+      );
+      rows = found.rows;
+    } catch (err) {
+      if (stop.on) return false;
+      throw err;
+    }
+    if (rows.length > 0) return true;
+    await new Promise<void>((resolve) => { setImmediate(resolve); });
+  }
+  return false;
+}
+
+/** 回應裡 replay 以外的欄位（含稽核 id、時間戳，若有）。 */
+function withoutReplay(value: unknown): Record<string, unknown> {
+  const entries = Object.entries((value ?? {}) as Record<string, unknown>).filter(([key]) => key !== "replay");
+  return Object.fromEntries(entries);
 }
 
 async function operator2(): Promise<string> {
@@ -439,6 +472,66 @@ describe("聊天稽核：併發關閉", () => {
       expect((await rMsg).statusCode).toBe(409);
       expect((await chatRows()).map((row) => row.action)).toEqual(["chat.opened", "chat.closed"]);
     } finally {
+      ctl.releaseAll();
+      await Promise.allSettled(pending);
+    }
+  });
+});
+
+describe("聊天稽核：同請求併發", () => {
+  it("同一 actor、同一內容、同一 clientRequestId：只寫一筆，201 與 200 replay 都接受且指向該列", async () => {
+    const ctl = createCtl();
+    app = await boot(ctl.gate);
+    const pending: Array<Promise<unknown>> = [];
+    const stop = { on: false };
+    try {
+      const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
+      const conversationId = uid();
+      const clientRequestId = uid();
+      const payload = body(conversationId, "chat.opened", clientRequestId);
+      ctl.arm();
+      const ra = send(cookie, payload);
+      const rb = send(cookie, payload);
+      pending.push(ra, rb);
+      const before = Promise.all([ctl.nextBefore(), ctl.nextBefore()]);
+      const raced = await Promise.race([
+        before.then(() => "gated" as const),
+        Promise.race([ra, rb]).then(() => "done" as const),
+      ]);
+      expect(raced).toBe("gated");
+      const [first, second] = await before;
+      expect(first.ctx).toEqual({ conversationId, action: "chat.opened", actor: "operator1" });
+      expect(second.ctx).toEqual(first.ctx);
+      first.release();
+      const held = await ctl.nextAfter();
+      expect(held.ctx).toEqual(first.ctx);
+      second.release();
+      // 第二個進了臨界區才放行第一個：有鎖就等 advisory，沒鎖則停在 afterLock。不睡牆鐘。
+      const secondAfter = ctl.nextAfter();
+      await Promise.race([actorLockWaitingHere(stop), secondAfter]);
+      stop.on = true;
+      held.release();
+      (await secondAfter).release();
+      const results = await Promise.all([ra, rb]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 201]);
+      const created = results.find((r) => r.statusCode === 201);
+      const replayed = results.find((r) => r.statusCode === 200);
+      expect(created?.json()).toEqual({ accepted: true, replay: false });
+      expect(replayed?.json()).toEqual({ accepted: true, replay: true });
+      expect(withoutReplay(created?.json())).toEqual(withoutReplay(replayed?.json()));
+      const rows = await chatRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        action: "chat.opened", actor: "operator1",
+        detail: {
+          conversation_id: conversationId,
+          case_id: null,
+          client_request_id: clientRequestId,
+          source: "client_report",
+        },
+      });
+    } finally {
+      stop.on = true;
       ctl.releaseAll();
       await Promise.allSettled(pending);
     }
