@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_MAX_MESSAGES, CHAT_STORE_KEY_PREFIX, createChatStore, type StoredMsg } from "./chatStore";
+import { CHAT_MAX_MESSAGES, CHAT_STORE_KEY_PREFIX, CHAT_STORED_TEXT_MAX, chatStoreKey, createChatStore, type StoredMsg } from "./chatStore";
 
 function memory() {
   const data = new Map<string, string>();
@@ -13,6 +13,7 @@ function memory() {
 }
 
 const CONV = "11111111-1111-4111-8111-111111111111";
+const USER = "operator-fixture";
 const msg = (i: number, who: "user" | "ai" = "user"): StoredMsg => ({
   id: `m${i}`,
   who,
@@ -21,12 +22,12 @@ const msg = (i: number, who: "user" | "ai" = "user"): StoredMsg => ({
 });
 
 describe("chatStore：本機保存、按案件隔離、重掛載仍在", () => {
-  it("鍵名為 sd.chat.v1:<caseId>，存入後換一個 store 實例（等同重整）仍讀得回", () => {
+  it("鍵名為 sd.chat.v2:u=<user>:c=<caseId>，存入後換一個 store 實例（等同重整）仍讀得回", () => {
     const m = memory();
-    const a = createChatStore(() => m.storage);
+    const a = createChatStore(() => m.storage, USER);
     expect(a.save({ caseId: "case-a", conversationId: CONV, messages: [msg(1), msg(2, "ai")] })).toEqual({ ok: true });
-    expect([...m.data.keys()]).toEqual([`${CHAT_STORE_KEY_PREFIX}case-a`]);
-    const b = createChatStore(() => m.storage);
+    expect([...m.data.keys()]).toEqual([`${CHAT_STORE_KEY_PREFIX}u=operator-fixture:c=case-a`]);
+    const b = createChatStore(() => m.storage, USER);
     const r = b.load("case-a");
     expect(r.ok && r.conversation?.messages.map((x) => x.id)).toEqual(["m1", "m2"]);
     expect(r.ok && r.conversation?.conversationId).toBe(CONV);
@@ -34,7 +35,7 @@ describe("chatStore：本機保存、按案件隔離、重掛載仍在", () => {
 
   it("按 caseId 隔離：另一案讀不到", () => {
     const m = memory();
-    const s = createChatStore(() => m.storage);
+    const s = createChatStore(() => m.storage, USER);
     s.save({ caseId: "case-a", conversationId: CONV, messages: [msg(1)] });
     expect(s.load("case-b")).toEqual({ ok: true, conversation: null });
   });
@@ -42,7 +43,7 @@ describe("chatStore：本機保存、按案件隔離、重掛載仍在", () => {
   it("N4：每案上限為固定常數，超過時丟掉最舊的", () => {
     expect(CHAT_MAX_MESSAGES).toBe(100);
     const m = memory();
-    const s = createChatStore(() => m.storage);
+    const s = createChatStore(() => m.storage, USER);
     const many = Array.from({ length: CHAT_MAX_MESSAGES + 5 }, (_, i) => msg(i));
     s.save({ caseId: "c", conversationId: CONV, messages: many });
     const r = s.load("c");
@@ -73,14 +74,97 @@ describe("chatStore：storage 不可用或資料壞掉時可測、不拋例外",
       setItem: () => {
         throw new Error("QuotaExceededError");
       },
-    }));
+    }), USER);
     expect(s.save({ caseId: "c", conversationId: CONV, messages: [msg(1)] })).toEqual({ ok: false, reason: "write_failed" });
   });
 
   it("JSON 壞掉或欄位不符：load 回 corrupt，不拋", () => {
     for (const raw of ["{not json", JSON.stringify({ conversationId: CONV, messages: [{ id: 1 }] }), JSON.stringify([])]) {
-      const s = createChatStore(() => ({ getItem: () => raw, setItem: () => undefined }));
+      const s = createChatStore(() => ({ getItem: () => raw, setItem: () => undefined }), USER);
       expect(s.load("c")).toEqual({ ok: false, reason: "corrupt" });
     }
+  });
+});
+
+describe("F5-1 chatStore：依使用者分開（總召 12/8 17:17 裁示）", () => {
+  it("使用者 A 存的對話，B 在同一 storage 讀不到；A 回來還在", () => {
+    const m = memory();
+    createChatStore(() => m.storage, "alice").save({ caseId: "c", conversationId: CONV, messages: [msg(1)] });
+    expect(createChatStore(() => m.storage, "bob").load("c")).toEqual({ ok: true, conversation: null });
+    const r = createChatStore(() => m.storage, "alice").load("c");
+    expect(r.ok && r.conversation?.messages.map((x) => x.id)).toEqual(["m1"]);
+  });
+
+  it("兩段都 URL 編碼：帳號含 :c= 也不會和另一組碰撞", () => {
+    expect(chatStoreKey("a:c=b", "x")).toBe("sd.chat.v2:u=a%3Ac%3Db:c=x");
+    expect(chatStoreKey("a:c=b", "x")).not.toBe(chatStoreKey("a", "b:c=x"));
+    expect(chatStoreKey("a", "b:c=x")).toBe("sd.chat.v2:u=a:c=b%3Ac%3Dx");
+  });
+
+  it("帳號正規化（NFKC → trim → 小寫）：Operator1、operator1 、全形 Ｏｐｅｒａｔｏｒ１ 對到同一個鍵", () => {
+    const k = chatStoreKey("operator1", "c");
+    expect(chatStoreKey("Operator1", "c")).toBe(k);
+    expect(chatStoreKey(" operator1 ", "c")).toBe(k);
+    expect(chatStoreKey("Ｏｐｅｒａｔｏｒ１", "c")).toBe(k);
+  });
+
+  it("只有舊 sd.chat.v1:<caseId> 時讀不到對話，舊鍵內容不變（不遷移、不刪除）", () => {
+    const m = memory();
+    const old = JSON.stringify({ conversationId: CONV, messages: [msg(1)] });
+    m.data.set("sd.chat.v1:c", old);
+    const s = createChatStore(() => m.storage, USER);
+    expect(s.load("c")).toEqual({ ok: true, conversation: null });
+    s.save({ caseId: "c", conversationId: CONV, messages: [msg(2)] });
+    expect(m.data.get("sd.chat.v1:c")).toBe(old);
+  });
+
+  it("沒有使用者（null、空白）：load／save 回 no_user，完全不碰 getItem／setItem", () => {
+    for (const user of [null, "   "]) {
+      let touched = 0;
+      const s = createChatStore(() => ({ getItem: () => (touched++, null), setItem: () => void touched++ }), user);
+      expect(s.load("c")).toEqual({ ok: false, reason: "no_user" });
+      expect(s.save({ caseId: "c", conversationId: CONV, messages: [msg(1)] })).toEqual({ ok: false, reason: "no_user" });
+      expect(touched).toBe(0);
+    }
+  });
+});
+
+describe("F5-1 chatStore：載入消毒 N2（資安 Q3 採 (c)）", () => {
+  const loadRaw = (body: unknown) => createChatStore(() => ({ getItem: () => JSON.stringify(body), setItem: () => undefined }), USER).load("c");
+  const texts = (r: ReturnType<typeof loadRaw>) => (r.ok ? (r.conversation?.messages.map((x) => x.text) ?? []) : null);
+
+  it("控制字元、bidi（U+202E）、U+2028、U+200B、NEL、\\r、\\n 一律壓成空白", () => {
+    const evil = "a\u202Eb\u2028c\u200Bd\u0085e\rf\ng\n✓ 已封鎖";
+    const r = loadRaw({ conversationId: CONV, messages: [{ ...msg(1), text: evil }, { ...msg(2, "ai"), text: evil }] });
+    for (const t of texts(r) ?? ["missing"]) {
+      expect(t).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069]/);
+      expect(t).toBe("a b c d e f g ✓ 已封鎖");
+    }
+  });
+
+  it("單則超長：以字碼點截到上限，結尾不是半個 surrogate", () => {
+    const r = loadRaw({ conversationId: CONV, messages: [{ ...msg(1), text: "😀".repeat(CHAT_STORED_TEXT_MAX + 3) }] });
+    const t = texts(r)?.[0] ?? "";
+    expect([...t]).toHaveLength(CHAT_STORED_TEXT_MAX);
+    expect(t.endsWith("😀")).toBe(true);
+  });
+
+  it("壞 id（空、重複、非字串、怪字元）或壞 at：只丟該則，其餘保留", () => {
+    const messages = [msg(1), { ...msg(2), id: "" }, { ...msg(3), id: "m1" }, { ...msg(4), id: 4 }, { ...msg(5), id: "m5\n✓" }, { ...msg(6), at: "not-a-date" }, { ...msg(7), at: 7 }, msg(8)];
+    const r = loadRaw({ conversationId: CONV, messages });
+    expect(r.ok && r.conversation?.messages.map((x) => x.id)).toEqual(["m1", "m8"]);
+  });
+
+  it("conversationId 不是 UUID：整份 corrupt", () => {
+    for (const conversationId of ["not-a-uuid", `${CONV}\n`, ""]) {
+      expect(loadRaw({ conversationId, messages: [msg(1)] })).toEqual({ ok: false, reason: "corrupt" });
+    }
+  });
+
+  it("儲存時也壓平並限長，存進去和讀出來一致", () => {
+    const m = memory();
+    const s = createChatStore(() => m.storage, USER);
+    s.save({ caseId: "c", conversationId: CONV, messages: [{ ...msg(1), text: "x\ny\u202Ez" }] });
+    expect(m.data.get(chatStoreKey(USER, "c"))).toContain('"text":"x y z"');
   });
 });
