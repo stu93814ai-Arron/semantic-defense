@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
 import { MODEL_FIXTURE, nonOkFixture, responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
+import { MemoryRouter } from "react-router-dom";
+import * as api from "../api";
+import { AuthProvider } from "../auth";
 import { AiCaseChat } from "./AiCaseChat";
 import { aiChatReply, CHAT_INPUT_MAX } from "./aiChatReply";
 import type { RecordChatAudit } from "./chatAudit";
@@ -280,10 +283,10 @@ describe("AiCaseChat F4：稽核失敗與本機保存（總召 12/8 00:10 裁示
     await screen.findByTestId("chat-msg-ai");
   });
 
-  it("說明文字寫明同一台電腦的其他登入者看得到，且對話內容不進稽核", () => {
+  it("說明文字寫明只顯示目前登入者的對話、直接查看瀏覽器儲存仍可能看到他人，且對話內容不進稽核", () => {
     show();
     const note = screen.getByTestId("case-chat").textContent ?? "";
-    expect(note).toContain("對話保存在這台電腦的瀏覽器，同一台電腦的其他登入者看得到；送出時會寫入稽核（不含對話內容）。");
+    expect(note).toContain("對話保存在這台電腦的瀏覽器，只顯示目前登入者的對話；同一台電腦若直接查看瀏覽器儲存，仍可能看到其他人的對話。送出時會寫入稽核（不含對話內容）。");
     expect(note).not.toMatch(/尚未保存/);
   });
 });
@@ -309,5 +312,61 @@ describe("AiCaseChat F5-1：竄改的本機紀錄不能上畫面（資安 Q3 採
     const ai = screen.getByTestId("chat-msg-ai").querySelector("[data-testid='chat-text']")?.textContent;
     expect(ai).toBe(aiChatReply({ caseId: "case-fixture-1", advice: advice() }));
     expect(ai).not.toContain("已封鎖");
+  });
+});
+
+describe("AiCaseChat F5-1：本機對話依使用者分開（總召 12/8 17:17 裁示）", () => {
+  const KEY = (u: string) => chatStoreKey(u, "case-fixture-1");
+  const asUser = (userKey?: string) => render(<AiCaseChat caseId="case-fixture-1" advice={advice()} userKey={userKey} audit={okAudit()} />);
+
+  it("A 存的對話 B 看不到；A（大小寫、空白不同）回來還在；鍵名含正規化後的使用者", async () => {
+    asUser("alice");
+    ask("only-alice");
+    await screen.findByTestId("chat-msg-ai");
+    expect(Object.keys(localStorage)).toEqual([KEY("alice")]);
+    cleanup();
+    asUser("bob");
+    expect(bubbles()).toHaveLength(0);
+    expect(screen.getByTestId("case-chat").textContent).not.toContain("only-alice");
+    cleanup();
+    asUser(" Alice ");
+    await waitFor(() => expect(bubbles()).toHaveLength(2));
+  });
+
+  it("沒有使用者身分：不讀也不寫 localStorage、只留記憶體並顯示警告，絕不退回共用鍵", async () => {
+    const get = vi.spyOn(Storage.prototype, "getItem");
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    try {
+      asUser();
+      expect((await screen.findByTestId("chat-store-warning")).textContent).toMatch(/尚未取得登入身分/);
+      ask("memory-only");
+      await screen.findByTestId("chat-msg-ai");
+      expect(bubbles()).toHaveLength(2);
+      expect(get).not.toHaveBeenCalled();
+      expect(set).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("身分來自 AuthProvider（useOptionalAuthUser）：以登入者存鍵", async () => {
+    vi.spyOn(api, "fetchMe").mockResolvedValue({ username: "Operator1", role: "operator" });
+    vi.spyOn(api, "setUnauthorizedHandler").mockImplementation(() => {});
+    try {
+      render(
+        <MemoryRouter>
+          <AuthProvider>
+            <AiCaseChat caseId="case-fixture-1" advice={advice()} audit={okAudit()} />
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+      await waitFor(() => expect(screen.queryByTestId("chat-store-warning")).toBeNull());
+      ask("with-session");
+      await screen.findByTestId("chat-msg-ai");
+      expect(Object.keys(localStorage)).toEqual([KEY("operator1")]);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

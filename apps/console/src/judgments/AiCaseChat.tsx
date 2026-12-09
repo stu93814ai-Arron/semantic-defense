@@ -3,15 +3,15 @@
  * 不呼叫任何模型、不送任何請求，也不能核准或駁回（那是 F2 CaseDecision 的人員動作）。
  * F4：對話存本機（chatStore，按案件隔離）；每則送出先等 recordChatAudit 成功才顯示回覆，稽核失敗只顯示錯誤，
  * 本機保存不受稽核失敗影響。稽核本文不含對話內容。使用者輸入只以文字節點呈現並限制長度。
+ * F5-1：本機對話依使用者分開；身分取自不拋錯的 useOptionalAuthUser，測試可用 userKey 注入，沒有身分只留記憶體。
  */
-import { useId, type FormEvent } from "react";
+import { useId, useMemo, type FormEvent } from "react";
+import { useOptionalAuthUser } from "../auth";
 import type { CaseAdvice } from "./caseAdvice";
 import { CHAT_INPUT_MAX } from "./aiChatReply";
 import { recordChatAudit as defaultAudit, type RecordChatAudit } from "./chatAudit";
 import { createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
 import { useCaseChat } from "./useCaseChat";
-
-const defaultStore = createChatStore();
 
 function Bubble({ msg }: { msg: StoredMsg }) {
   return (
@@ -29,7 +29,7 @@ function ChatNotices({ usable, caseId, warn }: { usable: boolean; caseId: string
     <>
       <p className="case-chat__note">
         {usable ? `已帶入案件 ${caseId}。` : "沒有可詢問的案件，無法送出。"}
-        回覆只複述本頁內容；對話保存在這台電腦的瀏覽器，同一台電腦的其他登入者看得到；送出時會寫入稽核（不含對話內容）。
+        回覆只複述本頁內容；對話保存在這台電腦的瀏覽器，只顯示目前登入者的對話；同一台電腦若直接查看瀏覽器儲存，仍可能看到其他人的對話。送出時會寫入稽核（不含對話內容）。
       </p>
       {warn ? (
         <p className="case-chat__note" data-testid="chat-store-warning">
@@ -49,10 +49,13 @@ function AuditError({ message }: { message: string | null }) {
   );
 }
 
-type Props = { caseId: string | null; advice: CaseAdvice | null; store?: ChatStore; audit?: RecordChatAudit };
+type Props = { caseId: string | null; advice: CaseAdvice | null; store?: ChatStore; audit?: RecordChatAudit; userKey?: string };
 
-export function AiCaseChat({ caseId, advice, store = defaultStore, audit = defaultAudit }: Props) {
+export function AiCaseChat({ caseId, advice, store: injected, audit = defaultAudit, userKey }: Props) {
   const inputId = useId();
+  const sessionUser = useOptionalAuthUser();
+  const user = userKey ?? sessionUser?.username ?? null;
+  const store = useMemo(() => injected ?? createChatStore(undefined, user), [injected, user]);
   const chat = useCaseChat(caseId, advice, store, audit);
   const { draft, setDraft, msgs, warn, error, sending } = chat;
   const usable = Boolean(caseId && advice);
