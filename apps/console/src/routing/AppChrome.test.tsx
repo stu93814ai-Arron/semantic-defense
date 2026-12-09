@@ -27,6 +27,9 @@ async function renderApp(path: string, user: SessionUser | null): Promise<void> 
   await waitFor(() =>
     expect(screen.getByRole("navigation", { name: "主要分區" })).toBeTruthy(),
   );
+  // 外框（含空的頁籤列）在 session 載入前就存在；等使用者名稱出現、載入中提示消失，才算頁面就緒
+  await screen.findByText(user.username);
+  await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
 }
 
 function tabs(): HTMLElement {
@@ -75,11 +78,11 @@ describe("AppChrome 儀表板可見性", () => {
   it("platform_admin 與 app_owner 看不見儀表板頁籤，直接進入為無權限", async () => {
     await renderApp("/dashboard", admin);
     expect(within(tabs()).queryByRole("link", { name: "儀表板" })).toBeNull();
-    expect(screen.getByTestId("no-permission")).toBeTruthy();
+    expect(await screen.findByTestId("no-permission")).toBeTruthy();
     cleanup();
     await renderApp("/dashboard", owner);
     expect(within(tabs()).queryByRole("link", { name: "儀表板" })).toBeNull();
-    expect(screen.getByTestId("no-permission")).toBeTruthy();
+    expect(await screen.findByTestId("no-permission")).toBeTruthy();
   });
 });
 
