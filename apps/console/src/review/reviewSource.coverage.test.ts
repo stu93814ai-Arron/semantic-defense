@@ -10,6 +10,8 @@ import { resetDemoStoreForTests, seedFixturesForTests } from "./demoStore";
 import { resetReviewSource, reviewSource } from "./reviewSource";
 
 const NOW = "2026-12-01T00:00:00.000Z";
+const CODE = { 404: "not_found", 403: "forbidden", 503: "backend_unreachable" } as const;
+const codeOf = (r: { ok: boolean; code?: string }) => (r.ok ? "ok" : r.code);
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -129,6 +131,8 @@ describe("C2 reviewSource.listActive", () => {
       useApi(apiStatus(status));
       const r = await reviewSource.listActive();
       expect(r.ok).toBe(false);
+      // R3（資安）：也斷言錯誤 code 與 status，不只 ok=false。
+      expect(r).toMatchObject({ ok: false, status, code: CODE[status as keyof typeof CODE] });
       expect(reviewSource.isDemo()).toBe(false);
     }
     expect(reviewSource.isUnreachable()).toBe(true);
@@ -173,20 +177,25 @@ describe("C2 reviewSource 寫入類方法（updateThresholds／updateWhitelist�
       ]) {
         const r = await call();
         expect(r.ok).toBe(false);
+        // R3：寫入類錯誤也斷言 code／status。
+        expect(codeOf(r)).toBe(status === 403 ? "forbidden" : "backend_unreachable");
+        expect(r).toMatchObject({ ok: false, status });
       }
       expect(reviewSource.isDemo()).toBe(false);
     }
   });
 
   it("旗標開啟且寫入 404：回退 demoStore 的寫入", async () => {
-    useApi(apiStatus(404), "1");
+    // R1（資安）：calls 必須接到 useApi 的 fetch 記錄器；進入 demo 的 createWhitelist 已打 1 次 API，之後以增量 n0 比對。
+    const calls = useApi(apiStatus(404), "1");
     const added = await reviewSource.createWhitelist({ cidr: "198.51.100.0/24", reason: "added-fixture", expires_at: null }, "admin1");
     expect(added.ok).toBe(true);
     expect(reviewSource.isDemo()).toBe(true);
-    const calls: { url: string; method: string }[] = [];
+    const n0 = calls.length;
+    expect(n0).toBe(1);
     const t = await reviewSource.updateThresholds(TH, "admin1");
     expect(t.ok).toBe(true);
-    expect(calls).toHaveLength(0);
+    expect(calls).toHaveLength(n0);
     const listed = await reviewSource.listWhitelist();
     const id = listed.ok ? listed.value.find((i) => i.reason === "added-fixture")?.entry_id : undefined;
     expect(id).toBeDefined();
@@ -199,7 +208,7 @@ describe("C2 reviewSource 寫入類方法（updateThresholds／updateWhitelist�
     expect(w.ok).toBe(true);
     const active = await reviewSource.listActive();
     expect(active.ok ? active.value : "error").toEqual([]);
-    expect(calls).toHaveLength(0);
+    expect(calls).toHaveLength(n0);
   });
 });
 
@@ -227,5 +236,21 @@ describe("C2 reviewSource 讀取類方法的 demo 模式分支", () => {
     resetReviewSource();
     useApi(apiStatus(503));
     expect((await reviewSource.getThresholds()).ok).toBe(false);
+  });
+});
+
+describe("C2 reviewSource.putAutoList", () => {
+  it("成功：回傳 API 值、打 PUT autoList，且不標示不可達（涵蓋 if (!r.ok) 的成功分支）", async () => {
+    const calls = useApi(apiOk({ enabled: true }));
+    const r = await reviewSource.putAutoList({ enabled: true });
+    expect(r).toEqual({ ok: true, value: { enabled: true } });
+    expect(calls.map((c) => [c.url, c.method])).toEqual([[ADMIN_API_PATHS.autoList, "PUT"]]);
+    expect(reviewSource.isUnreachable()).toBe(false);
+  });
+
+  it("失敗：原樣回傳錯誤 code（403 → forbidden）", async () => {
+    useApi(apiStatus(403));
+    const r = await reviewSource.putAutoList({ enabled: false });
+    expect(r).toMatchObject({ ok: false, status: 403, code: "forbidden" });
   });
 });
