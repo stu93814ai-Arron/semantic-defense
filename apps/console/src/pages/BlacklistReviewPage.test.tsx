@@ -47,8 +47,13 @@ function apiErr(code: AdminApiErr["code"], message: string, status: number): Adm
 const NOW = "2026-11-16T07:00:00Z";
 
 async function renderReview(): Promise<void> {
+  const before = listPending.mock.calls.length; // 同一個測試可能先前已 render 過，只認這次新增的呼叫
   render(<BlacklistReviewPage nowIso={NOW} />);
-  await waitFor(() => expect(listPending).toHaveBeenCalled());
+  await waitFor(() => expect(listPending.mock.calls.length).toBeGreaterThan(before));
+  // 只等到「已呼叫」不夠：清單內容要等這次載入的結果畫上畫面，後續同步查詢才不會搶在前面
+  const first = await listPending.mock.results.slice(before)[0]?.value;
+  if (first?.ok) await screen.findByText(`${first.value.length} 件待審`);
+  else if (first && !isUnreachable()) await screen.findByTestId("review-list-error");
 }
 
 /** 第二次 listPending 先停住。決策訊息出現後才放行，重整完成後訊息仍須在。 */
