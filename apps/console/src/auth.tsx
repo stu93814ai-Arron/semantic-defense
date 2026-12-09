@@ -124,3 +124,8 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error("useAuth 須在 AuthProvider 內");
   return ctx;
 }
+
+/** F5-1：不拋錯的身分讀取；沒有 AuthProvider（例如面板單元測試）或尚未登入時回 null。 */
+export function useOptionalAuthUser(): SessionUser | null {
+  return useContext(AuthContext)?.user ?? null;
+}

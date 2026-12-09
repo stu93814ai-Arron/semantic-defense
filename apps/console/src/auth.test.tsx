@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { AuthProvider, useAuth } from "./auth";
+import { AuthProvider, useAuth, useOptionalAuthUser } from "./auth";
 import * as api from "./api";
 import type { SessionUser } from "./roles";
 
@@ -47,6 +47,14 @@ describe("auth", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it("useOptionalAuthUser 在 Provider 外不拋錯、回 null（F5-1）", () => {
+    function Optional() {
+      return <span data-testid="opt">{useOptionalAuthUser()?.username ?? "none"}</span>;
+    }
+    render(<Optional />);
+    expect(screen.getByTestId("opt").textContent).toBe("none");
   });
 
   it("useAuth 在 Provider 外拋錯", () => {
