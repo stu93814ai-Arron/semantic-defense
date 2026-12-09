@@ -2,24 +2,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import { OK_OUTPUT } from "./helpers/advice-seed.js";
 import { buildApp, type ControlApi } from "./helpers/app.js";
+import { advanceInterval, restoreClock, useIntervalClock, waitFor } from "./helpers/fake-interval.js";
 import { DAY, MIN, T0, bootJudgeApp, flowEvent } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * 計時器接線。模型省略時行為與以前相同。有模型時，tick 結束才跑建議，且不與 tick 重疊。
- * 實作後 it.fails 已改回 it()。
+ * 實作後 it.fails 已改回 it()。判定 timer 只假造 setInterval，每次推進 200ms。
  */
 
 const IP = "64.0.113.20";
 let app: ControlApi | undefined;
 
 async function waitUntil(pred: () => Promise<boolean>): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < 8_000) {
-    if (await pred()) return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error("timed out");
+  if (!(await waitFor(pred, 8_000))) throw new Error("timed out");
 }
 
 async function seed(): Promise<void> {
@@ -49,22 +45,31 @@ async function advice(): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-afterEach(async () => { if (app) await app.close(); app = undefined; });
+afterEach(async () => {
+  try {
+    if (app) await app.close();
+  } finally {
+    app = undefined;
+    restoreClock();
+  }
+});
 
 describe("建議步驟接在判定之後", () => {
   it("沒有模型時 tick 仍會開案，而且不寫建議", async () => {
     await seed();
+    useIntervalClock();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
     });
     await waitUntil(async () => (await cases()) >= 1);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await advanceInterval(500);
     expect(await cases()).toBeGreaterThanOrEqual(1);
     expect(await advice()).toBe(0);
   });
 
   it("有模型時同一條不重疊的鏈會寫出一筆建議", async () => {
     await seed();
+    useIntervalClock();
     app = await buildApp({
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
       intentModel: { advise: () => Promise.resolve(OK_OUTPUT) },
