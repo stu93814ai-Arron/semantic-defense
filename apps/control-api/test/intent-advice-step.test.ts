@@ -277,3 +277,59 @@ END $fn$`);
     }
   });
 });
+async function installXactProbe(): Promise<void> {
+  await dropXactProbe();
+  await app.db.exec(
+    "CREATE TABLE sd_test_s13_xact (kind TEXT NOT NULL, xact_id TEXT NOT NULL, backend_pid INTEGER NOT NULL)",
+  );
+  await app.db.exec(`CREATE OR REPLACE FUNCTION sd_test_s13_advice() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  INSERT INTO sd_test_s13_xact (kind, xact_id, backend_pid)
+  VALUES ('case_advice', pg_current_xact_id()::text, pg_backend_pid());
+  RETURN NEW;
+END $fn$`);
+  await app.db.exec(`CREATE OR REPLACE FUNCTION sd_test_s13_audit() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF NEW.action = 'intent.advice' THEN
+    INSERT INTO sd_test_s13_xact (kind, xact_id, backend_pid)
+    VALUES ('audit_events', pg_current_xact_id()::text, pg_backend_pid());
+  END IF;
+  RETURN NEW;
+END $fn$`);
+  await app.db.exec(
+    "CREATE TRIGGER sd_test_s13_advice AFTER INSERT ON case_advice FOR EACH ROW EXECUTE FUNCTION sd_test_s13_advice()",
+  );
+  await app.db.exec(
+    "CREATE TRIGGER sd_test_s13_audit AFTER INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION sd_test_s13_audit()",
+  );
+}
+
+async function dropXactProbe(): Promise<void> {
+  await app.db.exec("DROP TRIGGER IF EXISTS sd_test_s13_advice ON case_advice");
+  await app.db.exec("DROP TRIGGER IF EXISTS sd_test_s13_audit ON audit_events");
+  await app.db.exec("DROP FUNCTION IF EXISTS sd_test_s13_advice()");
+  await app.db.exec("DROP FUNCTION IF EXISTS sd_test_s13_audit()");
+  await app.db.exec("DROP TABLE IF EXISTS sd_test_s13_xact");
+}
+
+describe("建議與稽核同一交易", () => {
+  it("建議列與 intent.advice 稽核在同一交易與同一後端", async () => {
+    await openFlow(app, adviceIp(3));
+    await installXactProbe();
+    try {
+      await run(okModel());
+      const found = await app.db.query<{ kind: string; xact_id: string; backend_pid: string | number }>(
+        "SELECT kind, xact_id, backend_pid FROM sd_test_s13_xact ORDER BY kind",
+      );
+      const advice = found.rows.find((row) => row.kind === "case_advice");
+      const audit = found.rows.find((row) => row.kind === "audit_events");
+      expect(found.rows.map((row) => row.kind).sort()).toEqual(["audit_events", "case_advice"]);
+      expect(advice?.xact_id).toBe(audit?.xact_id);
+      expect(String(advice?.backend_pid)).toBe(String(audit?.backend_pid));
+      expect(typeof advice?.xact_id).toBe("string");
+      expect(advice?.xact_id).not.toBe("");
+    } finally {
+      await dropXactProbe();
+    }
+  });
+});
