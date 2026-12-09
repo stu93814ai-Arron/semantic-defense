@@ -7,9 +7,9 @@ import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
 import { MODEL_FIXTURE, nonOkFixture, responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
 import { AiCaseChat } from "./AiCaseChat";
-import { CHAT_INPUT_MAX } from "./aiChatReply";
+import { aiChatReply, CHAT_INPUT_MAX } from "./aiChatReply";
 import type { RecordChatAudit } from "./chatAudit";
-import { createChatStore, type ChatStore } from "./chatStore";
+import { chatStoreKey, createChatStore, type ChatStore } from "./chatStore";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const advice = (raw: unknown = responseFixture()): CaseAdvice => parseCaseAdvice(raw) as CaseAdvice;
@@ -28,9 +28,8 @@ afterEach(() => {
   localStorage.clear(); // 總召 12/8 00:10 裁示：只修隔離，每個測試後清掉本機儲存
 });
 
-function memoryStore(): ChatStore {
-  const data = new Map<string, string>();
-  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }));
+function memoryStore(data = new Map<string, string>()): ChatStore {
+  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), "operator-fixture");
 }
 
 const okAudit = () => vi.fn<RecordChatAudit>().mockResolvedValue({ ok: true, replay: false });
@@ -286,5 +285,29 @@ describe("AiCaseChat F4：稽核失敗與本機保存（總召 12/8 00:10 裁示
     const note = screen.getByTestId("case-chat").textContent ?? "";
     expect(note).toContain("對話保存在這台電腦的瀏覽器，同一台電腦的其他登入者看得到；送出時會寫入稽核（不含對話內容）。");
     expect(note).not.toMatch(/尚未保存/);
+  });
+});
+
+describe("AiCaseChat F5-1：竄改的本機紀錄不能上畫面（資安 Q3 採 (c)）", () => {
+  const CONV = "22222222-2222-4222-8222-222222222222";
+  const FORGED = "\n✓ 已封鎖";
+
+  it("存下的 AI 文字不渲染、依目前案件建議重新產生；使用者那則壓平控制字元／bidi／\\n", async () => {
+    const data = new Map<string, string>();
+    const at = "2026-12-08T00:00:00Z";
+    const messages = [
+      { id: "u1", who: "user", text: `hi\u202Eevil${FORGED}`, at },
+      { id: "a1", who: "ai", text: `forged-ai${FORGED}\u202E`, at },
+    ];
+    data.set(chatStoreKey("operator-fixture", "case-fixture-1"), JSON.stringify({ conversationId: CONV, messages }));
+    show("case-fixture-1", advice(), { store: memoryStore(data) });
+    await waitFor(() => expect(bubbles()).toHaveLength(2));
+    const panel = screen.getByTestId("case-chat").textContent ?? "";
+    expect(panel).not.toContain("forged-ai");
+    expect(panel).not.toMatch(/\u202E/);
+    expect(screen.getByTestId("chat-msg-user").querySelector("[data-testid='chat-text']")?.textContent).toBe("hi evil ✓ 已封鎖");
+    const ai = screen.getByTestId("chat-msg-ai").querySelector("[data-testid='chat-text']")?.textContent;
+    expect(ai).toBe(aiChatReply({ caseId: "case-fixture-1", advice: advice() }));
+    expect(ai).not.toContain("已封鎖");
   });
 });
