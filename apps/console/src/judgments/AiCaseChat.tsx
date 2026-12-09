@@ -4,6 +4,7 @@
  * F4：對話存本機（chatStore，按案件隔離）；每則送出先等 recordChatAudit 成功才顯示回覆，稽核失敗只顯示錯誤，
  * 本機保存不受稽核失敗影響。稽核本文不含對話內容。使用者輸入只以文字節點呈現並限制長度。
  * F5-1：本機對話依使用者分開；身分取自不拋錯的 useOptionalAuthUser，測試可用 userKey 注入，沒有身分只留記憶體。
+ * F5-2：audited=false 的使用者那則下方持久顯示「尚未記為已送出」與「重送稽核」鈕（只是畫面提示，Q8）。
  */
 import { useId, useMemo, type FormEvent } from "react";
 import { useOptionalAuthUser } from "../auth";
@@ -11,15 +12,30 @@ import type { CaseAdvice } from "./caseAdvice";
 import { CHAT_INPUT_MAX } from "./aiChatReply";
 import { recordChatAudit as defaultAudit, type RecordChatAudit } from "./chatAudit";
 import { createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
-import { useCaseChat } from "./useCaseChat";
+import { canResend, useCaseChat } from "./useCaseChat";
 
-function Bubble({ msg }: { msg: StoredMsg }) {
+type ResendProps = { busy: boolean; onResend: (id: string) => void };
+
+function Unaudited({ msg, busy, onResend }: { msg: StoredMsg } & ResendProps) {
+  if (!canResend(msg)) return null;
+  return (
+    <p className="case-chat__unaudited" data-testid="chat-unaudited">
+      尚未記為已送出
+      <button type="button" className="btn" disabled={busy} onClick={() => onResend(msg.id)}>
+        重送稽核
+      </button>
+    </p>
+  );
+}
+
+function Bubble({ msg, ...resend }: { msg: StoredMsg } & ResendProps) {
   return (
     <li className={`case-chat__msg case-chat__msg--${msg.who}`} data-testid={`chat-msg-${msg.who}`}>
       <span className="case-chat__who">{msg.who === "user" ? "你" : "AI 助理"}</span>
       <p className="case-chat__text" data-testid="chat-text">
         {msg.text}
       </p>
+      <Unaudited msg={msg} {...resend} />
     </li>
   );
 }
@@ -79,7 +95,7 @@ export function AiCaseChat({ caseId, advice, store: injected, audit = defaultAud
       <ChatNotices usable={usable} caseId={caseId} warn={warn} />
       <ul className="case-chat__log" aria-live="polite">
         {msgs.map((m) => (
-          <Bubble key={m.id} msg={m} />
+          <Bubble key={m.id} msg={m} busy={sending} onResend={(id) => void chat.resend(id)} />
         ))}
       </ul>
       <AuditError message={error} />

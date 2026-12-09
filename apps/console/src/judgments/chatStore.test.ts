@@ -168,3 +168,27 @@ describe("F5-1 chatStore：載入消毒 N2（資安 Q3 採 (c)）", () => {
     expect(m.data.get(chatStoreKey(USER, "c"))).toContain('"text":"x y z"');
   });
 });
+
+describe("F5-2 chatStore：使用者那則的稽核狀態欄位", () => {
+  const RID = "55555555-5555-4555-8555-555555555555";
+  const loadRaw = (messages: unknown[]) =>
+    createChatStore(() => ({ getItem: () => JSON.stringify({ conversationId: CONV, messages }), setItem: () => undefined }), USER).load("c");
+
+  it("合法 UUID 的 auditRequestId 與布林 audited 原樣讀回；存回去也保留", () => {
+    const m = memory();
+    const s = createChatStore(() => m.storage, USER);
+    s.save({ caseId: "c", conversationId: CONV, messages: [{ ...msg(1), auditRequestId: RID, audited: false }] });
+    const r = s.load("c");
+    expect(r.ok && r.conversation?.messages[0]).toEqual({ ...msg(1), auditRequestId: RID, audited: false });
+  });
+
+  it("auditRequestId 不是 UUID、audited 不是布林、或出現在 AI 則：忽略這兩欄（狀態不明），訊息本身保留", () => {
+    const r = loadRaw([
+      { ...msg(1), auditRequestId: "not-a-uuid", audited: false },
+      { ...msg(2), auditRequestId: RID, audited: "false" },
+      { ...msg(3, "ai"), auditRequestId: RID, audited: false },
+      { ...msg(4), audited: false },
+    ]);
+    expect(r.ok && r.conversation?.messages).toEqual([msg(1), msg(2), msg(3, "ai"), msg(4)]);
+  });
+});

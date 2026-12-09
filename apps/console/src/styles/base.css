@@ -886,6 +886,13 @@ main.login-page {
   overflow-wrap: anywhere;
 }
 
+.case-chat__unaudited {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
 .case-chat__form {
   display: flex;
   gap: var(--space-2);

@@ -400,3 +400,148 @@ describe("AiCaseChat F5-1 M1：稽核等待中身分改變，晚到的回應不�
     expect(localStorage.getItem(chatStoreKey(after, "case-fixture-1"))).toBeNull();
   });
 });
+
+// F5-2 共用輔助（N3、N4）
+const UUID_CASE = "33333333-3333-4333-8333-333333333333";
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const ok201 = () => json(201, { accepted: true, replay: false });
+const replay200 = () => json(200, { accepted: true, replay: true });
+const fail500 = () => json(500, { error: "server-fixture" });
+const conflict409 = () => json(409, { error: "conflict-fixture" });
+const respond = (...rs: Array<() => Response>) => {
+  for (const r of rs) fetchSpy.mockImplementationOnce(async () => r());
+};
+const bodies = () => (fetchSpy.mock.calls as [string, RequestInit][]).map(([, i]) => JSON.parse(String(i.body)) as Record<string, unknown>);
+const hints = () => screen.queryAllByTestId("chat-unaudited");
+const resendBtns = () => screen.queryAllByRole("button", { name: "重送稽核" });
+const resend = () => fireEvent.click(screen.getByRole("button", { name: "重送稽核" }));
+
+describe("AiCaseChat F5-2：每則稽核狀態＋重送沿用 clientRequestId：失敗提示與重送（N3、N4；領航 12/9 17:11）", () => {
+  it("1. 稽核 500 → 該則下方出現「尚未記為已送出」與「重送稽核」；cleanup 後重掛載仍在", async () => {
+    respond(fail500);
+    const { store } = show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-fail");
+    const hint = await screen.findByTestId("chat-unaudited");
+    expect(hint.textContent).toContain("尚未記為已送出");
+    expect(screen.getByTestId("chat-msg-user").contains(hint)).toBe(true);
+    expect(resendBtns()).toHaveLength(1);
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    cleanup();
+    show(UUID_CASE, advice(), { store, audit: "real" });
+    expect((await screen.findByTestId("chat-unaudited")).textContent).toContain("尚未記為已送出");
+    expect(resendBtns()).toHaveLength(1);
+  });
+
+  it("2. 重送沿用同一 clientRequestId／conversationId／caseId，本文仍只四欄；成功後標記已稽核、出現回覆、提示消失（重載後仍是已稽核）", async () => {
+    respond(fail500, ok201);
+    const { store } = show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-resend");
+    await screen.findByTestId("chat-unaudited");
+    resend();
+    await screen.findByTestId("chat-msg-ai");
+    expect(hints()).toHaveLength(0);
+    expect(resendBtns()).toHaveLength(0);
+    const [first, second, ...rest] = bodies();
+    expect(rest).toHaveLength(0);
+    expect(second?.clientRequestId).toBe(first?.clientRequestId);
+    expect(second?.conversationId).toBe(first?.conversationId);
+    expect(second?.caseId).toBe(UUID_CASE);
+    expect(Object.keys(second ?? {}).sort()).toEqual(["action", "caseId", "clientRequestId", "conversationId"]);
+    expect(JSON.stringify(bodies())).not.toContain("q-resend");
+    cleanup();
+    show(UUID_CASE, advice(), { store, audit: "real" });
+    await waitFor(() => expect(bubbles()).toHaveLength(2));
+    expect(hints()).toHaveLength(0);
+  });
+
+  it("3. 重送回 200 replay:true → 視為成功", async () => {
+    respond(fail500, replay200);
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-replay");
+    await screen.findByTestId("chat-unaudited");
+    resend();
+    await screen.findByTestId("chat-msg-ai");
+    expect(hints()).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("AiCaseChat F5-2：重送失敗、新提問、竄改、409 與共用鎖（領航 12/9 17:11）", () => {
+  it("4. 重送再失敗 → 仍顯示「尚未記為已送出」，可以再按；三次都是同一 clientRequestId", async () => {
+    respond(fail500, fail500, ok201);
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-twice");
+    await screen.findByTestId("chat-unaudited");
+    resend();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "重送稽核" })).toHaveProperty("disabled", false));
+    expect(hints()).toHaveLength(1);
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    resend();
+    await screen.findByTestId("chat-msg-ai");
+    expect(new Set(bodies().map((b) => b.clientRequestId)).size).toBe(1);
+  });
+
+  it("5. 失敗後改輸入新的一問 → 新的一問用新的 clientRequestId（不是重送），舊那則仍可重送", async () => {
+    respond(fail500, ok201);
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-first");
+    await screen.findByTestId("chat-unaudited");
+    ask("q-second");
+    await screen.findByTestId("chat-msg-ai");
+    const [a, b] = bodies();
+    expect(b?.clientRequestId).not.toBe(a?.clientRequestId);
+    expect(hints()).toHaveLength(1);
+    expect(resendBtns()).toHaveLength(1);
+  });
+
+  it("6. 竄改儲存：auditRequestId 不是 UUID → 忽略該欄、不給重送鈕；舊資料沒有這兩欄 → 狀態不明、不顯示提示", async () => {
+    const data = new Map<string, string>();
+    const at = "2026-12-08T00:00:00Z";
+    const RID = "44444444-4444-4444-8444-444444444444";
+    const messages = [
+      { id: "u1", who: "user", text: "bad-rid", at, auditRequestId: "not-a-uuid", audited: false },
+      { id: "u2", who: "user", text: "legacy", at },
+      { id: "u3", who: "user", text: "good-rid", at, auditRequestId: RID, audited: false },
+    ];
+    data.set(chatStoreKey("operator-fixture", UUID_CASE), JSON.stringify({ conversationId: "22222222-2222-4222-8222-222222222222", messages }));
+    show(UUID_CASE, advice(), { store: memoryStore(data) });
+    await waitFor(() => expect(bubbles()).toHaveLength(3));
+    expect(hints()).toHaveLength(1);
+    expect(resendBtns()).toHaveLength(1);
+    const [, , good] = bubbles();
+    expect(good?.textContent).toContain("good-rid");
+    expect(good?.contains(hints()[0] ?? null)).toBe(true);
+  });
+
+  it("409：顯示既有 409 文案，不補回覆、不換新 id，提示仍在", async () => {
+    respond(fail500, conflict409);
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-409");
+    await screen.findByTestId("chat-unaudited");
+    resend();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("稽核請求衝突，這則尚未記為已送出"));
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    expect(hints()).toHaveLength(1);
+    const [a, b] = bodies();
+    expect(b?.clientRequestId).toBe(a?.clientRequestId);
+  });
+
+  it("送出與重送共用同一個鎖：重送進行中送出鍵與重送鈕都停用，不會多打稽核", async () => {
+    let release!: () => void;
+    respond(fail500);
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((r) => (release = () => r(ok201()))));
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-lock");
+    await screen.findByTestId("chat-unaudited");
+    resend();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "重送稽核" })).toHaveProperty("disabled", true);
+    ask("q-during");
+    resend();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    release();
+    await screen.findByTestId("chat-msg-ai");
+  });
+});

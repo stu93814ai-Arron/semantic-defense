@@ -5,6 +5,8 @@
  * N2（資安 Q3 採 (c)）：讀寫時文字一律壓平（控制、格式、bidi、分行）並以字碼點限長；壞 id／at 只丟該則，
  * conversationId 不是 UUID 則整份 corrupt。存下的 AI 文字不會被渲染（由 useCaseChat 依目前建議重新產生）。
  * N4：每案最多 CHAT_MAX_MESSAGES 則，超過時丟掉最舊的。
+ * F5-2：使用者那則可帶 auditRequestId（UUID）與 audited（布林）；不合格或出現在 AI 則時兩欄都忽略（狀態不明）。
+ * audited 只是畫面提示（資安 Q8），不是稽核證明。
  */
 import { CHAT_INPUT_MAX, flattenText } from "./aiChatReply";
 
@@ -12,7 +14,7 @@ export const CHAT_STORE_KEY_PREFIX = "sd.chat.v2:";
 export const CHAT_MAX_MESSAGES = 100;
 export const CHAT_STORED_TEXT_MAX = CHAT_INPUT_MAX;
 
-export type StoredMsg = { id: string; who: "user" | "ai"; text: string; at: string };
+export type StoredMsg = { id: string; who: "user" | "ai"; text: string; at: string; auditRequestId?: string; audited?: boolean };
 export type Conversation = { caseId: string; conversationId: string; messages: StoredMsg[] };
 type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 
@@ -48,6 +50,13 @@ function isShape(v: unknown): v is Record<string, unknown> & Pick<StoredMsg, "wh
   return (m.who === "user" || m.who === "ai") && typeof m.text === "string";
 }
 
+/** 使用者那則的稽核狀態：兩欄都合格才保留，否則視為狀態不明。 */
+function auditFields(m: Record<string, unknown>): Pick<StoredMsg, "auditRequestId" | "audited"> {
+  const { who, auditRequestId, audited } = m;
+  if (who !== "user" || typeof auditRequestId !== "string" || !UUID.test(auditRequestId)) return {};
+  return typeof audited === "boolean" ? { auditRequestId, audited } : {};
+}
+
 /** 壞 id（空、重複、非字串、怪字元）或壞 at 的那則丟掉，其餘壓平限長。 */
 function cleanMessages(list: Array<Record<string, unknown> & Pick<StoredMsg, "who" | "text">>): StoredMsg[] {
   const seen = new Set<string>();
@@ -57,7 +66,7 @@ function cleanMessages(list: Array<Record<string, unknown> & Pick<StoredMsg, "wh
     if (typeof id !== "string" || !MSG_ID.test(id) || seen.has(id)) continue;
     if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) continue;
     seen.add(id);
-    out.push({ id, who: m.who, text: cleanText(m.text), at });
+    out.push({ id, who: m.who, text: cleanText(m.text), at, ...auditFields(m) });
   }
   return out.slice(-CHAT_MAX_MESSAGES);
 }
