@@ -29,7 +29,7 @@ async function cases(app: ControlApi): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
-it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和日誌都增加", async () => {
+it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和日誌都增加", async (ctx) => {
   const seeder = await bootJudgeApp({ judgeIntervalMs: 0 });
   try {
     await seeder.db.query(
@@ -50,9 +50,20 @@ it("判定 tick 不等建議步驟，兩次步驟不重疊，跳過時計數和�
       logger: { level: "info", stream: { write: (line: string) => { lines.push(line); } } },
     });
     try {
-      expect(await waitFor(async () => calls >= 1, 6_000)).toBe(true);
+      expect(await waitFor(async () => {
+        return { ok: calls >= 1, state: `calls=${calls}` };
+      }, ctx.signal)).toBe(true);
       await flows(app, "64.0.113.21", T0 - 1_000);
-      expect(await waitFor(async () => (await cases(app)) >= 2, 2_500)).toBe(true);
+      // 第二個案件提交後，beginAdvice 才在同一個 tick 的 .then 裡跳過。等跳過發生，避免讀到 0。
+      expect(await waitFor(async () => {
+        const opened = await cases(app);
+        const skipped = skips(app);
+        const skipLogs = lines.filter((line) => line.includes(SKIP_LOG)).length;
+        return {
+          ok: opened >= 2 && skipped > 0,
+          state: `cases=${opened} skips=${skipped} calls=${calls} skipLogs=${skipLogs}`,
+        };
+      }, ctx.signal)).toBe(true);
       expect(calls).toBe(1);
       expect(skips(app)).toBeGreaterThan(0);
       const notes = lines.filter((line) => line.includes(SKIP_LOG));
