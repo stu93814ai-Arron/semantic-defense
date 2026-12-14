@@ -7,6 +7,7 @@
  * N4：每案最多 CHAT_MAX_MESSAGES 則，超過時丟掉最舊的。
  * F5-2：使用者那則可帶 auditRequestId（UUID）與 audited（布林）；不合格或出現在 AI 則時兩欄都忽略（狀態不明）。
  * audited 只是畫面提示（資安 Q8），不是稽核證明。
+ * W1a：對話可省略 openRequestId。是 UUID 才保留並在有值時寫入；不是 UUID 就丟掉該欄，整份仍可載入。舊 v2 沒有這欄照常載入。
  */
 import { CHAT_INPUT_MAX, flattenText } from "./aiChatReply";
 
@@ -50,6 +51,20 @@ function isShape(v: unknown): v is Record<string, unknown> & Pick<StoredMsg, "wh
   return (m.who === "user" || m.who === "ai") && typeof m.text === "string";
 }
 
+/** 對話的開啟請求 id：是 UUID 才保留，否則丟掉該欄（不讓整份變 corrupt）。 */
+function keptOpenRequestId(v: Record<string, unknown>): string | undefined {
+  const id = v.openRequestId;
+  return typeof id === "string" && UUID.test(id) ? id : undefined;
+}
+
+/** 有 UUID 才寫入；沒有或不合格就不出現這個欄位，舊資料的形狀維持不變。 */
+function chatPayload(conv: Conversation, messages: StoredMsg[]) {
+  const { conversationId, openRequestId } = conv;
+  return typeof openRequestId === "string" && UUID.test(openRequestId)
+    ? { conversationId, messages, openRequestId }
+    : { conversationId, messages };
+}
+
 /** 使用者那則的稽核狀態：兩欄都合格才保留，否則視為狀態不明。 */
 function auditFields(m: Record<string, unknown>): Pick<StoredMsg, "auditRequestId" | "audited"> {
   const { who, auditRequestId, audited } = m;
@@ -74,10 +89,12 @@ function cleanMessages(list: Array<Record<string, unknown> & Pick<StoredMsg, "wh
 function parse(caseId: string, raw: string): Conversation | null {
   const v: unknown = JSON.parse(raw);
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
-  const { conversationId, messages } = v as Record<string, unknown>;
+  const body = v as Record<string, unknown>;
+  const { conversationId, messages } = body;
   if (typeof conversationId !== "string" || !UUID.test(conversationId)) return null;
   if (!Array.isArray(messages) || !messages.every(isShape)) return null;
-  return { caseId, conversationId, messages: cleanMessages(messages) };
+  const openRequestId = keptOpenRequestId(body);
+  return { caseId, conversationId, messages: cleanMessages(messages), ...(openRequestId ? { openRequestId } : {}) };
 }
 
 export function createChatStore(getStorage: () => StorageLike | null = defaultStorage, user: string | null = null) {
@@ -109,7 +126,7 @@ export function createChatStore(getStorage: () => StorageLike | null = defaultSt
       if (!userKey) return { ok: false, reason: "no_user" };
       const messages = conv.messages.slice(-CHAT_MAX_MESSAGES).map((m) => ({ ...m, text: cleanText(m.text) }));
       try {
-        s.setItem(chatStoreKey(userKey, conv.caseId), JSON.stringify({ conversationId: conv.conversationId, messages }));
+        s.setItem(chatStoreKey(userKey, conv.caseId), JSON.stringify(chatPayload(conv, messages)));
         return { ok: true };
       } catch {
         return { ok: false, reason: "write_failed" };

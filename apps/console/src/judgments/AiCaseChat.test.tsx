@@ -81,18 +81,24 @@ describe("AiCaseChat：帶入案件、送出後一問一答（假回覆）", () 
     show(UUID_CASE, advice(), { audit: "real" });
     ask("question-two");
     await screen.findByTestId("chat-msg-ai");
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
     const calls = fetchSpy.mock.calls as [string, RequestInit][];
     for (const [url, init] of calls) {
       expect(url).toBe(ADMIN_API_PATHS.chatAudit);
       expect(init.method).toBe("POST");
     }
     const raw = calls.map(([, init]) => String(init.body));
-    const [nonUuid, uuid] = raw.map((b) => JSON.parse(b) as Record<string, unknown>);
-    expect(Object.keys(nonUuid ?? {}).sort()).toEqual(["action", "clientRequestId", "conversationId"]); // 非 UUID 案件不帶 caseId
-    expect(Object.keys(uuid ?? {}).sort()).toEqual(["action", "caseId", "clientRequestId", "conversationId"]);
-    expect(uuid?.caseId).toBe(UUID_CASE);
-    expect([nonUuid?.action, uuid?.action]).toEqual(["chat.message_sent", "chat.message_sent"]);
+    const parsed = raw.map((b) => JSON.parse(b) as Record<string, unknown>);
+    expect(parsed.map((body) => body.action)).toEqual([
+      "chat.opened", "chat.message_sent", "chat.opened", "chat.message_sent",
+    ]);
+    for (const [i, body] of parsed.entries()) {
+      const allowed = i < 2
+        ? ["action", "clientRequestId", "conversationId"]
+        : ["action", "caseId", "clientRequestId", "conversationId"];
+      expect(Object.keys(body).sort()).toEqual(allowed); // 非 UUID 案件不帶 caseId
+      if (i >= 2) expect(body.caseId).toBe(UUID_CASE);
+    }
     for (const body of raw) {
       for (const secret of ["question-fixture", "question-two", "case-fixture-1", "不能代為封鎖", replyText.slice(0, 12)]) {
         expect(body).not.toContain(secret);
@@ -164,7 +170,7 @@ describe("AiCaseChat：假模型標示與輸入安全", () => {
 });
 
 describe("AiCaseChat F4：本機保存、稽核先於回覆、失敗不假裝已送出（總召 12/8 00:10 裁示）", () => {
-  it("稽核還沒回來時只有使用者訊息，回覆不出現；稽核成功後才出現，且每則只稽核一次（action=chat.message_sent）", async () => {
+  it("稽核還沒回來時只有使用者訊息，回覆不出現；opened 成功後才送一次 chat.message_sent", async () => {
     let resolve!: (r: { ok: true; replay: boolean }) => void;
     const audit = vi.fn<RecordChatAudit>().mockReturnValue(new Promise((r) => (resolve = r)));
     show("case-fixture-1", advice(), { audit });
@@ -172,10 +178,13 @@ describe("AiCaseChat F4：本機保存、稽核先於回覆、失敗不假裝已
     await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
     expect(bubbles().map((b) => b.getAttribute("data-testid"))).toEqual(["chat-msg-user"]);
     expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    expect(screen.queryByTestId("chat-unaudited")).toBeNull();
+    expect(audit.mock.calls[0]?.[0]).toMatchObject({ action: "chat.opened" });
     resolve({ ok: true, replay: false });
     await screen.findByTestId("chat-msg-ai");
-    expect(audit).toHaveBeenCalledTimes(1);
-    expect(audit.mock.calls[0]?.[0]).toMatchObject({ action: "chat.message_sent" });
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(audit.mock.calls[1]?.[0]).toMatchObject({ action: "chat.message_sent" });
+    expect(audit.mock.calls[0]?.[0].clientRequestId).not.toBe(audit.mock.calls[1]?.[0].clientRequestId);
   });
 
   it("稽核進行中不能再送（送出鍵停用），不會多打一次稽核", async () => {
@@ -184,6 +193,8 @@ describe("AiCaseChat F4：本機保存、稽核先於回覆、失敗不假裝已
     show("case-fixture-1", advice(), { audit });
     ask("one");
     await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
+    expect(audit.mock.calls[0]?.[0].action).toBe("chat.opened");
+    expect(screen.queryByTestId("chat-unaudited")).toBeNull();
     expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", true);
     ask("two");
     expect(audit).toHaveBeenCalledTimes(1);
@@ -209,7 +220,12 @@ describe("AiCaseChat F4：重新載入與隔離（總召 12/8 00:10 裁示）", 
     await waitFor(() => expect(bubbles()).toHaveLength(4));
     const ids = audit.mock.calls.map((c) => c[0].conversationId);
     expect(new Set(ids).size).toBe(1);
-    expect(new Set(audit.mock.calls.map((c) => c[0].clientRequestId)).size).toBe(2);
+    const opens = audit.mock.calls.filter((c) => c[0].action === "chat.opened").map((c) => c[0].clientRequestId);
+    const sents = audit.mock.calls.filter((c) => c[0].action === "chat.message_sent").map((c) => c[0].clientRequestId);
+    expect(new Set([...opens, ...sents]).size).toBe(3);
+    expect(new Set(opens).size).toBe(1);
+    expect(new Set(sents).size).toBe(2);
+    expect(opens[0]).not.toBe(sents[0]);
   });
 
   it("按案件隔離：另一案看不到本案對話，回到本案還在", async () => {
@@ -389,12 +405,14 @@ describe("AiCaseChat F5-1 M1：稽核等待中身分改變，晚到的回應不�
     const { rerender } = render(panel(before));
     ask("late-identity-secret-question");
     await waitFor(() => expect(p.audit).toHaveBeenCalledTimes(1));
+    expect(p.audit.mock.calls[0]?.[0].action).toBe("chat.opened");
     expect(bubbles()).toHaveLength(1);
     rerender(panel(after));
     await waitFor(() => expect(bubbles()).toHaveLength(0));
     p.resolve();
     await waitFor(() => expect(p.audit).toHaveBeenCalledTimes(1));
     await act(async () => {});
+    expect(p.audit.mock.calls.map((c) => c[0].action)).toEqual(["chat.opened"]);
     expect(bubbles()).toHaveLength(0);
     expect(screen.getByTestId("case-chat").textContent).not.toContain("late-identity-secret-question");
     expect(localStorage.getItem(chatStoreKey(after, "case-fixture-1"))).toBeNull();
@@ -412,13 +430,33 @@ const respond = (...rs: Array<() => Response>) => {
   for (const r of rs) fetchSpy.mockImplementationOnce(async () => r());
 };
 const bodies = () => (fetchSpy.mock.calls as [string, RequestInit][]).map(([, i]) => JSON.parse(String(i.body)) as Record<string, unknown>);
+const byAction = (action: string) => bodies().filter((b) => b.action === action);
+function requestId(body: Record<string, unknown> | undefined): unknown {
+  return body === undefined ? undefined : body.clientRequestId;
+}
+function sameConversation(list: Record<string, unknown>[]): boolean {
+  const first = list[0];
+  const second = list[1];
+  return !!first && !!second && first.conversationId === second.conversationId;
+}
+function bodyKeys(body: Record<string, unknown> | undefined): string[] {
+  return Object.keys(body === undefined ? {} : body).sort();
+}
+function expectOpenSeparate(sentCount: number, sameSent: boolean) {
+  const sent = byAction("chat.message_sent").map((b) => b.clientRequestId);
+  const opened = byAction("chat.opened").map((b) => b.clientRequestId);
+  expect(sent).toHaveLength(sentCount);
+  expect(new Set(opened).size).toBe(1);
+  expect(opened[0]).not.toBe(sent[0]);
+  expect(new Set(sent).size).toBe(sameSent ? 1 : sentCount);
+}
 const hints = () => screen.queryAllByTestId("chat-unaudited");
 const resendBtns = () => screen.queryAllByRole("button", { name: "重送稽核" });
 const resend = () => fireEvent.click(screen.getByRole("button", { name: "重送稽核" }));
 
 describe("AiCaseChat F5-2：每則稽核狀態＋重送沿用 clientRequestId：失敗提示與重送（N3、N4；領航 12/9 17:11）", () => {
   it("1. 稽核 500 → 該則下方出現「尚未記為已送出」與「重送稽核」；cleanup 後重掛載仍在", async () => {
-    respond(fail500);
+    respond(ok201, fail500);
     const { store } = show(UUID_CASE, advice(), { audit: "real" });
     ask("q-fail");
     const hint = await screen.findByTestId("chat-unaudited");
@@ -433,7 +471,7 @@ describe("AiCaseChat F5-2：每則稽核狀態＋重送沿用 clientRequestId：
   });
 
   it("2. 重送沿用同一 clientRequestId／conversationId／caseId，本文仍只四欄；成功後標記已稽核、出現回覆、提示消失（重載後仍是已稽核）", async () => {
-    respond(fail500, ok201);
+    respond(ok201, fail500, ok201, ok201);
     const { store } = show(UUID_CASE, advice(), { audit: "real" });
     ask("q-resend");
     await screen.findByTestId("chat-unaudited");
@@ -441,13 +479,17 @@ describe("AiCaseChat F5-2：每則稽核狀態＋重送沿用 clientRequestId：
     await screen.findByTestId("chat-msg-ai");
     expect(hints()).toHaveLength(0);
     expect(resendBtns()).toHaveLength(0);
-    const [first, second, ...rest] = bodies();
-    expect(rest).toHaveLength(0);
-    expect(second?.clientRequestId).toBe(first?.clientRequestId);
-    expect(second?.conversationId).toBe(first?.conversationId);
-    expect(second?.caseId).toBe(UUID_CASE);
-    expect(Object.keys(second ?? {}).sort()).toEqual(["action", "caseId", "clientRequestId", "conversationId"]);
-    expect(JSON.stringify(bodies())).not.toContain("q-resend");
+    const all = bodies();
+    const sent = byAction("chat.message_sent");
+    const opened = byAction("chat.opened");
+    expect(all.map((b) => b.action)).toEqual(["chat.opened", "chat.message_sent", "chat.opened", "chat.message_sent"]);
+    expect(requestId(sent[1])).toBe(requestId(sent[0]));
+    expect(requestId(opened[1])).toBe(requestId(opened[0]));
+    expect(requestId(opened[0])).not.toBe(requestId(sent[0]));
+    expect(sameConversation(sent)).toBe(true);
+    expect(sent[1] ? sent[1].caseId : undefined).toBe(UUID_CASE);
+    expect(bodyKeys(sent[1])).toEqual(["action", "caseId", "clientRequestId", "conversationId"]);
+    expect(JSON.stringify(all)).not.toContain("q-resend");
     cleanup();
     show(UUID_CASE, advice(), { store, audit: "real" });
     await waitFor(() => expect(bubbles()).toHaveLength(2));
@@ -455,42 +497,43 @@ describe("AiCaseChat F5-2：每則稽核狀態＋重送沿用 clientRequestId：
   });
 
   it("3. 重送回 200 replay:true → 視為成功", async () => {
-    respond(fail500, replay200);
+    respond(ok201, fail500, ok201, replay200);
     show(UUID_CASE, advice(), { audit: "real" });
     ask("q-replay");
     await screen.findByTestId("chat-unaudited");
     resend();
     await screen.findByTestId("chat-msg-ai");
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(byAction("chat.message_sent")).toHaveLength(2);
     expect(hints()).toHaveLength(0);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
 describe("AiCaseChat F5-2：重送失敗、新提問、竄改、409 與共用鎖（領航 12/9 17:11）", () => {
-  it("4. 重送再失敗 → 仍顯示「尚未記為已送出」，可以再按；三次都是同一 clientRequestId", async () => {
-    respond(fail500, fail500, ok201);
+  it("4. 重送再失敗 → 仍顯示「尚未記為已送出」，可以再按；三次 message_sent 都是同一 clientRequestId", async () => {
+    respond(ok201, fail500, ok201, fail500, ok201, ok201);
     show(UUID_CASE, advice(), { audit: "real" });
     ask("q-twice");
     await screen.findByTestId("chat-unaudited");
     resend();
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(screen.getByRole("button", { name: "重送稽核" })).toHaveProperty("disabled", false));
     expect(hints()).toHaveLength(1);
     expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
     resend();
     await screen.findByTestId("chat-msg-ai");
-    expect(new Set(bodies().map((b) => b.clientRequestId)).size).toBe(1);
+    expectOpenSeparate(3, true);
   });
 
   it("5. 失敗後改輸入新的一問 → 新的一問用新的 clientRequestId（不是重送），舊那則仍可重送", async () => {
-    respond(fail500, ok201);
+    respond(ok201, fail500, ok201, ok201);
     show(UUID_CASE, advice(), { audit: "real" });
     ask("q-first");
     await screen.findByTestId("chat-unaudited");
     ask("q-second");
     await screen.findByTestId("chat-msg-ai");
-    const [a, b] = bodies();
-    expect(b?.clientRequestId).not.toBe(a?.clientRequestId);
+    expectOpenSeparate(2, false);
     expect(hints()).toHaveLength(1);
     expect(resendBtns()).toHaveLength(1);
   });
@@ -515,7 +558,7 @@ describe("AiCaseChat F5-2：重送失敗、新提問、竄改、409 與共用鎖
   });
 
   it("409：顯示既有 409 文案，不補回覆、不換新 id，提示仍在", async () => {
-    respond(fail500, conflict409);
+    respond(ok201, fail500, ok201, conflict409);
     show(UUID_CASE, advice(), { audit: "real" });
     ask("q-409");
     await screen.findByTestId("chat-unaudited");
@@ -523,24 +566,24 @@ describe("AiCaseChat F5-2：重送失敗、新提問、竄改、409 與共用鎖
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("稽核請求衝突，這則尚未記為已送出"));
     expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
     expect(hints()).toHaveLength(1);
-    const [a, b] = bodies();
-    expect(b?.clientRequestId).toBe(a?.clientRequestId);
+    expectOpenSeparate(2, true);
   });
 
   it("送出與重送共用同一個鎖：重送進行中送出鍵與重送鈕都停用，不會多打稽核", async () => {
     let release!: () => void;
-    respond(fail500);
+    respond(ok201, fail500, ok201);
     fetchSpy.mockImplementationOnce(() => new Promise<Response>((r) => (release = () => r(ok201()))));
     show(UUID_CASE, advice(), { audit: "real" });
     ask("q-lock");
     await screen.findByTestId("chat-unaudited");
     resend();
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(4));
+    expect(bodies()[3]?.action).toBe("chat.message_sent");
     expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "重送稽核" })).toHaveProperty("disabled", true);
     ask("q-during");
     resend();
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
     release();
     await screen.findByTestId("chat-msg-ai");
   });
@@ -600,8 +643,8 @@ function scriptedAudit() {
 }
 
 describe("AiCaseChat W1a：未開先送 message_sent 會 409，開過才有回覆（總召 12/14 13:31／13:35）", () => {
-  // base 上只送 message_sent，模擬狀態機回 409，所以沒有 AI 回覆。實作後 it.fails 改回 it()。
-  it.fails("新對話送出第一則後出現 AI 回覆；同一 openRequestId 的後續 opened 為 replay，三次送出只記一筆 opened", async () => {
+  // 實作後 it.fails 已改回 it()。未開先送 message_sent 會 409；先 opened 才有回覆。
+  it("新對話送出第一則後出現 AI 回覆；同一 openRequestId 的後續 opened 為 replay，三次送出只記一筆 opened", async () => {
     const machine = scriptedAudit();
     show(UUID_CASE, advice(), { audit: machine.record });
     ask("first-open-question");
