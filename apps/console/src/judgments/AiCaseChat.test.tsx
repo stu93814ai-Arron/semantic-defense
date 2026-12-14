@@ -685,5 +685,43 @@ describe("AiCaseChat W1a：未開先送 message_sent 會 409，開過才有回�
     expect(JSON.stringify(machine.calls)).not.toContain("first-open-question");
     expect(JSON.stringify(machine.calls)).not.toContain("second-open-question");
     expect(JSON.stringify(machine.calls)).not.toContain("third-open-question");
+
+  });
+});
+
+describe("AiCaseChat F5-3a：稽核前端逾時（假時鐘；§F5-3 紅測試 4、5）", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("4／5. fetch 一直不回 → 前進 10 秒：逾時文案、signal 已 abort、送出鍵恢復、該則未稽核可重送；之後 fetch 才成功也不改狀態", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let signal: AbortSignal | undefined;
+    let late!: () => void;
+    fetchSpy.mockImplementationOnce((_u: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return new Promise<Response>((r) => (late = () => r(ok201())));
+    });
+    show(UUID_CASE, advice(), { audit: "real" });
+    ask("q-hang");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9_999);
+    });
+    expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", true);
+    expect(hints()).toHaveLength(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByRole("alert").textContent).toBe("稽核逾時，這則尚未記為已送出");
+    expect(signal?.aborted).toBe(true);
+    expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", false);
+    expect(hints()).toHaveLength(1);
+    expect(resendBtns()).toHaveLength(1);
+    await act(async () => {
+      late();
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(screen.queryByTestId("chat-msg-ai")).toBeNull();
+    expect(hints()).toHaveLength(1);
   });
 });
