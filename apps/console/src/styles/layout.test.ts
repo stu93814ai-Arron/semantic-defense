@@ -49,3 +49,9 @@ describe("L1 版面 CSS（layout-fix-spec 第 1、2、6、7 項；只用既有 t
     }
   });
 });
+
+describe("L1-6 每列高度（規格驗收 56–72px）", () => {
+  it(".row-list__item 上下內距用 --space-2：48px 按鈕＋上下 8px＋邊框 ≈66px，落在 56–72px", () => {
+    expect(rule(".row-list__item")).toMatch(/padding:\s*var\(--space-2\) var\(--space-4\)/);
+  });
+});
