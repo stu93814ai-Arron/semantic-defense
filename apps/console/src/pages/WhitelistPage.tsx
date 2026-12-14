@@ -81,7 +81,7 @@ function AllowlistForm(props: {
 }) {
   const { cidr, reason, error, onCidr, onReason, onSubmit } = props;
   return (
-    <form className="card" noValidate onSubmit={onSubmit}>
+    <form className="card form-narrow" noValidate onSubmit={onSubmit}>
       <label>
         IP 或 CIDR
         <input
@@ -120,7 +120,7 @@ function AllowlistList(props: {
     );
   }
   return (
-    <ul data-testid="whitelist-list">
+    <ul className="row-list" data-testid="whitelist-list">
       {items.map((item) => (
         <AllowlistRow
           key={item.entry_id}
@@ -157,7 +157,7 @@ function AllowlistRow(props: {
   }
 
   return (
-    <li className="card">
+    <li className="card row-list__item">
       <p>
         {item.cidr} — {item.reason}
       </p>

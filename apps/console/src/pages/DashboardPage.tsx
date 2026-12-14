@@ -94,12 +94,14 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
       <p className="mode-pill" data-testid="dashboard-mode">
         模式：尚未接線
       </p>
-      <PendingWidget state={pending} />
-      <ListedWidget state={listed} now={now} />
-      <UnwiredWidgets />
-      <section className="card" data-testid="dashboard-ai">
-        AI 尚未啟用
-      </section>
+      <div className="dashboard-grid">
+        <PendingWidget state={pending} />
+        <ListedWidget state={listed} now={now} />
+        <UnwiredWidgets />
+        <section className="card" data-testid="dashboard-ai">
+          AI 尚未啟用
+        </section>
+      </div>
     </main>
   );
 }

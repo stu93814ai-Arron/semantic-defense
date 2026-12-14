@@ -32,7 +32,7 @@ export function WhitelistThresholdSection({ role, actorId, onChanged }: Props) {
   }, [nonce]);
 
   return (
-    <section className="card" aria-labelledby={headingId} data-testid="judgment-settings">
+    <section className="card form-narrow" aria-labelledby={headingId} data-testid="judgment-settings">
       <h2 id={headingId}>判定設定</h2>
       <AutoListSwitch role={role} source={reviewSource} />
       <ThresholdEditor

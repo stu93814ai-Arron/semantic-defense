@@ -74,9 +74,9 @@ export function BlacklistListedPage() {
         </div>
       ) : null}
       {!unreachable && items.length > 0 ? (
-        <ul data-testid="blacklist-listed">
+        <ul className="row-list" data-testid="blacklist-listed">
           {items.map((item) => (
-            <li key={item.entry_id} className="card">
+            <li key={item.entry_id} className="card row-list__item">
               <p>
                 {item.ip}（{item.source === "auto" ? "自動" : "人工"}）
               </p>
