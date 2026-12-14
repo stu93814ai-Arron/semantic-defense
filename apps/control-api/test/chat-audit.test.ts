@@ -346,6 +346,25 @@ describe("聊天稽核：狀態機", () => {
   });
 });
 
+describe("聊天稽核：同一對話重複 opened（總召 12/14 13:35）", () => {
+  it("三次送出各先 opened 再 message_sent：只寫一筆 chat.opened 與三筆 message_sent，第二次與第三次 opened 為 200 replay", async () => {
+    app = await boot();
+    const cookie = await requireLoginCookie(app, "operator1", "pass-operator-1");
+    const conversationId = uid();
+    const openRequestId = uid();
+    const opened = body(conversationId, "chat.opened", openRequestId);
+    for (const replay of [false, true, true]) {
+      const again = await send(cookie, opened);
+      expect([again.statusCode, again.json()]).toEqual([replay ? 200 : 201, { accepted: true, replay }]);
+      const sent = await send(cookie, body(conversationId, "chat.message_sent", uid()));
+      expect([sent.statusCode, sent.json()]).toEqual([201, { accepted: true, replay: false }]);
+    }
+    expect((await chatRows()).map((row) => row.action)).toEqual([
+      "chat.opened", "chat.message_sent", "chat.message_sent", "chat.message_sent",
+    ]);
+  });
+});
+
 describe("聊天稽核：速率", () => {
   it("每 actor 每分鐘 60；併發的第一批 429 只寫一筆；重開 app 仍不寫；滿一分鐘後恢復", async () => {
     app = await boot();
