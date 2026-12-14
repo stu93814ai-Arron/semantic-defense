@@ -2,9 +2,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
-import { createRecordChatAudit } from "./chatAudit";
+import { CHAT_AUDIT_TIMEOUT_MS, createRecordChatAudit } from "./chatAudit";
 
 const CONV = "11111111-1111-4111-8111-111111111111";
 const REQ = "22222222-2222-4222-8222-222222222222";
@@ -75,5 +75,52 @@ describe("recordChatAudit 是全程式碼唯一呼叫稽核的地方", () => {
     };
     walk(root);
     expect(hits).toEqual([join("judgments", "chatAudit.ts")]);
+  });
+});
+
+describe("F5-3a recordChatAudit：前端逾時（資安 F5-2 L1，假時鐘）", () => {
+  const TIMEOUT = { ok: false, status: 0, message: "稽核逾時，這則尚未記為已送出" };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function hanging() {
+    let signal: AbortSignal | undefined;
+    let resolve!: (r: Response) => void;
+    const f = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return new Promise<Response>((r) => (resolve = r));
+    });
+    return { f, signal: () => signal, resolve: (r: Response) => resolve(r) };
+  }
+
+  it("預設 10 秒：fetch 一直不回 → 回逾時、signal 已 abort；晚到的成功不採用", async () => {
+    expect(CHAT_AUDIT_TIMEOUT_MS).toBe(10_000);
+    vi.useFakeTimers();
+    const h = hanging();
+    const p = createRecordChatAudit({ fetch: h.f, baseUrl: "" })(input);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(h.signal()?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await p).toEqual(TIMEOUT);
+    expect(h.signal()?.aborted).toBe(true);
+    h.resolve(new Response(JSON.stringify({ accepted: true, replay: false }), { status: 201 }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await p).toEqual(TIMEOUT);
+  });
+
+  it("res.json() 也在逾時範圍內：本文一直讀不完 → 逾時", async () => {
+    vi.useFakeTimers();
+    const f = vi.fn().mockResolvedValue({ ok: true, status: 201, json: () => new Promise(() => {}) });
+    const p = createRecordChatAudit({ fetch: f, baseUrl: "", timeoutMs: 50 })(input);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await p).toEqual(TIMEOUT);
+  });
+
+  it("成功時清掉計時器（不留 pending timer）", async () => {
+    vi.useFakeTimers();
+    const f = respond(201, { accepted: true, replay: false });
+    expect(await createRecordChatAudit({ fetch: f, baseUrl: "" })(input)).toEqual({ ok: true, replay: false });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
