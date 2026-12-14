@@ -192,3 +192,39 @@ describe("F5-2 chatStore：使用者那則的稽核狀態欄位", () => {
     expect(r.ok && r.conversation?.messages).toEqual([msg(1), msg(2), msg(3, "ai"), msg(4)]);
   });
 });
+
+describe("W1a chatStore：可省略的 openRequestId（B 組條件 1）", () => {
+  const OPEN = "66666666-6666-4666-8666-666666666666";
+  const loadRaw = (body: unknown) =>
+    createChatStore(() => ({ getItem: () => JSON.stringify(body), setItem: () => undefined }), USER).load("c");
+  const legacy = { caseId: "c", conversationId: CONV, messages: [msg(1)] };
+
+  it("舊 v2 沒有 openRequestId 仍可載入，且結果不含該欄", () => {
+    expect(loadRaw({ conversationId: CONV, messages: [msg(1)] })).toEqual({ ok: true, conversation: legacy });
+  });
+
+  it("沒有 openRequestId 時寫入的 JSON 不含該欄", () => {
+    const m = memory();
+    const s = createChatStore(() => m.storage, USER);
+    expect(s.save({ caseId: "c", conversationId: CONV, messages: [msg(1)] })).toEqual({ ok: true });
+    const raw = JSON.parse(m.data.get(chatStoreKey(USER, "c")) ?? "{}") as Record<string, unknown>;
+    expect(Object.keys(raw).sort()).toEqual(["conversationId", "messages"]);
+  });
+
+  it("openRequestId 不是 UUID 時丟掉該欄，整份仍可載入（不因此 corrupt）", () => {
+    for (const openRequestId of ["not-a-uuid", "", 12, null]) {
+      expect(loadRaw({ conversationId: CONV, messages: [msg(1)], openRequestId })).toEqual({ ok: true, conversation: legacy });
+    }
+  });
+
+  // base 上 save／parse 還沒保留 UUID。實作後 it.fails 改回 it()。
+  it.fails("openRequestId 是 UUID 時保留，存回去也寫入", () => {
+    const m = memory();
+    const s = createChatStore(() => m.storage, USER);
+    expect(s.save({ caseId: "c", conversationId: CONV, messages: [msg(1)], openRequestId: OPEN })).toEqual({ ok: true });
+    expect(JSON.parse(m.data.get(chatStoreKey(USER, "c")) ?? "{}")).toEqual({
+      conversationId: CONV, messages: [msg(1)], openRequestId: OPEN,
+    });
+    expect(s.load("c")).toEqual({ ok: true, conversation: { ...legacy, openRequestId: OPEN } });
+  });
+});
