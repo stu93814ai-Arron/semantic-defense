@@ -946,3 +946,27 @@ main.login-page {
 .form-narrow {
   max-width: 720px;
 }
+
+/* L1-6：白名單每筆內的「理由＋更新＋刪除」表單排成一列（標籤與輸入框並排，錯誤訊息獨占一行） */
+.row-list__item > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.row-list__item > form label {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.row-list__item > form input {
+  width: auto;
+}
+
+.row-list__item > form > p {
+  flex-basis: 100%;
+  margin: 0;
+}

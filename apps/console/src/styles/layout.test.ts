@@ -33,12 +33,18 @@ describe("L1 版面 CSS（layout-fix-spec 第 1、2、6、7 項；只用既有 t
     expect(rule(".form-narrow")).toMatch(/max-width:\s*720px/);
   });
 
+  it("6. 白名單每筆內的表單排成一列（flex、標籤與輸入框並排、輸入框不撐滿）", () => {
+    expect(rule(".row-list__item > form")).toMatch(/display:\s*flex/);
+    expect(rule(".row-list__item > form label")).toMatch(/flex-direction:\s*row/);
+    expect(rule(".row-list__item > form input")).toMatch(/width:\s*auto/);
+  });
+
   it("7. .health-status-grid 最小欄寬 200px", () => {
     expect(rule(".health-status-grid")).toMatch(/minmax\(200px,\s*1fr\)/);
   });
 
   it("沒有新增寫死的顏色或圓角（只用 var(--…)）", () => {
-    for (const sel of [".app-chrome__main > main", ".dashboard-grid", ".row-list", ".row-list__item", ".form-narrow"]) {
+    for (const sel of [".app-chrome__main > main", ".dashboard-grid", ".row-list", ".row-list__item", ".row-list__item > form", ".form-narrow"]) {
       expect(rule(sel)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|border-radius:\s*\d/);
     }
   });
