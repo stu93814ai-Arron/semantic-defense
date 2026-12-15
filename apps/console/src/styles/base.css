@@ -931,6 +931,8 @@ main.login-page {
 
 .case-chat__msg--user {
   align-self: flex-end;
+  /* F5-3a 設計師修正：右側留出「詢問 AI」浮動鈕（寬約 76px、距右 20px）的位置，泡泡右緣距浮動鈕左緣 ≥16px */
+  margin-inline-end: var(--space-10);
   background: var(--color-surface-2);
   padding: var(--space-2) var(--space-4);
 }
@@ -1044,4 +1046,17 @@ main.login-page {
   flex-shrink: 0;
   min-width: 4em;
   white-space: nowrap;
+}
+
+/* F5-3a 設計師修正：「重送稽核」改成中性色外框按鈕（同「駁回」的外框樣式）；--color-border 對泡泡底色不到 3:1，改用 --color-neutral */
+.btn-neutral-outline {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-neutral);
+}
+
+.btn-neutral-outline:disabled {
+  background: transparent;
+  color: var(--color-text-muted);
+  border-color: var(--color-neutral);
 }
