@@ -526,6 +526,15 @@ label {
   display: inline-block;
   max-width: 100%;
   overflow-x: auto;
+  /* L3 L6 設計師 12/15 23:10 條件 1、3：細捲軸只在超長時出現；inline-block 以頂端對齊，列高不跳 */
+  scrollbar-width: thin;
+  vertical-align: top;
+}
+
+/* L3 L6 設計師 12/15 23:10 條件 2：可捲動的 IP 可用鍵盤聚焦，沿用既有 focus outline */
+.review-table .ip-nowrap:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
 }
 
 /* 設計師 cfead66 審查：待審頁捲到底時底部至少留 80px，避免「詢問 AI」浮動鈕蓋住按鈕 */
