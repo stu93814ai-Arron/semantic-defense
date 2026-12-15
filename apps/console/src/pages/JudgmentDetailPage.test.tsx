@@ -578,8 +578,13 @@ describe("JudgmentDetailPage F3 案件 AI 助理面板（假回覆；不觸發�
     ask("question-fixture");
     // 總召 12/8 00:10 裁示：回覆等稽核成功後才出現
     expect((await screen.findByTestId("chat-msg-ai")).textContent).toContain("不能代為封鎖／核准");
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy.mock.calls[0]?.[0]).toBe("/api/chat/audit");
+    // 總召 12/14 13:31／13:35：先 chat.opened，成功後才 chat.message_sent。兩次都只打稽核。
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const calls = fetchSpy.mock.calls as [string, RequestInit][];
+    expect(calls.map(([url]) => url)).toEqual(["/api/chat/audit", "/api/chat/audit"]);
+    expect(calls.map(([, init]) => (JSON.parse(String(init.body)) as { action: string }).action)).toEqual([
+      "chat.opened", "chat.message_sent",
+    ]);
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();

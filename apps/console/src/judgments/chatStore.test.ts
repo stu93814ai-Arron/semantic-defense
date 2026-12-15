@@ -217,8 +217,8 @@ describe("W1a chatStore：可省略的 openRequestId（B 組條件 1）", () => 
     }
   });
 
-  // base 上 save／parse 還沒保留 UUID。實作後 it.fails 改回 it()。
-  it.fails("openRequestId 是 UUID 時保留，存回去也寫入", () => {
+  // 實作後 it.fails 已改回 it()。UUID 的 openRequestId 保留，寫入也帶著。
+  it("openRequestId 是 UUID 時保留，存回去也寫入", () => {
     const m = memory();
     const s = createChatStore(() => m.storage, USER);
     expect(s.save({ caseId: "c", conversationId: CONV, messages: [msg(1)], openRequestId: OPEN })).toEqual({ ok: true });
