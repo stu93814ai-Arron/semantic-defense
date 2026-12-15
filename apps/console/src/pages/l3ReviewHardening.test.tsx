@@ -69,12 +69,12 @@ describe("L3 資安 #174 Low", () => {
     expect(t?.getAttribute("title")).toBe("not-a-time");
   });
 
-  it("L4：created_at 無法解析時 isPendingExpired 不丟 RangeError，且視為未到期", () => {
+  it("L4：created_at 無法解析時 isPendingExpired 不丟 RangeError，且視為未到期（暫定行為，待領航員決定）", () => {
     expect(() => isPendingExpired(item({ created_at: "not-a-time" }), NOW)).not.toThrow();
     expect(isPendingExpired(item({ created_at: "not-a-time" }), NOW)).toBe(false);
   });
 
-  it("L4：created_at 無法解析時頁面不崩潰，該列照常渲染並可操作", async () => {
+  it("L4：created_at 無法解析時頁面不崩潰，該列照常渲染並可操作（暫定視為未到期，待領航員決定）", async () => {
     await renderList([item({ created_at: "not-a-time" })]);
     expect((screen.getByTestId(`approve-${CASE}`) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByTestId(`expired-${CASE}`)).toBeNull();
