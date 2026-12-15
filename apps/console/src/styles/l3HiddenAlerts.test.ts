@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { parseCssRules, stylesDir, type CssRule } from "../fixtures/cssRules";
+import { parseCssRules, stylesDir, type CssRule } from "../../test/helpers/cssRules";
 
 const srcDir = join(stylesDir, "..");
 

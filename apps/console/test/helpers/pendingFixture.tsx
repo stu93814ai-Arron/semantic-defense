@@ -1,8 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
-import { BlacklistReviewPage } from "../pages/BlacklistReviewPage";
-import { reviewSource } from "../review/reviewSource";
-import type { PendingCandidate } from "../review/types";
+import { BlacklistReviewPage } from "../../src/pages/BlacklistReviewPage";
+import { reviewSource } from "../../src/review/reviewSource";
+import type { PendingCandidate } from "../../src/review/types";
 
 export const FIXTURE_NOW = "2026-12-10T04:00:00Z";
 

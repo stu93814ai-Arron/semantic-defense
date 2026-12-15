@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 
-vi.mock("../auth", async () => (await import("../fixtures/reviewPageMocks")).authMock());
+vi.mock("../auth", async () => (await import("../../test/helpers/reviewPageMocks")).authMock());
 
-vi.mock("../review/reviewSource", async () => (await import("../fixtures/reviewPageMocks")).reviewSourceMock());
+vi.mock("../review/reviewSource", async () => (await import("../../test/helpers/reviewPageMocks")).reviewSourceMock());
 
 import { isPendingExpired } from "../review/pending";
 import {
@@ -12,7 +12,7 @@ import {
   pendingItem as item,
   renderPending as renderList,
   resetReviewMocks,
-} from "../fixtures/pendingFixture";
+} from "../../test/helpers/pendingFixture";
 
 const CASE = "11111111-1111-4111-8111-111111111111";
 const CASE2 = "22222222-2222-4222-8222-222222222222";

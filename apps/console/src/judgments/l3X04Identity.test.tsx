@@ -8,7 +8,7 @@ import {
   memoryChatStore as memStore,
   settleChat as settle,
   storedMessages as stored,
-} from "../fixtures/chatHarness";
+} from "../../test/helpers/chatHarness";
 import type { StoredMsg } from "./chatStore";
 
 function ask(text: string) {
