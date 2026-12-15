@@ -5,7 +5,7 @@ import { cookieHeader, login } from "./helpers/session.js";
 
 /**
  * GET /api/admin/users（僅 platform_admin，只讀）。
- * 清單測試用 it.fails：路由目前固定回 { items: [] }。實作後改回 it。
+ * 實作後 it.fails 已改回 it()。不回 password_hash。
  */
 
 const USERS = ADMIN_API_PATHS.adminUsers;
@@ -41,7 +41,7 @@ function get(url: string, cookie?: string) {
 }
 
 describe("GET /api/admin/users", () => {
-  it.fails("admin1 讀到四個帳號，依 id 遞增，鍵只有 id、role、username", async () => {
+  it("admin1 讀到四個帳號，依 id 遞增，鍵只有 id、role、username", async () => {
     await boot();
     const res = await get(USERS, await as("admin1", "pass-admin-1"));
     expect(res.statusCode, res.body).toBe(200);
