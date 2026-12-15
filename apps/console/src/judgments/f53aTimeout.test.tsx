@@ -49,8 +49,15 @@ async function tick(ms: number) {
     await vi.advanceTimersByTimeAsync(ms);
   });
 }
+/**
+ * F5-3a R7：不用 waitFor。此檔假造 setTimeout，testing-library 會把 Vitest 的假 setTimeout 視為 fake timers，
+ * waitFor 會在內部等待計時器前進而卡住（實測 7 項全部 5 秒逾時）。
+ * 改用 advanceTimersByTimeAsync(0)：不前進時間，但會依序排空所有已排入的微任務與計時器回呼，比單次 act 穩定。
+ */
 async function flush() {
-  await act(async () => {});
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
 }
 
 beforeEach(() => {

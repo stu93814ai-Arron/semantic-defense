@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, waitFor, fireEvent, render, screen } from "@testing-library/react";
 import { responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
 import { AiCaseChat } from "./AiCaseChat";
@@ -40,9 +40,15 @@ function ask(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "送出" }));
 }
 const texts = () => screen.queryAllByTestId(/^chat-msg-/).map((b) => b.textContent ?? "");
+/**
+ * F5-3a R7：排空已排入的微任務，但以 waitFor 收尾，等到 React 更新提交後才繼續。
+ * act 只清一輪微任務，連續 await 的鏈較長時可能還沒提交；waitFor 會重試直到回呼通過。
+ */
 async function settleAll() {
   await act(async () => {});
-  await act(async () => {});
+  await waitFor(() => {
+    expect(document.body.isConnected).toBe(true);
+  });
 }
 
 beforeEach(() => {
