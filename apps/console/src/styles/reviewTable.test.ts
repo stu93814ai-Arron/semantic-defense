@@ -43,10 +43,12 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
     expect(rule(".review-table td")).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("容器寬度小於 1000px 才橫捲：@container (max-width: 999px) 內表格 min-width 1000px；沒有 1100px 的 media 門檻", () => {
+  it("容器寬度小於 940px 才橫捲：@container (max-width: 939px) 內表格 min-width 940px；沒有 1100px 的 media 門檻，也沒有 1000px（設計師裁示 a）", () => {
     expect(rule(".review-table-wrap")).toMatch(/container-type:\s*inline-size/);
-    const m = containerBlock("(max-width: 999px)");
-    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*1000px/);
+    const m = containerBlock("(max-width: 939px)");
+    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*940px/);
+    expect(css).not.toMatch(/@container \(max-width: 999px\)/);
+    expect(css).not.toMatch(/min-width:\s*1000px/);
     expect(css).not.toMatch(/@media \(max-width: 1099px\)/);
     expect(css).not.toMatch(/min-width:\s*960px/);
   });
@@ -70,5 +72,9 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
   it("期間欄：.nowrap 為 white-space: nowrap，且沒有寫死顏色或圓角", () => {
     expect(rule(".nowrap")).toMatch(/white-space:\s*nowrap/);
     expect(rule(".nowrap")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|border-radius:\s*\d/);
+  });
+
+  it("動作欄 td 右側內距 padding-inline-end: var(--space-4)（設計師裁示 a）", () => {
+    expect(rule(".review-table td.review-actions")).toMatch(/padding-inline-end:\s*var\(--space-4\)/);
   });
 });
