@@ -257,7 +257,7 @@ function PendingList(props: {
               <th>成案</th>
               <th>來源</th>
               <th>目的端</th>
-              <th>手法與 AI 理由</th>
+              <th className="review-th-wrap">手法與 AI 理由</th>
               <th>信心</th>
               <th>期間</th>
               <th>動作</th>
