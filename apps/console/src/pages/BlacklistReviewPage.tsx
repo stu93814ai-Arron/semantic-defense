@@ -212,6 +212,11 @@ function PendingList(props: {
       <h2>待審佇列</h2>
       <div className="review-table-wrap">
         <table data-testid="blacklist-pending-list" className="review-table">
+          <colgroup>
+            {["12%", "15%", "22%", "10%", "17%", "6%", "8%", "10%"].map((w, i) => (
+              <col key={i} style={{ width: w }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th>案件</th>
