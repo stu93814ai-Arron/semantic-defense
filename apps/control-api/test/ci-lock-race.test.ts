@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db, type Queryable } from "../src/db.js";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
 import { bootJudgeApp } from "./helpers/judge.js";
+import { monoNow } from "./helpers/mono-clock.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
@@ -107,7 +108,7 @@ async function resetForeignDatabase(admin: pg.Client): Promise<void> {
 
 async function waitBackendActive(pid: number, timeoutMs = 3_000): Promise<boolean> {
   const probe = await client();
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) {
+  for (const end = monoNow() + timeoutMs; monoNow() < end; await new Promise((r) => setTimeout(r, 20))) {
     const r = await probe.query<{ state: string }>("SELECT state FROM pg_stat_activity WHERE pid = $1", [pid]);
     if (r.rows[0]?.state === "active") return true;
   }
@@ -126,7 +127,7 @@ async function advisory(key: number, granted: boolean): Promise<number[]> {
 }
 
 async function waitAdvisoryWaiter(key: number, timeoutMs = 5_000): Promise<boolean> {
-  for (const end = Date.now() + timeoutMs; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) {
+  for (const end = monoNow() + timeoutMs; monoNow() < end; await new Promise((r) => setTimeout(r, 20))) {
     if ((await advisory(key, false)).length > 0) return true;
   }
   return false;
@@ -177,6 +178,26 @@ describe("② SEED_LOCK 的 lock／TRUNCATE／unlock 必須在同一條連線", 
   });
 });
 
+describe("牆鐘跳動不得把短耗時判成逾時", () => {
+  // 總召 12/15 19:50：case ③ 曾因牆鐘跳 87.2s，把約 2s 量成 90240，誤觸 < 9000。
+  // 只假 Date，不假 performance：Date.now 跳 90s，單調鐘幾乎不動。
+  // 目前 monoNow 仍是 Date.now，所以這則會紅。
+  it.fails("Date.now 向前跳 90s、實際幾乎不耗時時，elapsed 仍應小於 9000", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const wall = Date.now();
+      const started = monoNow();
+      const deadline = started + 3_000;
+      vi.setSystemTime(wall + 90_000);
+      expect(Date.now() - wall).toBeGreaterThanOrEqual(90_000);
+      expect(monoNow() - started).toBeLessThan(9_000);
+      expect(monoNow() < deadline).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("③ 啟動遷移的 CREATE INDEX 遇到被鎖的表：時限內拒絕啟動並放掉 SCHEMA_LOCK", () => {
   it("audit_events 被另一交易 ACCESS EXCLUSIVE 鎖住 → openDb 於 lock_timeout（5s）內以中文訊息失敗", async () => {
     // 先確保表已存在（遷移冪等）
@@ -184,12 +205,12 @@ describe("③ 啟動遷移的 CREATE INDEX 遇到被鎖的表：時限內拒絕�
     const holder = await client();
     await holder.query("BEGIN");
     await holder.query("LOCK TABLE audit_events IN ACCESS EXCLUSIVE MODE");
-    const started = Date.now();
+    const started = monoNow();
     const opening = openDb(requireDatabaseUrl());
     let outcome: OpenDbRace | undefined;
     try {
       outcome = await raceOpenDb(opening);
-      const elapsed = Date.now() - started;
+      const elapsed = monoNow() - started;
       const schemaHolders = await advisory(SCHEMA_LOCK, true);
       expect(outcome.kind).toBe("failed");
       expect(outcome.kind === "failed" && (outcome.err as Error).message).toBe(MIGRATE_LOCK_FAILED);
@@ -209,12 +230,12 @@ describe("④ 啟動遷移取 SCHEMA_LOCK（advisory）被他人持有：時限�
     const holder = await client();
     await holder.query("SELECT pg_advisory_lock($1)", [SCHEMA_LOCK]);
     const holderPid = (await holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
-    const started = Date.now();
+    const started = monoNow();
     const opening = openDb(requireDatabaseUrl());
     let outcome: OpenDbRace | undefined;
     try {
       outcome = await raceOpenDb(opening);
-      const elapsed = Date.now() - started;
+      const elapsed = monoNow() - started;
       const schemaHolders = await advisory(SCHEMA_LOCK, true);
       expect(outcome.kind).toBe("failed");
       expect(outcome.kind === "failed" && (outcome.err as Error).message).toBe(MIGRATE_ADVISORY_LOCK_FAILED);
