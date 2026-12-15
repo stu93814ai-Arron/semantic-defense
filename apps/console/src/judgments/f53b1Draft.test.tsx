@@ -1,24 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { responseFixture } from "./caseAdvice.fixture";
-import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { ChatStore } from "./chatStore";
 import { AiCaseChat } from "./AiCaseChat";
-import type { ChatAuditOutcome, RecordChatAudit } from "./chatAudit";
-import { createChatStore, type ChatStore } from "./chatStore";
+import type { RecordChatAudit } from "./chatAudit";
+import { adviceFixture as advice, AUDIT_OK as OK, CASE_A, CASE_B, inputBox as box, memStore } from "../../test/helpers/f53b1Chat";
 
-const advice = (): CaseAdvice => parseCaseAdvice(responseFixture()) as CaseAdvice;
-const CASE_A = "case-fixture-a";
-const CASE_B = "case-fixture-b";
-const OK: ChatAuditOutcome = { ok: true, replay: false };
-
-function memStore(user: string | null, data: Map<string, string>): ChatStore {
-  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), user);
-}
 const okAudit = () => vi.fn<RecordChatAudit>(async () => OK);
 const panel = (p: { caseId?: string; userKey?: string; store: ChatStore; audit: RecordChatAudit }) => (
   <AiCaseChat caseId={p.caseId ?? CASE_A} advice={advice()} store={p.store} userKey={p.userKey ?? "alice"} audit={p.audit} />
 );
-const box = () => screen.getByRole("textbox", { name: "詢問此案件" }) as HTMLTextAreaElement | HTMLInputElement;
 async function flush() {
   await act(async () => {});
 }
