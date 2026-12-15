@@ -36,8 +36,9 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
     expect(rule(".review-table")).toMatch(/width:\s*100%/);
   });
 
-  it("表頭單行：.review-table th white-space: nowrap", () => {
+  it("表頭單行：除了手法欄以外 .review-table th white-space: nowrap；手法欄（.review-table th.review-th-wrap）為 normal（L2b 設計師 12/15 14:58 裁示 (a)）", () => {
     expect(rule(".review-table th")).toMatch(/white-space:\s*nowrap/);
+    expect(rule(".review-table th.review-th-wrap")).toMatch(/white-space:\s*normal/);
   });
 
   it("儲存格可在任意處斷行：.review-table td overflow-wrap: anywhere", () => {

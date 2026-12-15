@@ -480,6 +480,15 @@ label {
   white-space: nowrap;
 }
 
+/* L2b 設計師 12/15 14:58 裁示 (a)：1280 時「手法與 AI 理由」可換行，避免貼到「信心」；所有表頭最後一行底線對齊 */
+.review-table th {
+  vertical-align: bottom;
+}
+
+.review-table th.review-th-wrap {
+  white-space: normal;
+}
+
 /* L2a-3：儲存格可在任意處斷行，避免 UUID、時間被擠成一字一行 */
 .review-table td {
   overflow-wrap: anywhere;
