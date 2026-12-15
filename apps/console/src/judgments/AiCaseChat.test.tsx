@@ -685,7 +685,6 @@ describe("AiCaseChat W1a：未開先送 message_sent 會 409，開過才有回�
     expect(JSON.stringify(machine.calls)).not.toContain("first-open-question");
     expect(JSON.stringify(machine.calls)).not.toContain("second-open-question");
     expect(JSON.stringify(machine.calls)).not.toContain("third-open-question");
-
   });
 });
 

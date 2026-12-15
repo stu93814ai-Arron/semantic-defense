@@ -225,7 +225,7 @@ function finish(env: Env, sent: Sent, msg: StoredMsg, reply: string, outcome: Ch
 
 type Lock = { ref: { current: boolean }; set: (v: boolean) => void };
 
-  async function locked(lock: Lock, caseId: string | null, advice: CaseAdvice | null, run: (reply: string) => Promise<void>) {
+async function locked(lock: Lock, caseId: string | null, advice: CaseAdvice | null, run: (reply: string) => Promise<void>) {
   const reply = aiChatReply({ caseId, advice });
   if (reply === null || !caseId || lock.ref.current) return;
   lock.ref.current = true;
