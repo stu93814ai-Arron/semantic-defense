@@ -522,6 +522,10 @@ label {
 /* 設計師 cfead66 審查：來源欄 IP 不換行 */
 .review-table .ip-nowrap {
   white-space: nowrap;
+  /* L3 資安 PR174 Low L6：過長 IPv6 限制在儲存格內，超出時在格內橫向捲動，不溢出到鄰欄 */
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 /* 設計師 cfead66 審查：待審頁捲到底時底部至少留 80px，避免「詢問 AI」浮動鈕蓋住按鈕 */
