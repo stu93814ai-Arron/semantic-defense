@@ -61,6 +61,8 @@ export default defineConfig({
         fileParallelism: true, isolate: true, setupFiles: ["scripts/per-file-db.mjs"],
         include: ["apps/sensor-ingest/{src,test}/**/*.test.ts"] } },
       { extends: true, test: { name: "console", environment: "jsdom", exclude: E2E,
+        // L2b 領航員 L2a 終審 R1：固定 UTC，確保台北時間格式不依賴盒子時區。
+        env: { TZ: "UTC" },
         include: ["apps/console/{src,test}/**/*.test.{ts,tsx}"] } },
     ],
     coverage: {
