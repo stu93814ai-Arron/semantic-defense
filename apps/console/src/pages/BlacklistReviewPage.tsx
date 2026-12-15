@@ -38,11 +38,23 @@ function formatTaipei(iso: string): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
+/** 設計師 cfead66 審查：日期與時間各自不換行，只在中間空格斷行；textContent 仍是「YYYY-MM-DD HH:mm」。 */
+function TaipeiParts({ iso }: { iso: string }) {
+  const text = formatTaipei(iso);
+  const cut = text.indexOf(" ");
+  if (cut < 0) return <>{text}</>;
+  return (
+    <>
+      <span className="nowrap">{text.slice(0, cut)}</span> <span className="nowrap">{text.slice(cut + 1)}</span>
+    </>
+  );
+}
+
 /** L2a-5：顯示台北時間，dateTime 與 title 保留原始 UTC ISO。 */
 function TaipeiTime({ iso }: { iso: string }) {
   return (
     <time dateTime={iso} title={iso}>
-      {formatTaipei(iso)}
+      <TaipeiParts iso={iso} />
     </time>
   );
 }
@@ -61,7 +73,7 @@ function PendingRow(props: {
       <td className="mono">{item.case_id}</td>
       <td className="mono"><TaipeiTime iso={item.created_at} /></td>
       <td>
-        <span className="mono">{item.ip}</span>
+        <span className="mono ip-nowrap">{item.ip}</span>
         <p data-testid={`hits-${item.case_id}`}>
           命中 {item.hit_count} 次；最後 <TaipeiTime iso={item.last_hit_at} />
         </p>
@@ -74,30 +86,32 @@ function PendingRow(props: {
         <span className="nowrap">24 小時</span>
       </td>
       <td className="review-actions">
-        {expired ? (
-          <p data-testid={`expired-${item.case_id}`} role="status">
-            already_expired：此項目已到期
-          </p>
-        ) : null}
-        <button
-          type="button"
-          className="btn btn-primary"
-          data-testid={`approve-${item.case_id}`}
-          onClick={() => onApprove(item.case_id)}
-          disabled={expired || busy}
-        >
-          核准
-        </button>{" "}
-        <button
-          type="button"
-          className="btn"
-          data-testid={`reject-${item.case_id}`}
-          onClick={() => onReject(item.case_id)}
-          disabled={expired || busy}
-        >
-          駁回
-        </button>
-      </td>
+        <div className="row-actions">
+          {expired ? (
+            <p data-testid={`expired-${item.case_id}`} role="status">
+              already_expired：此項目已到期
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid={`approve-${item.case_id}`}
+            onClick={() => onApprove(item.case_id)}
+            disabled={expired || busy}
+          >
+            核准
+          </button>{" "}
+          <button
+            type="button"
+            className="btn"
+            data-testid={`reject-${item.case_id}`}
+            onClick={() => onReject(item.case_id)}
+            disabled={expired || busy}
+          >
+            駁回
+          </button>
+
+        </div>      </td>
     </tr>
   );
 }
@@ -157,7 +171,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   }
 
   return (
-    <main>
+    <main className="review-page">
       <h1>黑名單審核</h1>
       <DemoDataMarker />
       <p className="review-banner card">
@@ -232,7 +246,7 @@ function PendingList(props: {
       <div className="review-table-wrap">
         <table data-testid="blacklist-pending-list" className="review-table">
           <colgroup>
-            {["120px", "128px", undefined, undefined, undefined, "64px", "120px", "176px"].map((w, i) => (
+            {["112px", "128px", "160px", undefined, undefined, "64px", "120px", "176px"].map((w, i) => (
               <col key={i} style={w ? { width: w } : undefined} />
             ))}
           </colgroup>

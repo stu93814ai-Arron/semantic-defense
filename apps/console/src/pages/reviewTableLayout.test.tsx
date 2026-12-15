@@ -36,14 +36,14 @@ afterEach(() => {
 });
 
 describe("L2a 第 3 項：待審表格欄寬（layout-fix-spec 3）", () => {
-  it("review-table 內有 colgroup：案件 120px、成案 128px、信心 64px、期間 120px、動作 176px；來源、目的端、手法不設寬度（設計師 L2a 審查）", async () => {
+  it("review-table 內有 colgroup：案件 112px、成案 128px、來源 160px、信心 64px、期間 120px、動作 176px；目的端、手法不設寬度（設計師 cfead66 審查）", async () => {
     render(<BlacklistReviewPage nowIso="2026-11-16T07:00:00Z" />);
     const table = await screen.findByTestId("blacklist-pending-list");
     const cols = [...table.querySelectorAll(":scope > colgroup > col")];
     expect(cols.map((c) => (c as HTMLElement).style.width)).toEqual([
-      "120px",
+      "112px",
       "128px",
-      "",
+      "160px",
       "",
       "",
       "64px",
@@ -79,5 +79,38 @@ describe("L2a 第 3 項：待審表格欄寬（layout-fix-spec 3）", () => {
     const actions = table.querySelector("tbody td.review-actions") as HTMLElement;
     expect(actions).not.toBeNull();
     expect([...actions.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["核准", "駁回"]);
+  });
+
+  it("來源欄 IP 用 .mono.ip-nowrap；每個 <time> 內日期與時間各包一個 nowrap span，中間是可斷行的空格", async () => {
+    render(<BlacklistReviewPage nowIso="2026-11-16T07:00:00Z" />);
+    const table = await screen.findByTestId("blacklist-pending-list");
+    const tds = [...table.querySelectorAll("tbody tr:first-child td")];
+    const ip = tds[2]?.querySelector("span.mono");
+    expect(ip?.classList.contains("ip-nowrap")).toBe(true);
+    const ts = [...table.querySelectorAll("time")];
+    expect(ts.length).toBe(2);
+    for (const t of ts) {
+      const spans = [...t.querySelectorAll(":scope > span.nowrap")];
+      expect(spans).toHaveLength(2);
+      expect(spans[0]?.textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(spans[1]?.textContent).toMatch(/^\d{2}:\d{2}$/);
+      expect(t.textContent).toBe(`${spans[0]?.textContent} ${spans[1]?.textContent}`);
+    }
+  });
+
+  it("動作欄：按鈕包在 td.review-actions 內的 div.row-actions", async () => {
+    render(<BlacklistReviewPage nowIso="2026-11-16T07:00:00Z" />);
+    const table = await screen.findByTestId("blacklist-pending-list");
+    const td = table.querySelector("tbody td.review-actions") as HTMLElement;
+    const wrap = td.querySelector(":scope > div.row-actions") as HTMLElement;
+    expect(wrap).not.toBeNull();
+    expect([...wrap.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["核准", "駁回"]);
+    expect([...td.querySelectorAll("button")].every((b) => b.parentElement === wrap)).toBe(true);
+  });
+
+  it("待審頁 main 有 review-page class（底部留白給「詢問 AI」浮動鈕）", async () => {
+    render(<BlacklistReviewPage nowIso="2026-11-16T07:00:00Z" />);
+    const table = await screen.findByTestId("blacklist-pending-list");
+    expect(table.closest("main")?.classList.contains("review-page")).toBe(true);
   });
 });
