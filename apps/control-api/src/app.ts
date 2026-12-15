@@ -2,6 +2,7 @@ import Fastify, {
   type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions,
 } from "fastify";
 import argon2 from "argon2";
+import { ADMIN_API_PATHS, AdminUserListSchema } from "@semantic-defense/contracts";
 import { openDb, resolveDatabaseUrl, type Db } from "./db.js";
 import {
   LOGIN_ERROR, LoginLimiter, getDummyHash, newSessionId, readCookie, sessionCookie,
@@ -174,9 +175,13 @@ function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
   }
   app.get("/api/judgments/:caseId", { config: { roles: op } }, async (_req, reply) =>
     reply.code(404).send({ error: "查無案件" }));
-  for (const url of ["/api/admin/users", "/api/versions"]) {
-    app.get(url, { config: { roles: admin } }, empty);
-  }
+  app.get("/api/versions", { config: { roles: admin } }, empty);
+  app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async () => {
+    const found = await db.query<{ id: number; username: string; role: string }>(
+      "SELECT id, username, role FROM users ORDER BY id",
+    );
+    return AdminUserListSchema.parse({ items: found.rows });
+  });
   app.get("/api/health", { config: { roles: admin } }, async () => ({ status: "ok", alerts: await alertHealthCounts(db, now()), judge: await judgeHealthCounts(db) }));
 }
 
