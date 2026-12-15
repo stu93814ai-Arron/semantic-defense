@@ -1,0 +1,673 @@
+{
+ "tip": "2496a00",
+ "capturedAt": "2026-12-16 Asia/Taipei",
+ "browser": "google-chrome headed (headless hides scrollbars)",
+ "fixtureNote": "設計師指定的 2001:0db8:85a3:0000:0000:8a2e:0370:7334 含前導 0，不符合契約 IPv6 RFC5952 canonical，頁面顯示「回應格式不符契約」。改用契約接受、同樣 39 字元的 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff 作為超長 IPv6。",
+ "measurements": [
+  {
+   "name": "l3-final-nordic-1440-review",
+   "theme": "nordic",
+   "vw": 1440,
+   "rows": [
+    {
+     "ip": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+     "tabindex": "0",
+     "rowTop": 428.1,
+     "rowBottom": 590.1,
+     "rowH": 162,
+     "borderBottomY": 590.1,
+     "tdBottoms": [
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1
+     ],
+     "ipRect": {
+      "top": 436.6,
+      "height": 36.3,
+      "width": 140
+     },
+     "ipScrollW": 343,
+     "ipClientW": 140,
+     "ipOffsetH": 36,
+     "ipClientH": 26,
+     "overflows": true,
+     "scrollbarPx": 10,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -10,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "203.0.113.10",
+     "tabindex": "0",
+     "rowTop": 590.1,
+     "rowBottom": 742.1,
+     "rowH": 152,
+     "borderBottomY": 742.1,
+     "tdBottoms": [
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1
+     ],
+     "ipRect": {
+      "top": 598.6,
+      "height": 26.3,
+      "width": 108.4
+     },
+     "ipScrollW": 108,
+     "ipClientW": 108,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -41.6,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "2001:db8::1",
+     "tabindex": "0",
+     "rowTop": 742.1,
+     "rowBottom": 894.1,
+     "rowH": 152,
+     "borderBottomY": 894.1,
+     "tdBottoms": [
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1
+     ],
+     "ipRect": {
+      "top": 750.6,
+      "height": 26.3,
+      "width": 99.3
+     },
+     "ipScrollW": 99,
+     "ipClientW": 99,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -50.7,
+     "focused": false,
+     "focusVisible": false
+    }
+   ]
+  },
+  {
+   "name": "l3-final-nordic-1280-review",
+   "theme": "nordic",
+   "vw": 1280,
+   "rows": [
+    {
+     "ip": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+     "tabindex": "0",
+     "rowTop": 454.3,
+     "rowBottom": 616.3,
+     "rowH": 162,
+     "borderBottomY": 616.3,
+     "tdBottoms": [
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3
+     ],
+     "ipRect": {
+      "top": 462.8,
+      "height": 36.3,
+      "width": 140
+     },
+     "ipScrollW": 343,
+     "ipClientW": 140,
+     "ipOffsetH": 36,
+     "ipClientH": 26,
+     "overflows": true,
+     "scrollbarPx": 10,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -10,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "203.0.113.10",
+     "tabindex": "0",
+     "rowTop": 616.3,
+     "rowBottom": 768.3,
+     "rowH": 152,
+     "borderBottomY": 768.3,
+     "tdBottoms": [
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3
+     ],
+     "ipRect": {
+      "top": 624.8,
+      "height": 26.3,
+      "width": 108.4
+     },
+     "ipScrollW": 108,
+     "ipClientW": 108,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -41.6,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "2001:db8::1",
+     "tabindex": "0",
+     "rowTop": 768.3,
+     "rowBottom": 920.3,
+     "rowH": 152,
+     "borderBottomY": 920.3,
+     "tdBottoms": [
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3
+     ],
+     "ipRect": {
+      "top": 776.8,
+      "height": 26.3,
+      "width": 99.3
+     },
+     "ipScrollW": 99,
+     "ipClientW": 99,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -50.7,
+     "focused": false,
+     "focusVisible": false
+    }
+   ]
+  },
+  {
+   "name": "l3-final-italian-1440-review",
+   "theme": "italian",
+   "vw": 1440,
+   "rows": [
+    {
+     "ip": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+     "tabindex": "0",
+     "rowTop": 428.1,
+     "rowBottom": 590.1,
+     "rowH": 162,
+     "borderBottomY": 590.1,
+     "tdBottoms": [
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1,
+      590.1
+     ],
+     "ipRect": {
+      "top": 436.6,
+      "height": 36.3,
+      "width": 140
+     },
+     "ipScrollW": 343,
+     "ipClientW": 140,
+     "ipOffsetH": 36,
+     "ipClientH": 26,
+     "overflows": true,
+     "scrollbarPx": 10,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -10,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "203.0.113.10",
+     "tabindex": "0",
+     "rowTop": 590.1,
+     "rowBottom": 742.1,
+     "rowH": 152,
+     "borderBottomY": 742.1,
+     "tdBottoms": [
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1,
+      742.1
+     ],
+     "ipRect": {
+      "top": 598.6,
+      "height": 26.3,
+      "width": 108.4
+     },
+     "ipScrollW": 108,
+     "ipClientW": 108,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -41.6,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "2001:db8::1",
+     "tabindex": "0",
+     "rowTop": 742.1,
+     "rowBottom": 894.1,
+     "rowH": 152,
+     "borderBottomY": 894.1,
+     "tdBottoms": [
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1,
+      894.1
+     ],
+     "ipRect": {
+      "top": 750.6,
+      "height": 26.3,
+      "width": 99.3
+     },
+     "ipScrollW": 99,
+     "ipClientW": 99,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -50.7,
+     "focused": false,
+     "focusVisible": false
+    }
+   ]
+  },
+  {
+   "name": "l3-final-italian-1280-review",
+   "theme": "italian",
+   "vw": 1280,
+   "rows": [
+    {
+     "ip": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+     "tabindex": "0",
+     "rowTop": 454.3,
+     "rowBottom": 616.3,
+     "rowH": 162,
+     "borderBottomY": 616.3,
+     "tdBottoms": [
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3,
+      616.3
+     ],
+     "ipRect": {
+      "top": 462.8,
+      "height": 36.3,
+      "width": 140
+     },
+     "ipScrollW": 343,
+     "ipClientW": 140,
+     "ipOffsetH": 36,
+     "ipClientH": 26,
+     "overflows": true,
+     "scrollbarPx": 10,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -10,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "203.0.113.10",
+     "tabindex": "0",
+     "rowTop": 616.3,
+     "rowBottom": 768.3,
+     "rowH": 152,
+     "borderBottomY": 768.3,
+     "tdBottoms": [
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3,
+      768.3
+     ],
+     "ipRect": {
+      "top": 624.8,
+      "height": 26.3,
+      "width": 108.4
+     },
+     "ipScrollW": 108,
+     "ipClientW": 108,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -41.6,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "2001:db8::1",
+     "tabindex": "0",
+     "rowTop": 768.3,
+     "rowBottom": 920.3,
+     "rowH": 152,
+     "borderBottomY": 920.3,
+     "tdBottoms": [
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3,
+      920.3
+     ],
+     "ipRect": {
+      "top": 776.8,
+      "height": 26.3,
+      "width": 99.3
+     },
+     "ipScrollW": 99,
+     "ipClientW": 99,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(30, 28, 26)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -50.7,
+     "focused": false,
+     "focusVisible": false
+    }
+   ]
+  },
+  {
+   "name": "l3-final-nordic-1280-review-ipv6-focus",
+   "theme": "nordic",
+   "vw": 1280,
+   "rows": [
+    {
+     "ip": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+     "tabindex": "0",
+     "rowTop": 264.3,
+     "rowBottom": 426.3,
+     "rowH": 162,
+     "borderBottomY": 426.3,
+     "tdBottoms": [
+      426.3,
+      426.3,
+      426.3,
+      426.3,
+      426.3,
+      426.3,
+      426.3,
+      426.3
+     ],
+     "ipRect": {
+      "top": 272.8,
+      "height": 36.3,
+      "width": 140
+     },
+     "ipScrollW": 343,
+     "ipClientW": 140,
+     "ipOffsetH": 36,
+     "ipClientH": 26,
+     "overflows": true,
+     "scrollbarPx": 10,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "solid 2px rgb(79, 107, 87)",
+      "outlineOffset": "3px"
+     },
+     "tdOverflowRight": -10,
+     "focused": true,
+     "focusVisible": true
+    },
+    {
+     "ip": "203.0.113.10",
+     "tabindex": "0",
+     "rowTop": 426.3,
+     "rowBottom": 578.3,
+     "rowH": 152,
+     "borderBottomY": 578.3,
+     "tdBottoms": [
+      578.3,
+      578.3,
+      578.3,
+      578.3,
+      578.3,
+      578.3,
+      578.3,
+      578.3
+     ],
+     "ipRect": {
+      "top": 434.8,
+      "height": 26.3,
+      "width": 108.4
+     },
+     "ipScrollW": 108,
+     "ipClientW": 108,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -41.6,
+     "focused": false,
+     "focusVisible": false
+    },
+    {
+     "ip": "2001:db8::1",
+     "tabindex": "0",
+     "rowTop": 578.3,
+     "rowBottom": 730.3,
+     "rowH": 152,
+     "borderBottomY": 730.3,
+     "tdBottoms": [
+      730.3,
+      730.3,
+      730.3,
+      730.3,
+      730.3,
+      730.3,
+      730.3,
+      730.3
+     ],
+     "ipRect": {
+      "top": 586.8,
+      "height": 26.3,
+      "width": 99.3
+     },
+     "ipScrollW": 99,
+     "ipClientW": 99,
+     "ipOffsetH": 26,
+     "ipClientH": 26,
+     "overflows": false,
+     "scrollbarPx": 0,
+     "style": {
+      "overflowX": "auto",
+      "scrollbarWidth": "thin",
+      "verticalAlign": "top",
+      "display": "inline-block",
+      "maxWidth": "100%",
+      "whiteSpace": "nowrap",
+      "outline": "none 3px rgb(46, 42, 36)",
+      "outlineOffset": "0px"
+     },
+     "tdOverflowRight": -50.7,
+     "focused": false,
+     "focusVisible": false
+    }
+   ]
+  }
+ ]
+}
