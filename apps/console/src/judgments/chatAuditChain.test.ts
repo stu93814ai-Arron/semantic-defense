@@ -73,9 +73,11 @@ describe("F5-3a 整串逾時：opened＋message_sent 共用一個 10 秒期限�
     expect(await po).toEqual({ ok: true, replay: false });
     chain.dispose();
     expect(vi.getTimerCount()).toBe(0);
-    const slow = withChatAuditDeadline(vi.fn<RecordChatAudit>(() => new Promise(() => {})));
+    const hanging = vi.fn<RecordChatAudit>(() => new Promise(() => {}));
+    const slow = withChatAuditDeadline(hanging);
     void slow.record(input("chat.opened"));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await slow.record(input("chat.message_sent"))).toEqual(TIMEOUT);
+    expect(hanging).toHaveBeenCalledTimes(1); // 領航 R1：期限過後不再發出任何請求（殺 M10）
   });
 });
