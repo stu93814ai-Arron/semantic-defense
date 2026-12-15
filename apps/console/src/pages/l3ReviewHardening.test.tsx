@@ -1,52 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import type { PendingCandidate } from "../review/types";
+import { screen } from "@testing-library/react";
 
-vi.mock("../auth", () => ({
-  useAuth: () => ({ user: { username: "operator1", role: "operator" } }),
-}));
+vi.mock("../auth", async () => (await import("../fixtures/reviewPageMocks")).authMock());
 
-vi.mock("../review/reviewSource", () => ({
-  reviewSource: {
-    isDemo: vi.fn(() => false),
-    isUnreachable: vi.fn(() => false),
-    listPending: vi.fn(),
-  },
-}));
+vi.mock("../review/reviewSource", async () => (await import("../fixtures/reviewPageMocks")).reviewSourceMock());
 
-import { reviewSource } from "../review/reviewSource";
 import { isPendingExpired } from "../review/pending";
-import { BlacklistReviewPage } from "./BlacklistReviewPage";
+import {
+  FIXTURE_NOW as NOW,
+  markReachable,
+  pendingItem as item,
+  renderPending as renderList,
+  resetReviewMocks,
+} from "../fixtures/pendingFixture";
 
 const CASE = "11111111-1111-4111-8111-111111111111";
 const CASE2 = "22222222-2222-4222-8222-222222222222";
-const NOW = "2026-12-10T04:00:00Z";
 
-function item(partial: Partial<PendingCandidate> = {}): PendingCandidate {
-  return {
-    ip: "203.0.113.18",
-    confidence: 0.87,
-    case_id: CASE,
-    created_at: "2026-12-10T03:29:57.182Z",
-    hit_count: 3,
-    last_hit_at: "2026-12-10T02:05:00Z",
-    ...partial,
-  };
-}
-
-async function renderList(items: PendingCandidate[]): Promise<HTMLElement> {
-  vi.mocked(reviewSource.listPending).mockResolvedValue({ ok: true, value: items });
-  render(<BlacklistReviewPage nowIso={NOW} />);
-  return screen.findByTestId("blacklist-pending-list");
-}
-
-beforeEach(() => {
-  vi.mocked(reviewSource.isUnreachable).mockReturnValue(false);
-});
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-});
+beforeEach(markReachable);
+afterEach(resetReviewMocks);
 
 describe("L3 資安 #174 Low", () => {
   it("x4：已到期列的「核准」與「駁回」在頁面層都是 disabled，未到期列仍可操作", async () => {

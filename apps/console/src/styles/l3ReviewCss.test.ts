@@ -1,22 +1,7 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parseCssRules, readStyle } from "../fixtures/cssRules";
 
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "base.css"), "utf8").replace(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-);
-
-type Rule = { selectors: string[]; body: string };
-function rules(): Rule[] {
-  const out: Rule[] = [];
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selectors = (m[1] ?? "").split(",").map((x) => x.trim().replace(/\s+/g, " "));
-    out.push({ selectors, body: m[2] ?? "" });
-  }
-  return out;
-}
+const rules = () => parseCssRules(readStyle("base.css"), "base.css");
 
 /** 會讓儲存格內容被截斷或裁掉的寫法。 */
 const TRUNCATE =
