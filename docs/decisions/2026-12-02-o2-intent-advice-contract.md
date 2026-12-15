@@ -102,4 +102,4 @@
 - **S1b 之前**先插一片：`GET /api/audit` 的筆數上限。
 - 對話只存本機。`operator` 只看自己的，`platform_admin` 看全部。
 - 設計稿改為兩個分數並列；拿掉「AI 自動」，改為「規則自動」。本片不改設計稿檔、不改 console。
-advice 路由已實作
+- advice 路由已實作

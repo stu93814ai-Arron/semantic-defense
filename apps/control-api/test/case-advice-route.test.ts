@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ADMIN_API_PATHS, CaseAdviceResponseSchema } from "@semantic-defense/contracts";
 import { loadThresholds } from "../src/thresholds.js";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
-import { adviceIp, NOTE, openBare } from "./helpers/advice-seed.js";
+import { adviceIp, NOTE, openBare, pinCaseId } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 import { cookieHeader, login } from "./helpers/session.js";
@@ -13,6 +13,11 @@ import { cookieHeader, login } from "./helpers/session.js";
  */
 
 const SHA = "ab".repeat(32);
+const SHA_A = "a1".repeat(32);
+const SHA_B = "b2".repeat(32);
+const NOTE_A = "甲案專用建議說明不含網址";
+const NOTE_B = "乙案專用建議說明不含網址";
+const QUERY_LEAK = "[LEAK]";
 const PATH = (caseId: string): string => ADMIN_API_PATHS.caseAdvice.replace(":caseId", caseId);
 const MISSING_ID = "00000000-0000-4000-8000-000000000099";
 const LEAK = "advice-row-leak-9f3c";
@@ -41,11 +46,13 @@ afterEach(async () => {
   if (app) await app.close();
 });
 
-async function boot(captureLog = false): Promise<ControlApi> {
+async function boot(captureLog = false, quietTimers = false): Promise<ControlApi> {
   app = await buildApp({
     idleTimeoutMs: 60_000,
     databaseUrl: requireDatabaseUrl(),
     now: () => T0,
+    // 新測試關掉背景 tick，避免判定／發送在斷言當下寫入另一筆建議或案件查詢。
+    ...(quietTimers ? { judgeIntervalMs: 0, alertDeliverIntervalMs: 0 } : {}),
     ...(captureLog ? { logger: { level: "info" as const, stream: { write: (line: string) => { lines.push(line); } } } } : {}),
   });
   await seedPhase2Fixtures(app);
@@ -103,6 +110,55 @@ async function counts(): Promise<{ audit: number; advice: number }> {
   const row = r.rows[0];
   if (!row) throw new Error("counts");
   return { audit: Number(row.audit), advice: Number(row.advice) };
+}
+
+type QueryCall = { sql: string; params: unknown[] | undefined };
+
+function watchQueries(): QueryCall[] {
+  const calls: QueryCall[] = [];
+  const orig = app.db.query.bind(app.db);
+  app.db.query = async <T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> => {
+    calls.push({ sql, params });
+    return orig<T>(sql, params);
+  };
+  return calls;
+}
+
+type LogRec = { method?: string; url?: string; msg?: string; req?: { method?: string; url?: string } };
+
+function logRecs(): LogRec[] {
+  return lines.map((line) => JSON.parse(line) as LogRec);
+}
+
+function loggedUrls(recs: LogRec[]): string[] {
+  return recs.flatMap((r) => [r.url, r.req?.url]).filter((u): u is string => typeof u === "string");
+}
+
+type AdviceSide = {
+  modelId: string; version: string; kind: Kind; sha: string; latency: number; at: number;
+  score: number; intent: "unknown" | "port_scan"; note: string; rule: number;
+};
+
+function adviceWant(s: AdviceSide, thresholds: { case: number; auto: number }) {
+  return {
+    status: "ok" as const, error_code: null,
+    model: { id: s.modelId, version: s.version, kind: s.kind },
+    summary_sha256: s.sha, latency_ms: s.latency, created_at: new Date(s.at).toISOString(),
+    model_score: s.score, intent_class: s.intent, recommend_list: true, suggested_ttl_hours: 12,
+    explanation: [s.note], rule_score: s.rule, thresholds,
+  };
+}
+
+function leafStrings(value: unknown, out: string[] = []): string[] {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out.push(String(value));
+  else if (Array.isArray(value)) for (const item of value) leafStrings(item, out);
+  else if (value && typeof value === "object") for (const item of Object.values(value)) leafStrings(item, out);
+  return out;
+}
+
+function foreignMarkers(self: object, other: object): string[] {
+  const mine = new Set(leafStrings(self));
+  return leafStrings(other).filter((v) => !mine.has(v));
 }
 
 describe("GET /api/cases/:caseId/advice 成功回應", () => {
@@ -246,5 +302,80 @@ describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
     expect(res.body).not.toContain(LEAK);
     expect(lines.join("\n")).not.toContain(LEAK);
     expect(await counts()).toEqual(before);
+  });
+});
+
+describe("GET /api/cases/:caseId/advice 資安 Low（12/15 22:23 總召裁示）", () => {
+  it("M17：查 A 只回 A 的建議且不含 B 的值，查 B 只回 B", async () => {
+    await boot(false, true);
+    const cookie = await operator();
+    const idA = await openBare(app, adviceIp(70));
+    const idB = await openBare(app, adviceIp(71));
+    await app.db.query("UPDATE blacklist_cases SET max_confidence = $2 WHERE case_id = $1", [idA, 0.375]);
+    await app.db.query("UPDATE blacklist_cases SET max_confidence = $2 WHERE case_id = $1", [idB, 0.875]);
+    await insertAdvice(idA, {
+      windowStart: 11, createdAt: T0, status: "ok", kind: "fake",
+      modelId: "alpha-intent", modelVersion: "va1", modelScore: 0.25, intentClass: "port_scan",
+      latencyMs: 141, sha: SHA_A, explanation: [NOTE_A],
+    });
+    await insertAdvice(idB, {
+      windowStart: 22, createdAt: T0 + 60_000, status: "ok", kind: "local",
+      modelId: "beta-intent", modelVersion: "vb2", modelScore: 0.625, intentClass: "unknown",
+      latencyMs: 282, sha: SHA_B, explanation: [NOTE_B],
+    });
+    const thresholds = await loadThresholds(app.db);
+    const wantA = adviceWant({
+      modelId: "alpha-intent", version: "va1", kind: "fake", sha: SHA_A, latency: 141, at: T0,
+      score: 0.25, intent: "port_scan", note: NOTE_A, rule: 0.375,
+    }, thresholds);
+    const wantB = adviceWant({
+      modelId: "beta-intent", version: "vb2", kind: "local", sha: SHA_B, latency: 282, at: T0 + 60_000,
+      score: 0.625, intent: "unknown", note: NOTE_B, rule: 0.875,
+    }, thresholds);
+    const resA = await get(idA, cookie);
+    expect(resA.statusCode, resA.body).toBe(200);
+    expect(CaseAdviceResponseSchema.parse(resA.json())).toEqual(wantA);
+    for (const marker of foreignMarkers(wantA, wantB)) expect(resA.body, marker).not.toContain(marker);
+    const resB = await get(idB, cookie);
+    expect(resB.statusCode, resB.body).toBe(200);
+    expect(CaseAdviceResponseSchema.parse(resB.json())).toEqual(wantB);
+    for (const marker of foreignMarkers(wantB, wantA)) expect(resB.body, marker).not.toContain(marker);
+  });
+
+  it("存在案件的 id 轉成大寫回 404 case_not_found，且沒有查案件或建議", async () => {
+    await boot(false, true);
+    const id = await pinCaseId(app, await openBare(app, adviceIp(72)), "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    await insertAdvice(id, { windowStart: 1, createdAt: T0, status: "ok" });
+    const cookie = await operator();
+    const calls = watchQueries();
+    const mark = calls.length;
+    const res = await get(id.toUpperCase(), cookie);
+    expect(res.statusCode, res.body).toBe(404);
+    expect(res.json()).toEqual({ error: "case_not_found" });
+    const hit = calls.slice(mark).filter((c) => /blacklist_cases|case_advice/.test(c.sql));
+    expect(hit).toEqual([]);
+  });
+
+  it("500 帶 ?x=[LEAK]：回應與 log 都不含查詢字串，log 只記 method 與 path", async () => {
+    await boot(true, true);
+    const id = await openBare(app, adviceIp(73));
+    await insertAdvice(id, { windowStart: 1, createdAt: T0, status: "ok", explanation: [LEAK] });
+    const res = await app.inject({
+      method: "GET", url: `${PATH(id)}?x=${QUERY_LEAK}`, headers: cookieHeader(await operator()),
+    });
+    expect(res.statusCode, res.body).toBe(500);
+    expect(res.json()).toEqual({ error: "伺服器錯誤" });
+    expect(res.body).not.toContain(QUERY_LEAK);
+    expect(res.body).not.toContain("?x=");
+    const joined = lines.join("\n");
+    expect(joined).not.toContain(QUERY_LEAK);
+    expect(joined).not.toContain("?x=");
+    const recs = logRecs();
+    const err = recs.find((r) => r.msg === "案件建議回應未過契約");
+    expect(err?.method).toBe("GET");
+    expect(err?.url).toBe(PATH(id));
+    const adviceUrls = loggedUrls(recs).filter((u) => u.includes("/advice"));
+    expect(adviceUrls.length).toBeGreaterThan(0);
+    expect(adviceUrls.every((u) => u === PATH(id))).toBe(true);
   });
 });
