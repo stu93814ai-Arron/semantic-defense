@@ -2,8 +2,12 @@
  * F4 案件聊天的狀態與送出流程（自 AiCaseChat 抽出）：載入本機對話、先存提問、等 recordChatAudit 成功才加回覆。
  * 稽核失敗只回報錯誤（不靜默），本機保存不受影響；送出中不可再送。不匯入 reviewSource／api（eslint 規則同樣適用）。
  * F5-1 M1：送出時記下當時的 store、caseId 與 conversationId；稽核回來時若已換身分或換案，不 setMsgs、不再寫入。
- * F5-2（N3、N4）：送出前產生 clientRequestId 存在使用者那則（auditRequestId）；成功 audited=true 並加回覆，失敗 audited=false。
- * 重送沿用同一 auditRequestId／conversationId／caseId；200 replay 視為成功；送出與重送共用同一個鎖。audited 只是畫面提示（Q8）。
+ * opened 回來後若已換 scope，不再送 message_sent。
+ * F5-2（N3、N4）：送出前產生 clientRequestId 存在使用者那則（auditRequestId）。
+ * 每次送出或重送都在同一個鎖內先送 chat.opened（clientRequestId 為對話的 openRequestId），成功（含 200 replay）才送 chat.message_sent（該則的 auditRequestId）。兩者不混用。
+ * opened 失敗或例外則該則 audited=false、顯示錯誤、不送 message_sent、不加回覆。200 replay 視為成功。
+ * 兩段稽核都算進行中，進行中不顯示「尚未記為已送出」。送出與重送共用同一個鎖。audited 只是畫面提示（Q8）。
+ * 總召 12/14 13:31／13:32／13:35：不改後端狀態機；固定 openRequestId 重送 opened 依伺服器 200 replay。不送 chat.closed。
  * F5-1 N2（資安 Q3 採 (c)）：AI 那則一律依目前案件建議重新產生，不渲染存下的文字；沒有使用者時只留記憶體。
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -44,9 +48,13 @@ export function applyAuditResult(msgs: StoredMsg[], id: string, ok: boolean, ai:
   return [...marked.slice(0, i + 1), ai, ...marked.slice(i + 1)];
 }
 
-async function callAudit(audit: RecordChatAudit, cid: string, conversationId: string, clientRequestId: string) {
+type ChatAction = "chat.opened" | "chat.message_sent";
+
+async function postAudit(
+  audit: RecordChatAudit, cid: string, conversationId: string, action: ChatAction, clientRequestId: string,
+): Promise<ChatAuditOutcome | undefined> {
   try {
-    return await audit({ conversationId, ...(UUID.test(cid) ? { caseId: cid } : {}), action: "chat.message_sent", clientRequestId });
+    return await audit({ conversationId, ...(UUID.test(cid) ? { caseId: cid } : {}), action, clientRequestId });
   } catch {
     return undefined;
   }
@@ -54,6 +62,31 @@ async function callAudit(audit: RecordChatAudit, cid: string, conversationId: st
 
 const isOk = (r: ChatAuditOutcome | undefined): r is { ok: true; replay: boolean } => r?.ok === true;
 const failMessage = (r: ChatAuditOutcome | undefined): string | null => (isOk(r) ? null : r && r.ok === false ? r.message : AUDIT_FAIL);
+
+type SentOpen = { conv: string; open: string };
+type Stay = { stay: true; outcome: ChatAuditOutcome | undefined } | { stay: false };
+
+/** 同一個鎖內：先 opened（openRequestId），成功才 message_sent（該則 auditRequestId）。換 scope 就停。 */
+async function auditSend(
+  audit: RecordChatAudit, cid: string, sent: SentOpen, messageRequestId: string, stillHere: () => boolean, remember: () => void,
+): Promise<Stay> {
+  remember();
+  const opened = await postAudit(audit, cid, sent.conv, "chat.opened", sent.open);
+  if (!stillHere()) return { stay: false };
+  if (!isOk(opened)) return { stay: true, outcome: opened };
+  const recorded = await postAudit(audit, cid, sent.conv, "chat.message_sent", messageRequestId);
+  if (!stillHere()) return { stay: false };
+  return { stay: true, outcome: recorded };
+}
+
+function conversationIds(r: LoadResult): { conv: string; open: string } {
+  const conversation = r.ok ? r.conversation : null;
+  const storedOpen = conversation?.openRequestId;
+  return {
+    conv: conversation ? conversation.conversationId : crypto.randomUUID(),
+    open: storedOpen && UUID.test(storedOpen) ? storedOpen : crypto.randomUUID(),
+  };
+}
 
 const stamp = (who: StoredMsg["who"], text: string): StoredMsg => ({
   id: crypto.randomUUID(),
@@ -75,28 +108,29 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   useEffect(() => {
     if (!caseId) return;
     const r = store.load(caseId);
-    conv.current = r.ok && r.conversation ? r.conversation.conversationId : crypto.randomUUID();
-    scope.current = { store, caseId, conv: conv.current };
+    const ids = conversationIds(r);
+    conv.current = ids.conv;
+    scope.current = { store, caseId, conv: ids.conv, open: ids.open };
     setMsgs(r.ok && r.conversation ? r.conversation.messages : []);
     setWarn(warnFor(r));
     setError(null);
   }, [caseId, store]);
 
-  function persist(target: ChatStore, cid: string, conversationId: string, next: StoredMsg[]) {
-    const r = target.save({ caseId: cid, conversationId, messages: next });
+  function persist(target: ChatStore, cid: string, conversationId: string, next: StoredMsg[], openRequestId: string) {
+    const r = target.save({ caseId: cid, conversationId, messages: next, ...(openRequestId ? { openRequestId } : {}) });
     if (!r.ok && sameScope(scope.current, { store: target, caseId: cid, conv: conversationId })) setWarn(warnFor(r));
   }
 
-  /** 稽核一則（送出或重送）：回來時若已換身分／換案（M1）就不畫、不寫；否則依結果標記並視需要加回覆。 */
   async function settle(base: StoredMsg[], msg: StoredMsg, reply: string) {
     const cid = caseId as string;
-    const sent = { store, caseId: cid, conv: conv.current };
-    const r = await callAudit(audit, cid, sent.conv, msg.auditRequestId as string);
-    if (!sameScope(scope.current, sent)) return;
-    setError(failMessage(r));
-    const next = applyAuditResult(base, msg.id, isOk(r), stamp("ai", reply));
+    const sent = { store, caseId: cid, conv: conv.current, open: scope.current.open };
+    const still = () => sameScope(scope.current, sent);
+    const r = await auditSend(audit, cid, sent, msg.auditRequestId as string, still, () => persist(sent.store, cid, sent.conv, base, sent.open));
+    if (!r.stay) return;
+    setError(failMessage(r.outcome));
+    const next = applyAuditResult(base, msg.id, isOk(r.outcome), stamp("ai", reply));
     setMsgs(next);
-    persist(sent.store, cid, sent.conv, next);
+    persist(sent.store, cid, sent.conv, next, sent.open);
   }
 
   async function locked(run: (reply: string) => Promise<void>) {
@@ -120,7 +154,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
       const withUser = [...msgs, user];
       setMsgs(withUser);
       setDraft("");
-      persist(store, caseId as string, conv.current, withUser); // 本機保存不等稽核
+      persist(store, caseId as string, conv.current, withUser, scope.current.open); // 本機保存不等稽核
       await settle(withUser, user, reply);
     });
   }
@@ -139,13 +173,13 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   return { draft, setDraft, msgs: shown, warn, error, sending, submit, resend };
 }
 
-type Scope = { store: ChatStore; caseId: string | null; conv: string };
+type Scope = { store: ChatStore; caseId: string | null; conv: string; open: string };
 
-/** 記錄畫面目前的 store／caseId／conversationId；在 commit 後、任何稽核回應前更新（useLayoutEffect）。 */
+/** 記錄畫面目前的 store／caseId／conversationId；在 commit 後、任何稽核回應前更新（useLayoutEffect）。open 由載入效果寫入，這裡保留。 */
 function useCurrentScope({ store, caseId, conv }: { store: ChatStore; caseId: string | null; conv: RefObject<string> }) {
-  const scope = useRef<Scope>({ store, caseId, conv: conv.current });
+  const scope = useRef<Scope>({ store, caseId, conv: conv.current, open: "" });
   useLayoutEffect(() => {
-    scope.current = { store, caseId, conv: conv.current };
+    scope.current = { ...scope.current, store, caseId, conv: conv.current };
   });
   return scope;
 }
