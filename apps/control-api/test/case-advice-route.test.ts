@@ -9,7 +9,7 @@ import { cookieHeader, login } from "./helpers/session.js";
 
 /**
  * GET /api/cases/:caseId/advice（operator，只讀）。
- * 本提交用 it.fails 釘住契約行為。路由尚未註冊時，fastify 回預設 404，本文是 { error: "Not Found" }，不是契約形狀。
+ * 實作後 it.fails 已改回 it()。路由不存在時 fastify 回預設 404，本文不是契約形狀。
  */
 
 const SHA = "ab".repeat(32);
@@ -106,7 +106,7 @@ async function counts(): Promise<{ audit: number; advice: number }> {
 }
 
 describe("GET /api/cases/:caseId/advice 成功回應", () => {
-  it.fails("operator 讀有建議的案件：200、rule_score 等於 max_confidence、thresholds 為目前門檻、不寫入", async () => {
+  it("operator 讀有建議的案件：200、rule_score 等於 max_confidence、thresholds 為目前門檻、不寫入", async () => {
     await boot();
     const id = await openBare(app, adviceIp(1));
     await app.db.query(
@@ -136,7 +136,7 @@ describe("GET /api/cases/:caseId/advice 成功回應", () => {
 });
 
 describe("GET /api/cases/:caseId/advice 契約形狀", () => {
-  it.fails("ok、timeout、invalid、unavailable 的形狀符合契約，失敗狀態的模型欄位為 null", async () => {
+  it("ok、timeout、invalid、unavailable 的形狀符合契約，失敗狀態的模型欄位為 null", async () => {
     await boot();
     const cookie = await operator();
     const okId = await openBare(app, adviceIp(2));
@@ -169,7 +169,7 @@ describe("GET /api/cases/:caseId/advice 契約形狀", () => {
     }
   });
 
-  it.fails("model.kind 原樣輸出 fake、local、grok", async () => {
+  it("model.kind 原樣輸出 fake、local、grok", async () => {
     await boot();
     const cookie = await operator();
     let n = 40;
@@ -183,7 +183,7 @@ describe("GET /api/cases/:caseId/advice 契約形狀", () => {
     }
   });
 
-  it.fails("同一案件多窗：回 created_at 最新的列；時間相同取較大的 window_start", async () => {
+  it("同一案件多窗：回 created_at 最新的列；時間相同取較大的 window_start", async () => {
     await boot();
     const id = await openBare(app, adviceIp(5));
     await insertAdvice(id, { windowStart: 9_000, createdAt: T0, status: "timeout", latencyMs: 1 });
@@ -199,21 +199,21 @@ describe("GET /api/cases/:caseId/advice 契約形狀", () => {
 });
 
 describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
-  it.fails("不存在的 UUID 回 404 case_not_found", async () => {
+  it("不存在的 UUID 回 404 case_not_found", async () => {
     await boot();
     const res = await get(MISSING_ID, await operator());
     expect(res.statusCode, res.body).toBe(404);
     expect(res.json()).toEqual({ error: "case_not_found" });
   });
 
-  it.fails("非 UUID（case-fixture-1）回 404 case_not_found", async () => {
+  it("非 UUID（case-fixture-1）回 404 case_not_found", async () => {
     await boot();
     const res = await get("case-fixture-1", await operator());
     expect(res.statusCode, res.body).toBe(404);
     expect(res.json()).toEqual({ error: "case_not_found" });
   });
 
-  it.fails("案件存在但沒有建議列回 404 advice_not_ready", async () => {
+  it("案件存在但沒有建議列回 404 advice_not_ready", async () => {
     await boot();
     const id = await openBare(app, adviceIp(6));
     const res = await get(id, await operator());
@@ -221,7 +221,7 @@ describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
     expect(res.json()).toEqual({ error: "advice_not_ready" });
   });
 
-  it.fails("未登入 401；app_owner 與 platform_admin 403", async () => {
+  it("未登入 401；app_owner 與 platform_admin 403", async () => {
     await boot();
     const id = await openBare(app, adviceIp(7));
     await insertAdvice(id, { windowStart: 1, createdAt: T0, status: "ok" });
@@ -233,7 +233,7 @@ describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
     expect(admin.statusCode, admin.body).toBe(403);
   });
 
-  it.fails("契約驗不過回固定 500，回應與 log 不含列內容", async () => {
+  it("契約驗不過回固定 500，回應與 log 不含列內容", async () => {
     await boot(true);
     const id = await openBare(app, adviceIp(8));
     await insertAdvice(id, {
