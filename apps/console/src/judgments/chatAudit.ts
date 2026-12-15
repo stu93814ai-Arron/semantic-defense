@@ -3,8 +3,9 @@
  * 本文以 contracts 的 ChatAuditRequestSchema 驗過再送，只含 conversationId／caseId／action／clientRequestId，
  * 絕不送對話內容。失敗一律回 { ok:false } 與固定前端文案（不採用後端字串、不靜默吞掉），由呼叫端顯示。
  * fetch 與 baseUrl 可注入以便測試。
- * F5-3a（資安 F5-2 L1）：整個請求（含讀本文 res.json()）以 AbortController 限時 timeoutMs（預設 10 秒）；
- * 逾時回固定文案並 abort，之後才回來的結果一律不採用；完成時清掉計時器。
+ * F5-3a（資安 F5-2 L1、總召 12/14 13:32）：逾時不在單一步驟計時，而是由 withChatAuditDeadline 讓 opened＋message_sent
+ * 整串共用一個 10 秒期限；期限到以 AbortController abort（fetch 與讀本文 res.json() 都在 signal 範圍內），
+ * 回固定文案，之後才回來的結果一律不採用；完成時清掉計時器。
  */
 import {
   ADMIN_API_PATHS,
@@ -15,7 +16,7 @@ import {
 import { adminApiBaseUrl, type FetchLike } from "../review/adminApi";
 
 export type ChatAuditOutcome = { ok: true; replay: boolean } | { ok: false; status: number; message: string };
-export type RecordChatAudit = (input: ChatAuditRequest) => Promise<ChatAuditOutcome>;
+export type RecordChatAudit = (input: ChatAuditRequest, signal?: AbortSignal) => Promise<ChatAuditOutcome>;
 
 const UNREACHABLE = "稽核服務無法連線，這則尚未記為已送出";
 export const CHAT_AUDIT_TIMEOUT_MS = 10_000;
@@ -31,7 +32,9 @@ function statusMessage(status: number): string {
   return UNREACHABLE;
 }
 
-async function send(fetchImpl: FetchLike, url: string, body: ChatAuditRequest, signal: AbortSignal): Promise<ChatAuditOutcome> {
+async function send(
+  fetchImpl: FetchLike, url: string, body: ChatAuditRequest, signal?: AbortSignal,
+): Promise<ChatAuditOutcome> {
   let res: Response;
   try {
     res = await fetchImpl(url, {
@@ -39,7 +42,7 @@ async function send(fetchImpl: FetchLike, url: string, body: ChatAuditRequest, s
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal,
+      ...(signal ? { signal } : {}),
     });
   } catch {
     return { ok: false, status: 0, message: UNREACHABLE };
@@ -51,29 +54,46 @@ async function send(fetchImpl: FetchLike, url: string, body: ChatAuditRequest, s
   return ok.success ? { ok: true, replay: ok.data.replay } : { ok: false, status: res.status, message: "稽核回應格式不符" };
 }
 
-type AuditOpts = { fetch?: FetchLike; baseUrl?: string; timeoutMs?: number };
+type AuditOpts = { fetch?: FetchLike; baseUrl?: string };
 
 export function createRecordChatAudit(opts: AuditOpts = {}): RecordChatAudit {
   const fetchImpl = opts.fetch ?? ((...a: Parameters<FetchLike>) => fetch(...a));
-  const timeoutMs = opts.timeoutMs ?? CHAT_AUDIT_TIMEOUT_MS;
-  return async (input) => {
+  return async (input, signal) => {
     const parsed = ChatAuditRequestSchema.safeParse(input);
     if (!parsed.success) return { ok: false, status: 0, message: "稽核資料格式不符，未送出" };
-    const ctrl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = new Promise<ChatAuditOutcome>((resolve) => {
-      timer = setTimeout(() => {
-        ctrl.abort();
-        resolve(TIMEOUT);
-      }, timeoutMs);
-    });
     const url = (opts.baseUrl ?? adminApiBaseUrl()) + ADMIN_API_PATHS.chatAudit;
-    try {
-      return await Promise.race([send(fetchImpl, url, parsed.data, ctrl.signal), timedOut]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return send(fetchImpl, url, parsed.data, signal);
   };
 }
 
 export const recordChatAudit: RecordChatAudit = createRecordChatAudit();
+
+export type ChatAuditChain = { record: RecordChatAudit; expired: () => boolean; dispose: () => void };
+
+/**
+ * F5-3a 整串期限（總召 12/14 13:32）：opened＋message_sent 共用從建立時起算的一個 timeoutMs。
+ * 期限到時，進行中的那一步以逾時結果結束；之後才回來的結果不採用；期限過後不再送出新的請求。
+ */
+export function withChatAuditDeadline(inner: RecordChatAudit, timeoutMs: number = CHAT_AUDIT_TIMEOUT_MS): ChatAuditChain {
+  let expired = false;
+  const ctrl = new AbortController();
+  let fire: () => void = () => {};
+  const deadline = new Promise<ChatAuditOutcome>((resolve) => {
+    fire = () => {
+      expired = true;
+      ctrl.abort();
+      resolve(TIMEOUT);
+    };
+  });
+  const timer = setTimeout(() => fire(), timeoutMs);
+  const record: RecordChatAudit = async (req) => {
+    if (expired) return TIMEOUT;
+    const result = await Promise.race([inner(req, ctrl.signal).catch((): ChatAuditOutcome => TIMEOUT), deadline]);
+    return expired ? TIMEOUT : result;
+  };
+  return {
+    record,
+    expired: () => expired,
+    dispose: () => clearTimeout(timer),
+  };
+}

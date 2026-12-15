@@ -13,7 +13,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CaseAdvice } from "./caseAdvice";
 import { aiChatReply, CHAT_INPUT_MAX } from "./aiChatReply";
-import type { ChatAuditOutcome, RecordChatAudit } from "./chatAudit";
+import { withChatAuditDeadline, type ChatAuditChain, type ChatAuditOutcome, type RecordChatAudit } from "./chatAudit";
 import type { ChatStore, LoadResult, SaveResult, StoredMsg } from "./chatStore";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -68,15 +68,25 @@ type Stay = { stay: true; outcome: ChatAuditOutcome | undefined } | { stay: fals
 
 /** 同一個鎖內：先 opened（openRequestId），成功才 message_sent（該則 auditRequestId）。換 scope 就停。 */
 async function auditSend(
-  audit: RecordChatAudit, cid: string, sent: SentOpen, messageRequestId: string, stillHere: () => boolean, remember: () => void,
+  chain: ChatAuditChain, cid: string, sent: SentOpen, messageRequestId: string, stillHere: () => boolean, remember: () => void,
 ): Promise<Stay> {
   remember();
-  const opened = await postAudit(audit, cid, sent.conv, "chat.opened", sent.open);
+  const opened = await postAudit(chain.record, cid, sent.conv, "chat.opened", sent.open);
   if (!stillHere()) return { stay: false };
   if (!isOk(opened)) return { stay: true, outcome: opened };
-  const recorded = await postAudit(audit, cid, sent.conv, "chat.message_sent", messageRequestId);
+  const recorded = await postAudit(chain.record, cid, sent.conv, "chat.message_sent", messageRequestId);
   if (!stillHere()) return { stay: false };
   return { stay: true, outcome: recorded };
+}
+
+/** opened＋message_sent 整串共用一個 10 秒期限（總召 12/14 13:32）；結束時清掉計時器。 */
+async function sendInChain(audit: RecordChatAudit, ...args: Parameters<typeof auditSend> extends [ChatAuditChain, ...infer R] ? R : never) {
+  const chain = withChatAuditDeadline(audit);
+  try {
+    return await auditSend(chain, ...args);
+  } finally {
+    chain.dispose();
+  }
 }
 
 function conversationIds(r: LoadResult): { conv: string; open: string } {
@@ -125,7 +135,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     const cid = caseId as string;
     const sent = { store, caseId: cid, conv: conv.current, open: scope.current.open };
     const still = () => sameScope(scope.current, sent);
-    const r = await auditSend(audit, cid, sent, msg.auditRequestId as string, still, () => persist(sent.store, cid, sent.conv, base, sent.open));
+    const r = await sendInChain(audit, cid, sent, msg.auditRequestId as string, still, () => persist(sent.store, cid, sent.conv, base, sent.open));
     if (!r.stay) return;
     setError(failMessage(r.outcome));
     const next = applyAuditResult(base, msg.id, isOk(r.outcome), stamp("ai", reply));

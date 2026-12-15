@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
-import { CHAT_AUDIT_TIMEOUT_MS, createRecordChatAudit } from "./chatAudit";
+import { CHAT_AUDIT_TIMEOUT_MS, createRecordChatAudit, withChatAuditDeadline } from "./chatAudit";
 
 const CONV = "11111111-1111-4111-8111-111111111111";
 const REQ = "22222222-2222-4222-8222-222222222222";
@@ -78,7 +78,7 @@ describe("recordChatAudit 是全程式碼唯一呼叫稽核的地方", () => {
   });
 });
 
-describe("F5-3a recordChatAudit：前端逾時（資安 F5-2 L1，假時鐘）", () => {
+describe("F5-3a 整串期限：前端逾時（資安 F5-2 L1，假時鐘）", () => {
   const TIMEOUT = { ok: false, status: 0, message: "稽核逾時，這則尚未記為已送出" };
   afterEach(() => {
     vi.useRealTimers();
@@ -98,7 +98,7 @@ describe("F5-3a recordChatAudit：前端逾時（資安 F5-2 L1，假時鐘）",
     expect(CHAT_AUDIT_TIMEOUT_MS).toBe(10_000);
     vi.useFakeTimers();
     const h = hanging();
-    const p = createRecordChatAudit({ fetch: h.f, baseUrl: "" })(input);
+    const p = withChatAuditDeadline(createRecordChatAudit({ fetch: h.f, baseUrl: "" })).record(input);
     await vi.advanceTimersByTimeAsync(9_999);
     expect(h.signal()?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -112,15 +112,17 @@ describe("F5-3a recordChatAudit：前端逾時（資安 F5-2 L1，假時鐘）",
   it("res.json() 也在逾時範圍內：本文一直讀不完 → 逾時", async () => {
     vi.useFakeTimers();
     const f = vi.fn().mockResolvedValue({ ok: true, status: 201, json: () => new Promise(() => {}) });
-    const p = createRecordChatAudit({ fetch: f, baseUrl: "", timeoutMs: 50 })(input);
-    await vi.advanceTimersByTimeAsync(50);
+    const p = withChatAuditDeadline(createRecordChatAudit({ fetch: f, baseUrl: "" })).record(input);
+    await vi.advanceTimersByTimeAsync(CHAT_AUDIT_TIMEOUT_MS);
     expect(await p).toEqual(TIMEOUT);
   });
 
   it("成功時清掉計時器（不留 pending timer）", async () => {
     vi.useFakeTimers();
     const f = respond(201, { accepted: true, replay: false });
-    expect(await createRecordChatAudit({ fetch: f, baseUrl: "" })(input)).toEqual({ ok: true, replay: false });
+    const chain = withChatAuditDeadline(createRecordChatAudit({ fetch: f, baseUrl: "" }));
+    expect(await chain.record(input)).toEqual({ ok: true, replay: false });
+    chain.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
 });
