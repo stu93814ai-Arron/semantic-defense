@@ -41,15 +41,17 @@ describe("L3 資安 #174 Low", () => {
     expect(t?.getAttribute("title")).toBe("not-a-time");
   });
 
-  it("L4：created_at 無法解析時 isPendingExpired 不丟 RangeError，且視為未到期（暫定行為，待領航員決定）", () => {
+  it("L4：created_at 無法解析時 isPendingExpired 不丟 RangeError，且保守視為已到期（領航員 12/15 23:34）", () => {
     expect(() => isPendingExpired(item({ created_at: "not-a-time" }), NOW)).not.toThrow();
-    expect(isPendingExpired(item({ created_at: "not-a-time" }), NOW)).toBe(false);
+    expect(isPendingExpired(item({ created_at: "not-a-time" }), NOW)).toBe(true);
   });
 
-  it("L4：created_at 無法解析時頁面不崩潰，該列照常渲染並可操作（暫定視為未到期，待領航員決定）", async () => {
-    await renderList([item({ created_at: "not-a-time" })]);
-    expect((screen.getByTestId(`approve-${CASE}`) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.queryByTestId(`expired-${CASE}`)).toBeNull();
+  it("L4：created_at 無法解析時頁面不崩潰，該列視為已到期，「核准」與「駁回」停用，時間欄仍顯示原值", async () => {
+    const table = await renderList([item({ created_at: "not-a-time" })]);
+    expect(await screen.findByTestId(`expired-${CASE}`)).toBeTruthy();
+    expect((screen.getByTestId(`approve-${CASE}`) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId(`reject-${CASE}`) as HTMLButtonElement).disabled).toBe(true);
+    expect(table.querySelectorAll("tbody td")[1]?.textContent).toBe("not-a-time");
   });
 
   it("x6：列內只有 <time> 可以有 title，且 title 只放該時間的原始 ISO，不洩漏整列資料", async () => {
