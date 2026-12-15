@@ -111,7 +111,8 @@ function PendingRow(props: {
             駁回
           </button>
 
-        </div>      </td>
+        </div>
+      </td>
     </tr>
   );
 }
