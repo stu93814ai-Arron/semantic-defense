@@ -15,7 +15,7 @@ export const CHAT_MAX_MESSAGES = 100;
 export const CHAT_STORED_TEXT_MAX = CHAT_INPUT_MAX;
 
 export type StoredMsg = { id: string; who: "user" | "ai"; text: string; at: string; auditRequestId?: string; audited?: boolean };
-export type Conversation = { caseId: string; conversationId: string; messages: StoredMsg[] };
+export type Conversation = { caseId: string; conversationId: string; messages: StoredMsg[]; openRequestId?: string };
 type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 
 export type LoadResult =
