@@ -453,6 +453,7 @@ label {
 
 .review-table-wrap {
   overflow-x: auto;
+  container-type: inline-size;
 }
 
 .review-table {
@@ -482,15 +483,23 @@ label {
   overflow-wrap: anywhere;
 }
 
-/* L2a-3：低於 1100px 外層橫向捲動，表格至少 960px */
-@media (max-width: 1099px) {
-  .review-table-wrap {
-    overflow-x: auto;
-  }
-
+/* L2a 設計師審查：容器寬度小於 1000px 才橫向捲動，表格至少 1000px */
+@container (max-width: 999px) {
   .review-table {
-    min-width: 960px;
+    min-width: 1000px;
   }
+}
+
+/* L2a 設計師審查：動作欄兩顆按鈕同一列、不換行 */
+.review-table td.review-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+}
+
+.review-table td.review-actions .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .review-table .mono,
@@ -988,4 +997,9 @@ main.login-page {
 .row-list__item > form > p {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* L2a 設計師審查：期間欄「24 小時」不拆開（一般空格＋nowrap，保住既有斷言 :110） */
+.nowrap {
+  white-space: nowrap;
 }

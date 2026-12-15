@@ -16,9 +16,9 @@ function rule(selector: string): string {
   return out.join("\n");
 }
 
-/** 取出包含指定選擇器的 @media 區塊內容（以大括號配對）。 */
-function mediaBlock(query: string): string {
-  const start = css.indexOf(`@media ${query}`);
+/** 取出 @container 區塊內容（以大括號配對）。 */
+function containerBlock(query: string): string {
+  const start = css.indexOf(`@container ${query}`);
   if (start < 0) return "";
   let depth = 0;
   for (let i = css.indexOf("{", start); i < css.length; i += 1) {
@@ -43,15 +43,32 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
     expect(rule(".review-table td")).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("低於 1100px：.review-table-wrap 橫向捲動，表格 min-width 960px", () => {
-    const m = mediaBlock("(max-width: 1099px)");
-    expect(m).toMatch(/\.review-table-wrap\s*\{[^}]*overflow-x:\s*auto/);
-    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*960px/);
+  it("容器寬度小於 1000px 才橫捲：@container (max-width: 999px) 內表格 min-width 1000px；沒有 1100px 的 media 門檻", () => {
+    expect(rule(".review-table-wrap")).toMatch(/container-type:\s*inline-size/);
+    const m = containerBlock("(max-width: 999px)");
+    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*1000px/);
+    expect(css).not.toMatch(/@media \(max-width: 1099px\)/);
+    expect(css).not.toMatch(/min-width:\s*960px/);
+  });
+
+  it("動作欄：td.review-actions 為 flex、gap 用 --space-2、不換行；按鈕不換行且不縮小", () => {
+    const a = rule(".review-table td.review-actions");
+    expect(a).toMatch(/display:\s*flex/);
+    expect(a).toMatch(/gap:\s*var\(--space-2\)/);
+    expect(a).toMatch(/flex-wrap:\s*nowrap/);
+    const b = rule(".review-table td.review-actions .btn");
+    expect(b).toMatch(/white-space:\s*nowrap/);
+    expect(b).toMatch(/flex-shrink:\s*0/);
   });
 
   it("沒有新增寫死的顏色或圓角", () => {
     for (const sel of [".review-table", ".review-table th", ".review-table td"]) {
       expect(rule(sel)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|border-radius:\s*\d/);
     }
+  });
+
+  it("期間欄：.nowrap 為 white-space: nowrap，且沒有寫死顏色或圓角", () => {
+    expect(rule(".nowrap")).toMatch(/white-space:\s*nowrap/);
+    expect(rule(".nowrap")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|border-radius:\s*\d/);
   });
 });
