@@ -69,7 +69,10 @@ function PendingRow(props: {
       <td>尚未接線</td>
       <td data-testid={`ai-reason-${item.case_id}`}>AI 尚未啟用</td>
       <td className="mono">{item.confidence}</td>
-      <td>核准後封鎖 24 小時</td>
+      <td>
+        核准後封鎖 <wbr />
+        <span className="nowrap">24 小時</span>
+      </td>
       <td className="review-actions">
         {expired ? (
           <p data-testid={`expired-${item.case_id}`} role="status">
@@ -229,8 +232,8 @@ function PendingList(props: {
       <div className="review-table-wrap">
         <table data-testid="blacklist-pending-list" className="review-table">
           <colgroup>
-            {["12%", "15%", "22%", "10%", "17%", "6%", "8%", "10%"].map((w, i) => (
-              <col key={i} style={{ width: w }} />
+            {["120px", "128px", undefined, undefined, undefined, "56px", "120px", "176px"].map((w, i) => (
+              <col key={i} style={w ? { width: w } : undefined} />
             ))}
           </colgroup>
           <thead>
