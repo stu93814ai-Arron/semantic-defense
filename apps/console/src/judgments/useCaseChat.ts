@@ -137,6 +137,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     setMsgs(r.ok && r.conversation ? r.conversation.messages : []);
     setWarn(warnFor(r));
     setError(null);
+    setDraft(""); // 資安 L1：換身分（store 改變）或換案件時清掉未送出的草稿
   }, [caseId, store]);
 
   async function settle(sent: Sent, msg: StoredMsg, reply: string) {
