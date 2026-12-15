@@ -1,0 +1,199 @@
+{
+  "commit": "fe97bfe",
+  "server": "vite dev 127.0.0.1:5393, clean worktree /workspace/semantic-defense-b-f53ar2-shots @ fe97bfe, node_modules/.vite cleared, fresh browser context per shot",
+  "viewportHeight": 1100,
+  "results": [
+    {
+      "theme": "nordic",
+      "width": 1440,
+      "state": "sending",
+      "screenshot": "f5-3a-final-nordic-1440-sending.png",
+      "computed": {
+        "theme": "nordic",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(236, 228, 214)",
+        "resendButton": "not rendered (sending)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1287,
+        "fabLeft": 1344.42,
+        "bubbleGap": 57.42,
+        "resendRight": "not rendered (sending)",
+        "resendGap": "not rendered (sending)"
+      },
+      "sendDisabled": true
+    },
+    {
+      "theme": "nordic",
+      "width": 1440,
+      "state": "timeout",
+      "screenshot": "f5-3a-final-nordic-1440-timeout.png",
+      "computed": {
+        "theme": "nordic",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(236, 228, 214)",
+        "resendButton": "rendered",
+        "resendClass": "btn btn-neutral-outline",
+        "resendBorder": "1px solid rgb(107, 99, 88)",
+        "resendBackground": "rgba(0, 0, 0, 0)",
+        "resendColor": "rgb(46, 42, 36)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1287,
+        "fabLeft": 1344.42,
+        "bubbleGap": 57.42,
+        "resendRight": 1271,
+        "resendGap": 73.42
+      },
+      "sendDisabled": false
+    },
+    {
+      "theme": "nordic",
+      "width": 1280,
+      "state": "sending",
+      "screenshot": "f5-3a-final-nordic-1280-sending.png",
+      "computed": {
+        "theme": "nordic",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(236, 228, 214)",
+        "resendButton": "not rendered (sending)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1127,
+        "fabLeft": 1184.42,
+        "bubbleGap": 57.42,
+        "resendRight": "not rendered (sending)",
+        "resendGap": "not rendered (sending)"
+      },
+      "sendDisabled": true
+    },
+    {
+      "theme": "nordic",
+      "width": 1280,
+      "state": "timeout",
+      "screenshot": "f5-3a-final-nordic-1280-timeout.png",
+      "computed": {
+        "theme": "nordic",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(236, 228, 214)",
+        "resendButton": "rendered",
+        "resendClass": "btn btn-neutral-outline",
+        "resendBorder": "1px solid rgb(107, 99, 88)",
+        "resendBackground": "rgba(0, 0, 0, 0)",
+        "resendColor": "rgb(46, 42, 36)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1127,
+        "fabLeft": 1184.42,
+        "bubbleGap": 57.42,
+        "resendRight": 1111,
+        "resendGap": 73.42
+      },
+      "sendDisabled": false
+    },
+    {
+      "theme": "italian",
+      "width": 1440,
+      "state": "sending",
+      "screenshot": "f5-3a-final-italian-1440-sending.png",
+      "computed": {
+        "theme": "italian",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(241, 237, 232)",
+        "resendButton": "not rendered (sending)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1287,
+        "fabLeft": 1344.42,
+        "bubbleGap": 57.42,
+        "resendRight": "not rendered (sending)",
+        "resendGap": "not rendered (sending)"
+      },
+      "sendDisabled": true
+    },
+    {
+      "theme": "italian",
+      "width": 1440,
+      "state": "timeout",
+      "screenshot": "f5-3a-final-italian-1440-timeout.png",
+      "computed": {
+        "theme": "italian",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(241, 237, 232)",
+        "resendButton": "rendered",
+        "resendClass": "btn btn-neutral-outline",
+        "resendBorder": "1px solid rgb(106, 99, 93)",
+        "resendBackground": "rgba(0, 0, 0, 0)",
+        "resendColor": "rgb(30, 28, 26)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1287,
+        "fabLeft": 1344.42,
+        "bubbleGap": 57.42,
+        "resendRight": 1271,
+        "resendGap": 73.42
+      },
+      "sendDisabled": false
+    },
+    {
+      "theme": "italian",
+      "width": 1280,
+      "state": "sending",
+      "screenshot": "f5-3a-final-italian-1280-sending.png",
+      "computed": {
+        "theme": "italian",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(241, 237, 232)",
+        "resendButton": "not rendered (sending)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1127,
+        "fabLeft": 1184.42,
+        "bubbleGap": 57.42,
+        "resendRight": "not rendered (sending)",
+        "resendGap": "not rendered (sending)"
+      },
+      "sendDisabled": true
+    },
+    {
+      "theme": "italian",
+      "width": 1280,
+      "state": "timeout",
+      "screenshot": "f5-3a-final-italian-1280-timeout.png",
+      "computed": {
+        "theme": "italian",
+        "bubbleMarginInlineEnd": "96px",
+        "bubbleBackground": "rgb(241, 237, 232)",
+        "resendButton": "rendered",
+        "resendClass": "btn btn-neutral-outline",
+        "resendBorder": "1px solid rgb(106, 99, 93)",
+        "resendBackground": "rgba(0, 0, 0, 0)",
+        "resendColor": "rgb(30, 28, 26)"
+      },
+      "measure": {
+        "scrollY": 0,
+        "fabAtBubbleHeight": true,
+        "bubbleRight": 1127,
+        "fabLeft": 1184.42,
+        "bubbleGap": 57.42,
+        "resendRight": 1111,
+        "resendGap": 73.42
+      },
+      "sendDisabled": false
+    }
+  ]
+}
