@@ -1019,3 +1019,13 @@ main.login-page {
 .nowrap {
   white-space: nowrap;
 }
+
+.case-chat__form input {
+  flex: 1;
+}
+
+.case-chat__form button {
+  flex-shrink: 0;
+  min-width: 4em;
+  white-space: nowrap;
+}
