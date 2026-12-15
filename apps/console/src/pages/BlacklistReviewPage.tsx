@@ -232,7 +232,7 @@ function PendingList(props: {
       <div className="review-table-wrap">
         <table data-testid="blacklist-pending-list" className="review-table">
           <colgroup>
-            {["120px", "128px", undefined, undefined, undefined, "56px", "120px", "176px"].map((w, i) => (
+            {["120px", "128px", undefined, undefined, undefined, "64px", "120px", "176px"].map((w, i) => (
               <col key={i} style={w ? { width: w } : undefined} />
             ))}
           </colgroup>
