@@ -69,6 +69,7 @@ function chatPayload(conv: Conversation, messages: StoredMsg[]) {
 function auditFields(m: Record<string, unknown>): Pick<StoredMsg, "auditRequestId" | "audited"> {
   const { who, auditRequestId, audited } = m;
   if (who !== "user" || typeof auditRequestId !== "string" || !UUID.test(auditRequestId)) return {};
+  if (audited === undefined) return { auditRequestId }; // F5-3a N1：稽核進行中，保留 id 供晚到結果合併與重送
   return typeof audited === "boolean" ? { auditRequestId, audited } : {};
 }
 
@@ -107,6 +108,8 @@ export function createChatStore(getStorage: () => StorageLike | null = defaultSt
     }
   }
   return {
+    /** F5-3a N1：正規化後的使用者鍵（沒有使用者時為空字串），供 sameScope 比對。 */
+    userKey,
     load(caseId: string): LoadResult {
       const s = storage();
       if (!s) return { ok: false, reason: "unavailable" };
