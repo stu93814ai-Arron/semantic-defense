@@ -21,7 +21,7 @@ function Unaudited({ msg, busy, onResend }: { msg: StoredMsg } & ResendProps) {
   return (
     <p className="case-chat__unaudited" data-testid="chat-unaudited">
       尚未記為已送出
-      <button type="button" className="btn" disabled={busy} onClick={() => onResend(msg.id)}>
+      <button type="button" className="btn btn-neutral-outline" disabled={busy} onClick={() => onResend(msg.id)}>
         重送稽核
       </button>
     </p>
