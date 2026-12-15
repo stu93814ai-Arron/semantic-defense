@@ -7,7 +7,7 @@ const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "base.css
 
 function rule(selector: string): string {
   const start = css.indexOf(`${selector} {`);
-  if (start < 0) return "";
+  if (start < 0) throw new Error(`base.css 找不到選擇器：${selector}`);
   return css.slice(start, css.indexOf("}", start));
 }
 

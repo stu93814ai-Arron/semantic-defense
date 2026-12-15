@@ -103,7 +103,7 @@ function PendingRow(props: {
           </button>{" "}
           <button
             type="button"
-            className="btn"
+            className="btn btn-danger-outline"
             data-testid={`reject-${item.case_id}`}
             onClick={() => onReject(item.case_id)}
             disabled={expired || busy}

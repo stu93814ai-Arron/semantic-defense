@@ -13,6 +13,7 @@ function rule(selector: string): string {
     const sels = (m[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim());
     if (sels.includes(selector)) out.push(m[2] ?? "");
   }
+  if (out.length === 0) throw new Error(`base.css 找不到選擇器：${selector}`);
   return out.join("\n");
 }
 

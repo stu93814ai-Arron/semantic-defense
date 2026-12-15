@@ -99,7 +99,7 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
         <ListedWidget state={listed} now={now} />
         <UnwiredWidgets />
         <section className="card" data-testid="dashboard-ai">
-          AI 尚未啟用
+          <h2>AI 尚未啟用</h2>
         </section>
       </div>
     </main>
