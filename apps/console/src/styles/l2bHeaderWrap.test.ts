@@ -47,4 +47,8 @@ describe("L2b 設計師 12/15 14:58 裁示 (a)：手法欄表頭可換行、所�
     expect(shared).toBeGreaterThanOrEqual(0);
     expect(bottom).toBeGreaterThan(shared);
   });
+
+  it("領航員終審 R3：row-actions 收尾的 </div> 前沒有多餘空行", () => {
+    expect(page).not.toMatch(/<\/button>\n\s*\n\s*<\/div>/);
+  });
 });

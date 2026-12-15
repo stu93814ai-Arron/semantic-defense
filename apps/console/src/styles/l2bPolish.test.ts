@@ -107,6 +107,30 @@ describe("L2b R2：L1 測試力道補強", () => {
   });
 });
 
+/** L1 之前（c3886ef）就存在的寫死值：主題背景紋理、主題圓點、AI 浮動鈕、對話框遮罩。逐字列出，其他一律不准。 */
+const PRE_L1_HARDCODED: Record<string, string[]> = {
+  '[data-theme="nordic"] body': ["rgba(120, 95, 60, 0.05)", "rgba(150, 110, 60, 0.025)"],
+  '[data-theme="italian"] body': ["rgba(160, 150, 140, 0.07)", "rgba(160, 150, 140, 0.05)"],
+  ".dot": ["border-radius: 50%"],
+  ".dot--nordic": ["#4f6b57"],
+  ".dot--italian": ["#a4472c"],
+  ".ai-launch": ["#ffffff", "rgba(46, 42, 36, 0.18)"],
+  ".dialog-backdrop": ["rgb(0 0 0 / 45%)"],
+};
+
+const HARDCODED = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|border-radius:\s*[\d.][^;]*/g;
+
+describe("L2b 領航員終審 R1：整份 base.css 掃寫死顏色／圓角", () => {
+  it("除了 L1 之前就有的白名單，整份 base.css 沒有寫死顏色或圓角（含 L2b 新增 selector）", () => {
+    const found: Record<string, string[]> = {};
+    for (const r of rules) {
+      const hits = [...r.body.matchAll(HARDCODED)].map((m) => m[0].trim());
+      if (hits.length > 0) found[r.selectors.join(", ")] = [...(found[r.selectors.join(", ")] ?? []), ...hits];
+    }
+    expect(found).toEqual(PRE_L1_HARDCODED);
+  });
+});
+
 describe("L2b R3、R4、設計師小項", () => {
   it("R3：白名單判定設定卡與新增表單卡之間有間距（.form-narrow + .form-narrow margin-top 用 space token）", () => {
     expect(rule(".form-narrow + .form-narrow")).toMatch(/margin-top:\s*var\(--space-[3-5]\)/);
