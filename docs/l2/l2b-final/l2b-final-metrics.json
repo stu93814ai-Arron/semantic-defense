@@ -1,0 +1,2250 @@
+[
+ {
+  "name": "dashboard",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [
+   [
+    232,
+    334,
+    284,
+    273
+   ],
+   [
+    532,
+    334,
+    284,
+    273
+   ],
+   [
+    832,
+    334,
+    284,
+    273
+   ],
+   [
+    1132,
+    334,
+    284,
+    273
+   ]
+  ],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": {
+    "h2": "AI 尚未啟用",
+    "text": "AI 尚未啟用"
+   },
+   "formNarrows": []
+  },
+  "url": "/dashboard",
+  "review": null
+ },
+ {
+  "name": "blacklist",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [
+   66,
+   66,
+   66
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist",
+  "review": null
+ },
+ {
+  "name": "whitelist",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [
+   67,
+   67,
+   67
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": [
+    {
+     "testid": "judgment-settings",
+     "top": 205,
+     "bottom": 831,
+     "marginTop": "0px"
+    },
+    {
+     "testid": "FORM",
+     "top": 847,
+     "bottom": 1152,
+     "marginTop": "16px"
+    }
+   ]
+  },
+  "url": "/whitelist",
+  "review": null
+ },
+ {
+  "name": "health",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [
+   246,
+   246,
+   246,
+   246,
+   246,
+   323,
+   323,
+   323
+  ],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/health",
+  "review": null
+ },
+ {
+  "name": "casedetail",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": [
+   232,
+   287,
+   829,
+   287
+  ],
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/judgments/11111111-1111-4111-8111-111111111111",
+  "review": null
+ },
+ {
+  "name": "empty",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/audit",
+  "review": null
+ },
+ {
+  "name": "review",
+  "width": 1440,
+  "theme": "nordic",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist/review",
+  "review": {
+   "layout": "fixed",
+   "cols": [
+    "112px",
+    "128px",
+    "160px",
+    "",
+    "",
+    "64px",
+    "120px",
+    "176px"
+   ],
+   "colPx": [
+    112,
+    128,
+    160,
+    179,
+    179,
+    64,
+    120,
+    176
+   ],
+   "thOneLine": [
+    43,
+    43,
+    43,
+    43,
+    43,
+    43,
+    43,
+    43
+   ],
+   "times": [
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 00:30",
+     "2026-12-14T16:30:00.000Z",
+     "2026-12-14T16:30:00.000Z"
+    ],
+    [
+     "2026-12-15 01:05",
+     "2026-12-14T17:05:00.000Z",
+     "2026-12-14T17:05:00.000Z"
+    ],
+    [
+     "2026-12-15 09:15",
+     "2026-12-15T01:15:30.000Z",
+     "2026-12-15T01:15:30.000Z"
+    ],
+    [
+     "2026-12-15 10:40",
+     "2026-12-15T02:40:00.000Z",
+     "2026-12-15T02:40:00.000Z"
+    ]
+   ],
+   "bodyHasUtc": false,
+   "tableW": 1118,
+   "rowH": [
+    153,
+    153,
+    153
+   ],
+   "buttons": [
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 437,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 437,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 590,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 590,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 743,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 743,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ]
+   ],
+   "ip": [
+    [
+     "203.0.113.10",
+     1,
+     "nowrap"
+    ],
+    [
+     "203.0.113.20",
+     1,
+     "nowrap"
+    ],
+    [
+     "198.51.100.77",
+     1,
+     "nowrap"
+    ]
+   ],
+   "timeLines": [
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 00:30",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 01:05",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 09:15",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 10:40",
+     2,
+     2
+    ]
+   ],
+   "borders": [
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 581.1,
+     "actionsBottom": 581.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 734.1,
+     "actionsBottom": 734.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 887.1,
+     "actionsBottom": 887.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    }
+   ],
+   "confidence": [
+    [
+     "0.55",
+     1
+    ],
+    [
+     "0.72",
+     1
+    ],
+    [
+     "0.91",
+     1
+    ]
+   ],
+   "period": [
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    }
+   ],
+   "scroll": {
+    "wrapClient": 1118,
+    "wrapScroll": 1118,
+    "hasHScroll": false,
+    "tableW": 1118
+   },
+   "l2b": {
+    "headers": [
+     "案件",
+     "成案",
+     "來源",
+     "目的端",
+     "手法與 AI 理由",
+     "信心",
+     "期間",
+     "動作"
+    ],
+    "techIdx": 4,
+    "nextHeader": "信心",
+    "textGapTechToNext": 82.6,
+    "thPaddingInline": "12px",
+    "thHeights": [
+     43,
+     43,
+     43,
+     43,
+     43,
+     43,
+     43,
+     43
+    ]
+   },
+   "rejectOutline": [
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ]
+   ]
+  },
+  "fabBottom": {
+   "scrolledTo": 157,
+   "maxScroll": 157,
+   "fab": {
+    "left": 1344,
+    "top": 847,
+    "right": 1420,
+    "bottom": 884
+   },
+   "lastButtons": [
+    {
+     "left": 1217,
+     "right": 1271,
+     "top": 586,
+     "bottom": 626
+    },
+    {
+     "left": 1279,
+     "right": 1335,
+     "top": 586,
+     "bottom": 626
+    }
+   ],
+   "overlappingButtons": 0,
+   "gapFabTopToLastButtonBottom": 221,
+   "gapFabLeftToLastRejectRight": 9,
+   "mainPaddingBottom": "80px",
+   "vh": 900
+  }
+ },
+ {
+  "name": "dashboard",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [
+   [
+    232,
+    334,
+    244,
+    273
+   ],
+   [
+    492,
+    334,
+    244,
+    273
+   ],
+   [
+    752,
+    334,
+    244,
+    273
+   ],
+   [
+    1012,
+    334,
+    244,
+    273
+   ]
+  ],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": {
+    "h2": "AI 尚未啟用",
+    "text": "AI 尚未啟用"
+   },
+   "formNarrows": []
+  },
+  "url": "/dashboard",
+  "review": null
+ },
+ {
+  "name": "blacklist",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [
+   66,
+   66,
+   66
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist",
+  "review": null
+ },
+ {
+  "name": "whitelist",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [
+   67,
+   67,
+   67
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": [
+    {
+     "testid": "judgment-settings",
+     "top": 205,
+     "bottom": 831,
+     "marginTop": "0px"
+    },
+    {
+     "testid": "FORM",
+     "top": 847,
+     "bottom": 1152,
+     "marginTop": "16px"
+    }
+   ]
+  },
+  "url": "/whitelist",
+  "review": null
+ },
+ {
+  "name": "health",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [
+   246,
+   246,
+   246,
+   246,
+   323,
+   323,
+   323,
+   323
+  ],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/health",
+  "review": null
+ },
+ {
+  "name": "casedetail",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": [
+   232,
+   287,
+   749,
+   287
+  ],
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/judgments/11111111-1111-4111-8111-111111111111",
+  "review": null
+ },
+ {
+  "name": "empty",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/audit",
+  "review": null
+ },
+ {
+  "name": "review",
+  "width": 1280,
+  "theme": "nordic",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist/review",
+  "review": {
+   "layout": "fixed",
+   "cols": [
+    "112px",
+    "128px",
+    "160px",
+    "",
+    "",
+    "64px",
+    "120px",
+    "176px"
+   ],
+   "colPx": [
+    112,
+    128,
+    160,
+    99,
+    99,
+    64,
+    120,
+    176
+   ],
+   "thOneLine": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "times": [
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 00:30",
+     "2026-12-14T16:30:00.000Z",
+     "2026-12-14T16:30:00.000Z"
+    ],
+    [
+     "2026-12-15 01:05",
+     "2026-12-14T17:05:00.000Z",
+     "2026-12-14T17:05:00.000Z"
+    ],
+    [
+     "2026-12-15 09:15",
+     "2026-12-15T01:15:30.000Z",
+     "2026-12-15T01:15:30.000Z"
+    ],
+    [
+     "2026-12-15 10:40",
+     "2026-12-15T02:40:00.000Z",
+     "2026-12-15T02:40:00.000Z"
+    ]
+   ],
+   "bodyHasUtc": false,
+   "tableW": 958,
+   "rowH": [
+    153,
+    153,
+    153
+   ],
+   "buttons": [
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 463,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 463,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 616,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 616,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 769,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 769,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ]
+   ],
+   "ip": [
+    [
+     "203.0.113.10",
+     1,
+     "nowrap"
+    ],
+    [
+     "203.0.113.20",
+     1,
+     "nowrap"
+    ],
+    [
+     "198.51.100.77",
+     1,
+     "nowrap"
+    ]
+   ],
+   "timeLines": [
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 00:30",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 01:05",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 09:15",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 10:40",
+     2,
+     2
+    ]
+   ],
+   "borders": [
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 607.3,
+     "actionsBottom": 607.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 760.3,
+     "actionsBottom": 760.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 913.3,
+     "actionsBottom": 913.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    }
+   ],
+   "confidence": [
+    [
+     "0.55",
+     1
+    ],
+    [
+     "0.72",
+     1
+    ],
+    [
+     "0.91",
+     1
+    ]
+   ],
+   "period": [
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    }
+   ],
+   "scroll": {
+    "wrapClient": 958,
+    "wrapScroll": 958,
+    "hasHScroll": false,
+    "tableW": 958
+   },
+   "l2b": {
+    "headers": [
+     "案件",
+     "成案",
+     "來源",
+     "目的端",
+     "手法與 AI 理由",
+     "信心",
+     "期間",
+     "動作"
+    ],
+    "techIdx": 4,
+    "nextHeader": "信心",
+    "textGapTechToNext": 36,
+    "thPaddingInline": "12px",
+    "thHeights": [
+     69,
+     69,
+     69,
+     69,
+     69,
+     69,
+     69,
+     69
+    ]
+   },
+   "rejectOutline": [
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(251, 248, 242)",
+     "rgb(158, 59, 44)",
+     "rgb(158, 59, 44)",
+     "1px"
+    ]
+   ]
+  },
+  "fabBottom": {
+   "scrolledTo": 183,
+   "maxScroll": 183,
+   "fab": {
+    "left": 1184,
+    "top": 847,
+    "right": 1260,
+    "bottom": 884
+   },
+   "lastButtons": [
+    {
+     "left": 1057,
+     "right": 1111,
+     "top": 586,
+     "bottom": 626
+    },
+    {
+     "left": 1119,
+     "right": 1175,
+     "top": 586,
+     "bottom": 626
+    }
+   ],
+   "overlappingButtons": 0,
+   "gapFabTopToLastButtonBottom": 221,
+   "gapFabLeftToLastRejectRight": 9,
+   "mainPaddingBottom": "80px",
+   "vh": 900
+  }
+ },
+ {
+  "name": "dashboard",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [
+   [
+    232,
+    334,
+    284,
+    273
+   ],
+   [
+    532,
+    334,
+    284,
+    273
+   ],
+   [
+    832,
+    334,
+    284,
+    273
+   ],
+   [
+    1132,
+    334,
+    284,
+    273
+   ]
+  ],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": {
+    "h2": "AI 尚未啟用",
+    "text": "AI 尚未啟用"
+   },
+   "formNarrows": []
+  },
+  "url": "/dashboard",
+  "review": null
+ },
+ {
+  "name": "blacklist",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [
+   66,
+   66,
+   66
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist",
+  "review": null
+ },
+ {
+  "name": "whitelist",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [
+   67,
+   67,
+   67
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": [
+    {
+     "testid": "judgment-settings",
+     "top": 205,
+     "bottom": 831,
+     "marginTop": "0px"
+    },
+    {
+     "testid": "FORM",
+     "top": 847,
+     "bottom": 1152,
+     "marginTop": "16px"
+    }
+   ]
+  },
+  "url": "/whitelist",
+  "review": null
+ },
+ {
+  "name": "health",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [
+   246,
+   246,
+   246,
+   246,
+   246,
+   323,
+   323,
+   323
+  ],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/health",
+  "review": null
+ },
+ {
+  "name": "casedetail",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": [
+   232,
+   287,
+   829,
+   287
+  ],
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/judgments/11111111-1111-4111-8111-111111111111",
+  "review": null
+ },
+ {
+  "name": "empty",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/audit",
+  "review": null
+ },
+ {
+  "name": "review",
+  "width": 1440,
+  "theme": "italian",
+  "mainW": 1232,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1440,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist/review",
+  "review": {
+   "layout": "fixed",
+   "cols": [
+    "112px",
+    "128px",
+    "160px",
+    "",
+    "",
+    "64px",
+    "120px",
+    "176px"
+   ],
+   "colPx": [
+    112,
+    128,
+    160,
+    179,
+    179,
+    64,
+    120,
+    176
+   ],
+   "thOneLine": [
+    43,
+    43,
+    43,
+    43,
+    43,
+    43,
+    43,
+    43
+   ],
+   "times": [
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 00:30",
+     "2026-12-14T16:30:00.000Z",
+     "2026-12-14T16:30:00.000Z"
+    ],
+    [
+     "2026-12-15 01:05",
+     "2026-12-14T17:05:00.000Z",
+     "2026-12-14T17:05:00.000Z"
+    ],
+    [
+     "2026-12-15 09:15",
+     "2026-12-15T01:15:30.000Z",
+     "2026-12-15T01:15:30.000Z"
+    ],
+    [
+     "2026-12-15 10:40",
+     "2026-12-15T02:40:00.000Z",
+     "2026-12-15T02:40:00.000Z"
+    ]
+   ],
+   "bodyHasUtc": false,
+   "tableW": 1118,
+   "rowH": [
+    153,
+    153,
+    153
+   ],
+   "buttons": [
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 437,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 437,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 590,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 590,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1217,
+      "right": 1271,
+      "top": 743,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1279,
+      "right": 1335,
+      "top": 743,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ]
+   ],
+   "ip": [
+    [
+     "203.0.113.10",
+     1,
+     "nowrap"
+    ],
+    [
+     "203.0.113.20",
+     1,
+     "nowrap"
+    ],
+    [
+     "198.51.100.77",
+     1,
+     "nowrap"
+    ]
+   ],
+   "timeLines": [
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 00:30",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 01:05",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 09:15",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 10:40",
+     2,
+     2
+    ]
+   ],
+   "borders": [
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 581.1,
+     "actionsBottom": 581.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 734.1,
+     "actionsBottom": 734.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 887.1,
+     "actionsBottom": 887.1,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    }
+   ],
+   "confidence": [
+    [
+     "0.55",
+     1
+    ],
+    [
+     "0.72",
+     1
+    ],
+    [
+     "0.91",
+     1
+    ]
+   ],
+   "period": [
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    }
+   ],
+   "scroll": {
+    "wrapClient": 1118,
+    "wrapScroll": 1118,
+    "hasHScroll": false,
+    "tableW": 1118
+   },
+   "l2b": {
+    "headers": [
+     "案件",
+     "成案",
+     "來源",
+     "目的端",
+     "手法與 AI 理由",
+     "信心",
+     "期間",
+     "動作"
+    ],
+    "techIdx": 4,
+    "nextHeader": "信心",
+    "textGapTechToNext": 82.6,
+    "thPaddingInline": "12px",
+    "thHeights": [
+     43,
+     43,
+     43,
+     43,
+     43,
+     43,
+     43,
+     43
+    ]
+   },
+   "rejectOutline": [
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ]
+   ]
+  },
+  "fabBottom": {
+   "scrolledTo": 157,
+   "maxScroll": 157,
+   "fab": {
+    "left": 1344,
+    "top": 847,
+    "right": 1420,
+    "bottom": 884
+   },
+   "lastButtons": [
+    {
+     "left": 1217,
+     "right": 1271,
+     "top": 586,
+     "bottom": 626
+    },
+    {
+     "left": 1279,
+     "right": 1335,
+     "top": 586,
+     "bottom": 626
+    }
+   ],
+   "overlappingButtons": 0,
+   "gapFabTopToLastButtonBottom": 221,
+   "gapFabLeftToLastRejectRight": 9,
+   "mainPaddingBottom": "80px",
+   "vh": 900
+  }
+ },
+ {
+  "name": "dashboard",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [
+   [
+    232,
+    334,
+    244,
+    273
+   ],
+   [
+    492,
+    334,
+    244,
+    273
+   ],
+   [
+    752,
+    334,
+    244,
+    273
+   ],
+   [
+    1012,
+    334,
+    244,
+    273
+   ]
+  ],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": {
+    "h2": "AI 尚未啟用",
+    "text": "AI 尚未啟用"
+   },
+   "formNarrows": []
+  },
+  "url": "/dashboard",
+  "review": null
+ },
+ {
+  "name": "blacklist",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [
+   66,
+   66,
+   66
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist",
+  "review": null
+ },
+ {
+  "name": "whitelist",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [
+   67,
+   67,
+   67
+  ],
+  "listStyle": [
+   "none"
+  ],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": [
+    {
+     "testid": "judgment-settings",
+     "top": 205,
+     "bottom": 831,
+     "marginTop": "0px"
+    },
+    {
+     "testid": "FORM",
+     "top": 847,
+     "bottom": 1152,
+     "marginTop": "16px"
+    }
+   ]
+  },
+  "url": "/whitelist",
+  "review": null
+ },
+ {
+  "name": "health",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [
+   246,
+   246,
+   246,
+   246,
+   323,
+   323,
+   323,
+   323
+  ],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/health",
+  "review": null
+ },
+ {
+  "name": "casedetail",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": [
+   232,
+   287,
+   749,
+   287
+  ],
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/judgments/11111111-1111-4111-8111-111111111111",
+  "review": null
+ },
+ {
+  "name": "empty",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/audit",
+  "review": null
+ },
+ {
+  "name": "review",
+  "width": 1280,
+  "theme": "italian",
+  "mainW": 1072,
+  "mainLeft": 208,
+  "firstLeft": 232,
+  "vw": 1280,
+  "cards": [],
+  "health": [],
+  "rows": [],
+  "listStyle": [],
+  "caseRow": null,
+  "l2bPage": {
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "aiCard": null,
+   "formNarrows": []
+  },
+  "url": "/blacklist/review",
+  "review": {
+   "layout": "fixed",
+   "cols": [
+    "112px",
+    "128px",
+    "160px",
+    "",
+    "",
+    "64px",
+    "120px",
+    "176px"
+   ],
+   "colPx": [
+    112,
+    128,
+    160,
+    99,
+    99,
+    64,
+    120,
+    176
+   ],
+   "thOneLine": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "times": [
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 11:29",
+     "2026-12-15T03:29:57.182Z",
+     "2026-12-15T03:29:57.182Z"
+    ],
+    [
+     "2026-12-15 00:30",
+     "2026-12-14T16:30:00.000Z",
+     "2026-12-14T16:30:00.000Z"
+    ],
+    [
+     "2026-12-15 01:05",
+     "2026-12-14T17:05:00.000Z",
+     "2026-12-14T17:05:00.000Z"
+    ],
+    [
+     "2026-12-15 09:15",
+     "2026-12-15T01:15:30.000Z",
+     "2026-12-15T01:15:30.000Z"
+    ],
+    [
+     "2026-12-15 10:40",
+     "2026-12-15T02:40:00.000Z",
+     "2026-12-15T02:40:00.000Z"
+    ]
+   ],
+   "bodyHasUtc": false,
+   "tableW": 958,
+   "rowH": [
+    153,
+    153,
+    153
+   ],
+   "buttons": [
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 463,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 463,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 616,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 616,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ],
+    [
+     {
+      "text": "核准",
+      "left": 1057,
+      "right": 1111,
+      "top": 769,
+      "w": 54,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 112,
+      "gapToCardOuterRight": 145
+     },
+     {
+      "text": "駁回",
+      "left": 1119,
+      "right": 1175,
+      "top": 769,
+      "w": 56,
+      "textLines": 1,
+      "scrollW": 54,
+      "clientW": 54,
+      "gapToCardInnerRight": 48,
+      "gapToCardOuterRight": 81
+     }
+    ]
+   ],
+   "ip": [
+    [
+     "203.0.113.10",
+     1,
+     "nowrap"
+    ],
+    [
+     "203.0.113.20",
+     1,
+     "nowrap"
+    ],
+    [
+     "198.51.100.77",
+     1,
+     "nowrap"
+    ]
+   ],
+   "timeLines": [
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 11:29",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 00:30",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 01:05",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 09:15",
+     2,
+     2
+    ],
+    [
+     "2026-12-15 10:40",
+     2,
+     2
+    ]
+   ],
+   "borders": [
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 607.3,
+     "actionsBottom": 607.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 760.3,
+     "actionsBottom": 760.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    },
+    {
+     "actionsDisplay": "table-cell",
+     "periodBottom": 913.3,
+     "actionsBottom": 913.3,
+     "actionsBorderBottom": "1px solid",
+     "rowActions": true
+    }
+   ],
+   "confidence": [
+    [
+     "0.55",
+     1
+    ],
+    [
+     "0.72",
+     1
+    ],
+    [
+     "0.91",
+     1
+    ]
+   ],
+   "period": [
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    },
+    {
+     "lines": 2,
+     "text": "核准後封鎖 24 小時",
+     "wbr": 1,
+     "nowrap": 1
+    }
+   ],
+   "scroll": {
+    "wrapClient": 958,
+    "wrapScroll": 958,
+    "hasHScroll": false,
+    "tableW": 958
+   },
+   "l2b": {
+    "headers": [
+     "案件",
+     "成案",
+     "來源",
+     "目的端",
+     "手法與 AI 理由",
+     "信心",
+     "期間",
+     "動作"
+    ],
+    "techIdx": 4,
+    "nextHeader": "信心",
+    "textGapTechToNext": 36,
+    "thPaddingInline": "12px",
+    "thHeights": [
+     69,
+     69,
+     69,
+     69,
+     69,
+     69,
+     69,
+     69
+    ]
+   },
+   "rejectOutline": [
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ],
+    [
+     "btn btn-danger-outline",
+     "rgb(255, 255, 255)",
+     "rgb(163, 38, 42)",
+     "rgb(163, 38, 42)",
+     "1px"
+    ]
+   ]
+  },
+  "fabBottom": {
+   "scrolledTo": 183,
+   "maxScroll": 183,
+   "fab": {
+    "left": 1184,
+    "top": 847,
+    "right": 1260,
+    "bottom": 884
+   },
+   "lastButtons": [
+    {
+     "left": 1057,
+     "right": 1111,
+     "top": 586,
+     "bottom": 626
+    },
+    {
+     "left": 1119,
+     "right": 1175,
+     "top": 586,
+     "bottom": 626
+    }
+   ],
+   "overlappingButtons": 0,
+   "gapFabTopToLastButtonBottom": 221,
+   "gapFabLeftToLastRejectRight": 9,
+   "mainPaddingBottom": "80px",
+   "vh": 900
+  }
+ }
+]
