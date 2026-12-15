@@ -181,8 +181,8 @@ describe("② SEED_LOCK 的 lock／TRUNCATE／unlock 必須在同一條連線", 
 describe("牆鐘跳動不得把短耗時判成逾時", () => {
   // 總召 12/15 19:50：case ③ 曾因牆鐘跳 87.2s，把約 2s 量成 90240，誤觸 < 9000。
   // 只假 Date，不假 performance：Date.now 跳 90s，單調鐘幾乎不動。
-  // 目前 monoNow 仍是 Date.now，所以這則會紅。
-  it.fails("Date.now 向前跳 90s、實際幾乎不耗時時，elapsed 仍應小於 9000", () => {
+  // 實作後 it.fails 已改回 it()。
+  it("Date.now 向前跳 90s、實際幾乎不耗時時，elapsed 仍應小於 9000", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const wall = Date.now();
