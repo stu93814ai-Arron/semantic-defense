@@ -491,16 +491,31 @@ label {
 }
 
 /* L2a 設計師審查：動作欄兩顆按鈕同一列、不換行 */
+/* 設計師 cfead66 審查：td 保持 table-cell，列分隔線才會延伸到動作欄 */
 .review-table td.review-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: nowrap;
+  vertical-align: top;
   padding-inline-end: var(--space-4);
 }
 
-.review-table td.review-actions .btn {
+.review-table .row-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+}
+
+.review-table .row-actions .btn {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* 設計師 cfead66 審查：來源欄 IP 不換行 */
+.review-table .ip-nowrap {
+  white-space: nowrap;
+}
+
+/* 設計師 cfead66 審查：待審頁捲到底時底部至少留 80px，避免「詢問 AI」浮動鈕蓋住按鈕 */
+main.review-page {
+  padding-bottom: 80px;
 }
 
 .review-table .mono,

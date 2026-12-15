@@ -53,15 +53,19 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
     expect(css).not.toMatch(/min-width:\s*960px/);
   });
 
-  it("動作欄：td.review-actions 為 flex、gap 用 --space-2、不換行；按鈕不換行且不縮小", () => {
-    const a = rule(".review-table td.review-actions");
+  it("動作欄：td.review-actions 保持 table-cell、vertical-align: top、不是 flex；flex 移到 .row-actions（gap --space-2、不換行）；按鈕不換行且不縮小", () => {
+    const td = rule(".review-table td.review-actions");
+    expect(td).not.toMatch(/display:\s*flex/);
+    expect(td).toMatch(/vertical-align:\s*top/);
+    const a = rule(".review-table .row-actions");
     expect(a).toMatch(/display:\s*flex/);
     expect(a).toMatch(/gap:\s*var\(--space-2\)/);
     expect(a).toMatch(/flex-wrap:\s*nowrap/);
-    const b = rule(".review-table td.review-actions .btn");
+    const b = rule(".review-table .row-actions .btn");
     expect(b).toMatch(/white-space:\s*nowrap/);
     expect(b).toMatch(/flex-shrink:\s*0/);
   });
+
 
   it("沒有新增寫死的顏色或圓角", () => {
     for (const sel of [".review-table", ".review-table th", ".review-table td"]) {
@@ -76,5 +80,21 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
 
   it("動作欄 td 右側內距 padding-inline-end: var(--space-4)（設計師裁示 a）", () => {
     expect(rule(".review-table td.review-actions")).toMatch(/padding-inline-end:\s*var\(--space-4\)/);
+  });
+
+  it("IP 不換行：.review-table .ip-nowrap 為 white-space: nowrap", () => {
+    expect(rule(".review-table .ip-nowrap")).toMatch(/white-space:\s*nowrap/);
+  });
+
+  it("待審頁捲到底時底部至少留 80px：main.review-page 的 padding-bottom ≥ 80px", () => {
+    const m = rule("main.review-page").match(/padding-bottom:\s*(\d+)px/);
+    expect(m).not.toBeNull();
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(80);
+  });
+
+  it("新增的 .ip-nowrap、.row-actions、main.review-page 沒有寫死顏色或圓角", () => {
+    for (const sel of [".review-table .ip-nowrap", ".review-table .row-actions", ".review-table .row-actions .btn", "main.review-page"]) {
+      expect(rule(sel)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|border-radius:\s*\d/);
+    }
   });
 });
