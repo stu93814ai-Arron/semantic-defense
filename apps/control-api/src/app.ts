@@ -19,6 +19,7 @@ import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
 import { registerBlacklistRoutes } from "./blacklist.js";
 import { registerPendingRoutes } from "./pending.js";
+import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
 import { badJsonError, installErrorHandler, safeErr, withSafeReqLog } from "./errors.js";
 import { type TickOpts } from "./judge.js";
@@ -390,6 +391,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerWhitelistRoutes(app, db, now);
     registerBlacklistRoutes(app, db, now);
     registerPendingRoutes(app, db, now, guard);
+    registerCaseAdviceRoutes(app, db);
     app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not Found" }));
     await readyOrListen(app, opts);
     return app;
