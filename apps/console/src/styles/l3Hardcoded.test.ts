@@ -1,31 +1,8 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parseCssRules, readStyle, type CssRule } from "../test-support/cssRules";
 
-const dir = dirname(fileURLToPath(import.meta.url));
 
-type Rule = { selectors: string[]; body: string };
-
-function parseRules(src: string): Rule[] {
-  const text = src.replace(/\/\*[\s\S]*?\*\//g, "");
-  const out: Rule[] = [];
-  const stack: string[] = [];
-  let buf = "";
-  for (const ch of text) {
-    if (ch === "{") {
-      stack.push(buf.trim().replace(/\s+/g, " "));
-      buf = "";
-    } else if (ch === "}") {
-      const top = stack.pop() ?? "";
-      if (top && !top.startsWith("@")) out.push({ selectors: top.split(",").map((s) => s.trim()), body: buf });
-      buf = "";
-    } else {
-      buf += ch;
-    }
-  }
-  return out;
-}
+type Rule = CssRule;
 
 const NAMED =
   "aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen";
@@ -60,7 +37,7 @@ const PRE_L1_HARDCODED: Record<string, string[]> = {
 
 describe("L3 範圍 3：寫死值掃描擴充", () => {
   it("整份 base.css：除了 L2b 白名單，沒有寫死顏色（含具名顏色、oklch()／lab() 等）或圓角", () => {
-    const rules = parseRules(readFileSync(join(dir, "base.css"), "utf8"));
+    const rules = parseCssRules(readStyle("base.css"));
     expect(hardcodedIn(rules)).toEqual(PRE_L1_HARDCODED);
   });
 
@@ -87,7 +64,7 @@ describe("L3 範圍 3：寫死值掃描擴充", () => {
   );
 
   it("F5-3a R5：.btn-neutral-outline、.btn-neutral-outline:disabled、.case-chat__msg--user 存在，且沒有寫死顏色或圓角", () => {
-    const rules = parseRules(readFileSync(join(dir, "base.css"), "utf8"));
+    const rules = parseCssRules(readStyle("base.css"));
     for (const sel of [".btn-neutral-outline", ".btn-neutral-outline:disabled", ".case-chat__msg--user"]) {
       const hits = rules.filter((r) => r.selectors.includes(sel));
       expect(hits.length, sel).toBeGreaterThan(0);

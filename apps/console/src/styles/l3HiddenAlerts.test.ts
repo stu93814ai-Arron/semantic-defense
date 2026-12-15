@@ -1,33 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const srcDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+import { parseCssRules, stylesDir, type CssRule } from "../test-support/cssRules";
 
-type Rule = { selectors: string[]; body: string; where: string };
+const srcDir = join(stylesDir, "..");
 
-function parseRules(src: string, where: string): Rule[] {
-  const text = src.replace(/\/\*[\s\S]*?\*\//g, "");
-  const out: Rule[] = [];
-  const stack: string[] = [];
-  let buf = "";
-  for (const ch of text) {
-    if (ch === "{") {
-      stack.push(buf.trim());
-      buf = "";
-    } else if (ch === "}") {
-      const top = stack.pop() ?? "";
-      if (top && !top.startsWith("@")) {
-        out.push({ selectors: top.split(",").map((s) => s.trim().replace(/\s+/g, " ")), body: buf, where });
-      }
-      buf = "";
-    } else {
-      buf += ch;
-    }
-  }
-  return out;
-}
+type Rule = CssRule;
 
 /** 選擇器最後一段指向 alert／status／錯誤，或以 testid、段落選到待審頁的已到期提示。 */
 function targetsAlert(selector: string): boolean {
@@ -144,7 +123,7 @@ function inlineTargetsAlert(tag: string, attrs: string): boolean {
 describe("L3 資安 L2b L1：alert 掃描器假陰性 e1–e10", () => {
   it("所有 styles/*.css 中指向 alert／錯誤／已到期提示的規則沒有隱藏寫法", () => {
     const offenders = readAll(join(srcDir, "styles"), [".css"])
-      .flatMap((f) => parseRules(f.text, f.path))
+      .flatMap((f) => parseCssRules(f.text, f.path))
       .filter((r) => r.selectors.some(targetsAlert))
       .map((r) => ({ r, why: hidingReason(r.body) }))
       .filter((x) => x.why !== null)
