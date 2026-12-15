@@ -474,6 +474,8 @@ label {
 .review-table th {
   color: var(--color-text-muted);
   font-weight: 600;
+  /* L2b 設計師小項：1280 寬「手法與 AI 理由」與「信心」表頭之間拉開距離 */
+  padding-inline: var(--space-3);
   /* L2a-3：表頭單行 */
   white-space: nowrap;
 }
@@ -989,6 +991,11 @@ main.login-page {
 
 .form-narrow {
   max-width: 720px;
+}
+
+/* L2b R3：白名單判定設定卡與新增表單卡之間留間距 */
+.form-narrow + .form-narrow {
+  margin-top: var(--space-4);
 }
 
 /* L1-6：白名單每筆內的「理由＋更新＋刪除」表單排成一列（標籤與輸入框並排，錯誤訊息獨占一行） */
