@@ -458,6 +458,7 @@ label {
 .review-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
 .review-table th,
@@ -472,6 +473,24 @@ label {
 .review-table th {
   color: var(--color-text-muted);
   font-weight: 600;
+  /* L2a-3：表頭單行 */
+  white-space: nowrap;
+}
+
+/* L2a-3：儲存格可在任意處斷行，避免 UUID、時間被擠成一字一行 */
+.review-table td {
+  overflow-wrap: anywhere;
+}
+
+/* L2a-3：低於 1100px 外層橫向捲動，表格至少 960px */
+@media (max-width: 1099px) {
+  .review-table-wrap {
+    overflow-x: auto;
+  }
+
+  .review-table {
+    min-width: 960px;
+  }
 }
 
 .review-table .mono,
