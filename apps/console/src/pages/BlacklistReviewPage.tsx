@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import { isPendingExpired } from "../review/demoStore";
-import { formatPendingHits } from "../review/pendingHits";
 import { reviewSource } from "../review/reviewSource";
 import type { PendingCandidate } from "../review/types";
 import { DemoDataMarker } from "../review/DemoDataMarker";
@@ -20,17 +19,32 @@ function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: 
   return `案件 ${caseId}：${text}`;
 }
 
-const CREATED_FMT = new Intl.DateTimeFormat("zh-TW", {
+const TAIPEI_FMT = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
+  hourCycle: "h23",
 });
 
-function formatCreatedAt(iso: string): string {
+/** L2a-5：台北時間 YYYY-MM-DD HH:mm；無法解析時原樣回傳。 */
+function formatTaipei(iso: string): string {
   const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? CREATED_FMT.format(ms) : iso;
+  if (!Number.isFinite(ms)) return iso;
+  const p: Record<string, string> = {};
+  for (const part of TAIPEI_FMT.formatToParts(ms)) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+/** L2a-5：顯示台北時間，dateTime 與 title 保留原始 UTC ISO。 */
+function TaipeiTime({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} title={iso}>
+      {formatTaipei(iso)}
+    </time>
+  );
 }
 
 function PendingRow(props: {
@@ -45,10 +59,12 @@ function PendingRow(props: {
   return (
     <tr>
       <td className="mono">{item.case_id}</td>
-      <td className="mono">{formatCreatedAt(item.created_at)}</td>
+      <td className="mono"><TaipeiTime iso={item.created_at} /></td>
       <td>
         <span className="mono">{item.ip}</span>
-        <p data-testid={`hits-${item.case_id}`}>{formatPendingHits(item)}</p>
+        <p data-testid={`hits-${item.case_id}`}>
+          命中 {item.hit_count} 次；最後 <TaipeiTime iso={item.last_hit_at} />
+        </p>
       </td>
       <td>尚未接線</td>
       <td data-testid={`ai-reason-${item.case_id}`}>AI 尚未啟用</td>
