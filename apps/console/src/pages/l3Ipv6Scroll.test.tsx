@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../auth", async () => (await import("../fixtures/reviewPageMocks")).authMock());
+vi.mock("../auth", async () => (await import("../../test/helpers/reviewPageMocks")).authMock());
 
-vi.mock("../review/reviewSource", async () => (await import("../fixtures/reviewPageMocks")).reviewSourceMock());
+vi.mock("../review/reviewSource", async () => (await import("../../test/helpers/reviewPageMocks")).reviewSourceMock());
 
-import { markReachable, pendingItem, renderPending, resetReviewMocks } from "../fixtures/pendingFixture";
+import { markReachable, pendingItem, renderPending, resetReviewMocks } from "../../test/helpers/pendingFixture";
 
 const base = pendingItem();
 

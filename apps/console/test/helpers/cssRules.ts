@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "styles");
+export const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "styles");
 
 export type CssRule = { selectors: string[]; body: string; where: string };
 

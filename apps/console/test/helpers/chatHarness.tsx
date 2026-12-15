@@ -1,10 +1,10 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import { responseFixture } from "../judgments/caseAdvice.fixture";
-import { parseCaseAdvice, type CaseAdvice } from "../judgments/caseAdvice";
-import { AiCaseChat } from "../judgments/AiCaseChat";
-import type { ChatAuditOutcome, RecordChatAudit } from "../judgments/chatAudit";
-import { chatStoreKey, createChatStore, type ChatStore, type StoredMsg } from "../judgments/chatStore";
+import { responseFixture } from "../../src/judgments/caseAdvice.fixture";
+import { parseCaseAdvice, type CaseAdvice } from "../../src/judgments/caseAdvice";
+import { AiCaseChat } from "../../src/judgments/AiCaseChat";
+import type { ChatAuditOutcome, RecordChatAudit } from "../../src/judgments/chatAudit";
+import { chatStoreKey, createChatStore, type ChatStore, type StoredMsg } from "../../src/judgments/chatStore";
 
 /** L3：聊天面板測試共用工具（只給 L3 新增的測試使用）。 */
 export const adviceFixture = (): CaseAdvice => parseCaseAdvice(responseFixture()) as CaseAdvice;

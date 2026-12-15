@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCssRules, readStyle } from "../fixtures/cssRules";
+import { parseCssRules, readStyle } from "../../test/helpers/cssRules";
 
 const rules = () => parseCssRules(readStyle("base.css"), "base.css");
 

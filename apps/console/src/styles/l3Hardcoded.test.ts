@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCssRules, readStyle, type CssRule } from "../fixtures/cssRules";
+import { parseCssRules, readStyle, type CssRule } from "../../test/helpers/cssRules";
 
 
 type Rule = CssRule;
