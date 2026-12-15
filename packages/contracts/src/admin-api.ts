@@ -23,6 +23,7 @@ export const ADMIN_API_PATHS = Object.freeze({
   whitelistEntry: "/api/whitelist/:entryId",
   caseAdvice: "/api/cases/:caseId/advice",
   chatAudit: "/api/chat/audit",
+  adminUsers: "/api/admin/users",
 } as const);
 
 /**
@@ -146,3 +147,16 @@ export const ChatAuditResponseSchema = z.strictObject({
   replay: z.boolean(),
 });
 export type ChatAuditResponse = z.infer<typeof ChatAuditResponseSchema>;
+
+/**
+ * 人員清單（GET adminUsers）。只含 id、username、role。
+ * strict：password_hash 或其他多餘欄位整份拒絕。僅 platform_admin 可讀（總召 2026-12-14 Q4）。
+ */
+export const AdminUserSchema = z.strictObject({
+  id: z.number().int().positive(),
+  username: z.string(),
+  role: z.enum(["operator", "app_owner", "platform_admin"]),
+});
+export type AdminUser = z.infer<typeof AdminUserSchema>;
+export const AdminUserListSchema = z.strictObject({ items: z.array(AdminUserSchema) });
+export type AdminUserList = z.infer<typeof AdminUserListSchema>;

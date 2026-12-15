@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  ADMIN_API_PATHS, AllowlistCreateSchema, AllowlistListSchema, AllowlistUpdateSchema, AutoListSettingSchema,
-  BlocklistListSchema, DEFAULT_THRESHOLDS, PendingCandidateListSchema, PendingCandidateSchema, THRESHOLD_BOUNDS,
-  ThresholdsSchema, ThresholdsShapeSchema, thresholdsViolation,
+  ADMIN_API_PATHS, AdminUserListSchema, AdminUserSchema, AllowlistCreateSchema, AllowlistListSchema, AllowlistUpdateSchema,
+  AutoListSettingSchema, BlocklistListSchema, DEFAULT_THRESHOLDS, PendingCandidateListSchema, PendingCandidateSchema,
+  THRESHOLD_BOUNDS, ThresholdsSchema, ThresholdsShapeSchema, thresholdsViolation,
 } from "../src/admin-api.js";
 import * as main from "../src/index.js";
 
@@ -24,6 +24,7 @@ describe("管理面 HTTP 契約：路徑常數", () => {
       whitelistEntry: "/api/whitelist/:entryId",
       caseAdvice: "/api/cases/:caseId/advice",
       chatAudit: "/api/chat/audit",
+      adminUsers: "/api/admin/users",
     });
     expect(Object.isFrozen(ADMIN_API_PATHS)).toBe(true);
   });
@@ -164,5 +165,38 @@ describe("黑名單已上榜列表與白名單 CRUD 本文", () => {
     const A = { entry_id: ENTRY.entry_id, cidr: "10.0.0.0/8", reason: "r", created_by: "admin1", created_at: T, expires_at: null };
     expect(ok(AllowlistListSchema, { items: [A] })).toBe(true);
     expect(ok(AllowlistListSchema, { items: [{ ...A, x: 1 }] })).toBe(false);
+  });
+});
+
+describe("人員清單（GET /api/admin/users）", () => {
+  const user = { id: 1, username: "operator1", role: "operator" as const };
+  const good = {
+    items: [
+      user,
+      { id: 2, username: "owner1", role: "app_owner" as const },
+      { id: 3, username: "owner2", role: "app_owner" as const },
+      { id: 4, username: "admin1", role: "platform_admin" as const },
+    ],
+  };
+
+  it("合法清單通過，主入口轉出同一個 schema", () => {
+    expect(AdminUserListSchema.parse(good)).toEqual(good);
+    expect(AdminUserListSchema.parse({ items: [] })).toEqual({ items: [] });
+    expect(main.AdminUserListSchema).toBe(AdminUserListSchema);
+    expect(main.AdminUserSchema).toBe(AdminUserSchema);
+  });
+
+  it("含 password_hash 的項目整份拒絕", () => {
+    expect(ok(AdminUserSchema, { ...user, password_hash: "h" })).toBe(false);
+    expect(ok(AdminUserListSchema, { items: [{ ...user, password_hash: "h" }] })).toBe(false);
+    expect(ok(AdminUserListSchema, { items: [user], password_hash: "h" })).toBe(false);
+  });
+
+  it("壞 role 與非正整數 id 拒絕", () => {
+    expect(ok(AdminUserSchema, { ...user, role: "admin" })).toBe(false);
+    expect(ok(AdminUserSchema, { ...user, role: "" })).toBe(false);
+    for (const id of [0, -1, 1.5, Number.NaN, "1"]) {
+      expect(ok(AdminUserSchema, { ...user, id }), String(id)).toBe(false);
+    }
   });
 });
