@@ -26,8 +26,9 @@ function clip(text: string): string {
   return chars.length > CHAT_INPUT_MAX ? chars.slice(0, CHAT_INPUT_MAX).join("") : text;
 }
 
-function sameScope(a: { store: ChatStore; caseId: string | null; conv: string }, b: typeof a): boolean {
-  return a.store === b.store && a.caseId === b.caseId && a.conv === b.conv;
+/** F5-3a N1（領航 R2）：比正規化後的使用者鍵與案件，不比 store 物件。 */
+function sameScope(a: { store: ChatStore; caseId: string | null }, b: typeof a): boolean {
+  return a.store.userKey === b.store.userKey && a.caseId === b.caseId;
 }
 
 function warnFor(r: LoadResult | SaveResult): string | null {
@@ -45,7 +46,19 @@ export function applyAuditResult(msgs: StoredMsg[], id: string, ok: boolean, ai:
   const marked = msgs.map((m) => (m.id === id ? { ...m, audited: ok } : m));
   if (!ok) return marked;
   const i = marked.findIndex((m) => m.id === id);
+  if (marked[i + 1]?.who === "ai") return marked; // 已有回覆就不重複插入
   return [...marked.slice(0, i + 1), ai, ...marked.slice(i + 1)];
+}
+
+/** 以 id 合併：store 裡找不到該則時，依原順序把它（與緊接的回覆）補回，其他訊息一律保留。 */
+export function mergeAuditResult(stored: StoredMsg[], base: StoredMsg[], id: string, ok: boolean, ai: StoredMsg): StoredMsg[] {
+  if (stored.some((m) => m.id === id)) return applyAuditResult(stored, id, ok, ai);
+  const i = base.findIndex((m) => m.id === id);
+  const own = applyAuditResult(base.slice(i, i + 1), id, ok, ai);
+  const before = new Set(base.slice(0, i).map((m) => m.id));
+  const at = stored.findIndex((m) => !before.has(m.id) && !own.some((o) => o.id === m.id));
+  const pos = at < 0 ? stored.length : at;
+  return [...stored.slice(0, pos), ...own, ...stored.slice(pos)];
 }
 
 type ChatAction = "chat.opened" | "chat.message_sent";
@@ -72,21 +85,12 @@ async function auditSend(
 ): Promise<Stay> {
   remember();
   const opened = await postAudit(chain.record, cid, sent.conv, "chat.opened", sent.open);
+  // F5-1 M1：換了案件或身分就不再送 message_sent；已卸載也一樣，晚到的 opened 不接著送。
   if (!stillHere()) return { stay: false };
   if (!isOk(opened)) return { stay: true, outcome: opened };
   const recorded = await postAudit(chain.record, cid, sent.conv, "chat.message_sent", messageRequestId);
-  if (!stillHere()) return { stay: false };
+  // message_sent 已送出：即使之後卸載或換案，結果仍寫回原 store（N1）。
   return { stay: true, outcome: recorded };
-}
-
-/** opened＋message_sent 整串共用一個 10 秒期限（總召 12/14 13:32）；結束時清掉計時器。 */
-async function sendInChain(audit: RecordChatAudit, ...args: Parameters<typeof auditSend> extends [ChatAuditChain, ...infer R] ? R : never) {
-  const chain = withChatAuditDeadline(audit);
-  try {
-    return await auditSend(chain, ...args);
-  } finally {
-    chain.dispose();
-  }
 }
 
 function conversationIds(r: LoadResult): { conv: string; open: string } {
@@ -112,8 +116,17 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const lock: Lock = { ref: sendingRef, set: setSending };
+  const cancelled = useRef(false);
   const conv = useRef("");
   const scope = useCurrentScope({ store, caseId, conv });
+
+  useEffect(() => {
+    cancelled.current = false;
+    return () => {
+      cancelled.current = true; // 卸載時設 cancelled
+    };
+  }, []);
 
   useEffect(() => {
     if (!caseId) return;
@@ -126,53 +139,42 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     setError(null);
   }, [caseId, store]);
 
-  function persist(target: ChatStore, cid: string, conversationId: string, next: StoredMsg[], openRequestId: string) {
-    const r = target.save({ caseId: cid, conversationId, messages: next, ...(openRequestId ? { openRequestId } : {}) });
-    if (!r.ok && sameScope(scope.current, { store: target, caseId: cid, conv: conversationId })) setWarn(warnFor(r));
-  }
-
-  async function settle(base: StoredMsg[], msg: StoredMsg, reply: string) {
-    const cid = caseId as string;
-    const sent = { store, caseId: cid, conv: conv.current, open: scope.current.open };
-    const still = () => sameScope(scope.current, sent);
-    const r = await sendInChain(audit, cid, sent, msg.auditRequestId as string, still, () => persist(sent.store, cid, sent.conv, base, sent.open));
-    if (!r.stay) return;
-    setError(failMessage(r.outcome));
-    const next = applyAuditResult(base, msg.id, isOk(r.outcome), stamp("ai", reply));
-    setMsgs(next);
-    persist(sent.store, cid, sent.conv, next, sent.open);
-  }
-
-  async function locked(run: (reply: string) => Promise<void>) {
-    const reply = aiChatReply({ caseId, advice });
-    if (reply === null || !caseId || sendingRef.current) return;
-    sendingRef.current = true;
-    setSending(true);
+  async function settle(sent: Sent, msg: StoredMsg, reply: string) {
+    const chain = withChatAuditDeadline(audit);
     try {
-      await run(reply);
+      const still = () => !cancelled.current && sameScope(scope.current, sent);
+      const r = await auditSend(chain, sent.caseId, sent, msg.auditRequestId as string, still, () =>
+        persist(scope, setWarn, sent.store, sent.caseId, sent.conv, sent.base, sent.open),
+      );
+      if (r.stay) finish({ scope, cancelled, setWarn, setError, setMsgs }, sent, msg, reply, r.outcome);
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      chain.dispose();
     }
+  }
+
+  function snapshot(base: StoredMsg[]): Sent {
+    return { store, caseId: caseId as string, conv: conv.current, open: scope.current.open, base };
   }
 
   async function submit() {
     const question = clip(draft.trim());
     if (!question) return;
-    await locked(async (reply) => {
+    await locked(lock, caseId, advice, async (reply) => {
       const user = { ...stamp("user", question), auditRequestId: crypto.randomUUID() };
       const withUser = [...msgs, user];
       setMsgs(withUser);
       setDraft("");
-      persist(store, caseId as string, conv.current, withUser, scope.current.open); // 本機保存不等稽核
-      await settle(withUser, user, reply);
+      const sent = snapshot(withUser); // 送出前記下 store（含 userKey）、caseId 與該則
+      persist(scope, setWarn, store, sent.caseId, sent.conv, withUser, sent.open); // 本機保存不等稽核
+      await settle(sent, user, reply);
     });
   }
 
   async function resend(id: string) {
+    if (sendingRef.current) return;
     const msg = msgs.find((m) => m.id === id);
     if (!msg || !canResend(msg)) return;
-    await locked((reply) => settle(msgs, msg, reply));
+    await locked(lock, caseId, advice, (reply) => settle(snapshot(msgs), msg, reply));
   }
 
   const shown = useMemo(() => {
@@ -183,6 +185,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   return { draft, setDraft, msgs: shown, warn, error, sending, submit, resend };
 }
 
+type Sent = { store: ChatStore; caseId: string; conv: string; open: string; base: StoredMsg[] };
 type Scope = { store: ChatStore; caseId: string | null; conv: string; open: string };
 
 /** 記錄畫面目前的 store／caseId／conversationId；在 commit 後、任何稽核回應前更新（useLayoutEffect）。open 由載入效果寫入，這裡保留。 */
@@ -192,4 +195,45 @@ function useCurrentScope({ store, caseId, conv }: { store: ChatStore; caseId: st
     scope.current = { ...scope.current, store, caseId, conv: conv.current };
   });
   return scope;
+}
+
+type ScopeRef = { current: Scope };
+type Env = {
+  scope: ScopeRef;
+  cancelled: { current: boolean };
+  setWarn: (w: string | null) => void;
+  setError: (e: string | null) => void;
+  setMsgs: (m: StoredMsg[]) => void;
+};
+
+function persist(scope: ScopeRef, warn: (w: string | null) => void, target: ChatStore, cid: string, conversationId: string, next: StoredMsg[], openRequestId: string) {
+  const r = target.save({ caseId: cid, conversationId, messages: next, ...(openRequestId ? { openRequestId } : {}) });
+  if (!r.ok && sameScope(scope.current, { store: target, caseId: cid })) warn(warnFor(r));
+}
+
+/** 回應回來：先重讀 store，以訊息 id 合併；只有仍掛載且 caseId、userKey 都相同才更新畫面。換身分時寫回原使用者的鍵。 */
+function finish(env: Env, sent: Sent, msg: StoredMsg, reply: string, outcome: ChatAuditOutcome | undefined) {
+  const ok = isOk(outcome);
+  const loaded = sent.store.load(sent.caseId);
+  const current = loaded.ok && loaded.conversation ? loaded.conversation.messages : sent.base;
+  const next = mergeAuditResult(current, sent.base, msg.id, ok, stamp("ai", reply));
+  persist(env.scope, env.setWarn, sent.store, sent.caseId, sent.conv, next, sent.open);
+  if (env.cancelled.current || !sameScope(env.scope.current, sent)) return;
+  env.setError(failMessage(outcome));
+  env.setMsgs(next);
+}
+
+type Lock = { ref: { current: boolean }; set: (v: boolean) => void };
+
+  async function locked(lock: Lock, caseId: string | null, advice: CaseAdvice | null, run: (reply: string) => Promise<void>) {
+  const reply = aiChatReply({ caseId, advice });
+  if (reply === null || !caseId || lock.ref.current) return;
+  lock.ref.current = true;
+  lock.set(true);
+  try {
+    await run(reply);
+  } finally {
+    lock.ref.current = false;
+    lock.set(false);
+  }
 }
