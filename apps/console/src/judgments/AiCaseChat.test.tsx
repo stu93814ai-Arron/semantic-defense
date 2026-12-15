@@ -545,3 +545,88 @@ describe("AiCaseChat F5-2：重送失敗、新提問、竄改、409 與共用鎖
     await screen.findByTestId("chat-msg-ai");
   });
 });
+
+const CONFLICT_TEXT = "稽核請求衝突，這則尚未記為已送出";
+type AuditInput = Parameters<RecordChatAudit>[0];
+type ScriptRow = { action: string; clientRequestId: string; conversationId: string; caseId?: string };
+type ScriptStats = { openedReplays: number; lastFailure: string };
+
+function conflictOutcome() {
+  return { ok: false as const, status: 409, message: CONFLICT_TEXT };
+}
+
+function sameAudit(prior: ScriptRow, input: AuditInput): boolean {
+  return prior.action === input.action && prior.conversationId === input.conversationId && prior.caseId === input.caseId;
+}
+
+/** chat-audit.ts allowed：沒開不能 message_sent；已開不能再寫第二筆 opened。replay 在這之前。 */
+function phaseAllows(rows: ScriptRow[], input: AuditInput): boolean {
+  const opened = rows.some((row) => row.conversationId === input.conversationId && row.action === "chat.opened");
+  if (input.action === "chat.opened") return !opened;
+  return input.action === "chat.message_sent" && opened;
+}
+
+function replayOutcome(prior: ScriptRow, input: AuditInput, stats: ScriptStats) {
+  if (!sameAudit(prior, input)) {
+    stats.lastFailure = `409 ${CONFLICT_TEXT}`;
+    return conflictOutcome();
+  }
+  if (input.action === "chat.opened") stats.openedReplays += 1;
+  return { ok: true as const, replay: true };
+}
+
+/** 模擬 decide：同 clientRequestId 先 replay／mismatch，之後才看階段。未開的 message_sent 回 409。 */
+function scriptedAudit() {
+  const rows: ScriptRow[] = [];
+  const calls: AuditInput[] = [];
+  const stats: ScriptStats = { openedReplays: 0, lastFailure: "" };
+  const record: RecordChatAudit = async (input) => {
+    calls.push(input);
+    const prior = rows.find((row) => row.clientRequestId === input.clientRequestId);
+    if (prior) return replayOutcome(prior, input, stats);
+    if (!phaseAllows(rows, input)) {
+      stats.lastFailure = `409 ${CONFLICT_TEXT}`;
+      return conflictOutcome();
+    }
+    rows.push({
+      action: input.action,
+      clientRequestId: input.clientRequestId,
+      conversationId: input.conversationId,
+      ...(input.caseId ? { caseId: input.caseId } : {}),
+    });
+    return { ok: true, replay: false };
+  };
+  return { record, rows, calls, stats };
+}
+
+describe("AiCaseChat W1a：未開先送 message_sent 會 409，開過才有回覆（總召 12/14 13:31／13:35）", () => {
+  // base 上只送 message_sent，模擬狀態機回 409，所以沒有 AI 回覆。實作後 it.fails 改回 it()。
+  it.fails("新對話送出第一則後出現 AI 回覆；同一 openRequestId 的後續 opened 為 replay，三次送出只記一筆 opened", async () => {
+    const machine = scriptedAudit();
+    show(UUID_CASE, advice(), { audit: machine.record });
+    ask("first-open-question");
+    await waitFor(() => {
+      expect(screen.queryByTestId("chat-msg-ai") ?? screen.queryByRole("alert")).toBeTruthy();
+    });
+    expect(screen.queryByRole("alert")?.textContent ?? "", machine.stats.lastFailure || "應出現 AI 回覆").not.toMatch(/衝突/);
+    expect(screen.getByTestId("chat-msg-ai")).toBeTruthy();
+    ask("second-open-question");
+    await waitFor(() => expect(screen.getAllByTestId("chat-msg-ai")).toHaveLength(2));
+    ask("third-open-question");
+    await waitFor(() => expect(screen.getAllByTestId("chat-msg-ai")).toHaveLength(3));
+    expect(machine.calls.map((input) => input.action)).toEqual([
+      "chat.opened", "chat.message_sent", "chat.opened", "chat.message_sent", "chat.opened", "chat.message_sent",
+    ]);
+    const openIds = machine.calls.filter((input) => input.action === "chat.opened").map((input) => input.clientRequestId);
+    const sentIds = machine.calls.filter((input) => input.action === "chat.message_sent").map((input) => input.clientRequestId);
+    expect(new Set(openIds).size).toBe(1);
+    expect(new Set(sentIds).size).toBe(3);
+    expect(sentIds.every((id) => id !== openIds[0])).toBe(true);
+    expect(machine.stats.openedReplays).toBe(2);
+    expect(machine.rows.filter((row) => row.action === "chat.opened")).toHaveLength(1);
+    expect(machine.rows.filter((row) => row.action === "chat.message_sent")).toHaveLength(3);
+    expect(JSON.stringify(machine.calls)).not.toContain("first-open-question");
+    expect(JSON.stringify(machine.calls)).not.toContain("second-open-question");
+    expect(JSON.stringify(machine.calls)).not.toContain("third-open-question");
+  });
+});
