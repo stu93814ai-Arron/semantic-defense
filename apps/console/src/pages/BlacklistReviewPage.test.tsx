@@ -100,7 +100,7 @@ describe("BlacklistReviewPage 待審列", () => {
     expect(row).toContain(CASE);
     expect(row).toContain("203.0.113.18");
     expect(row).toContain("0.87");
-    expect(row).toContain("14:51:02");
+    expect(row).toContain("2026-11-16 14:51");
     expect(screen.getByTestId(`hits-${CASE}`).textContent).toMatch(/命中 3 次/);
     expect(screen.getAllByText("AI 尚未啟用").length).toBeGreaterThan(0);
     expect(screen.getAllByText("尚未接線").length).toBeGreaterThan(0);
