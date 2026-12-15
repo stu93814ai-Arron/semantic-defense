@@ -203,6 +203,20 @@ describe("AiCaseChat F4：本機保存、稽核先於回覆、失敗不假裝已
     expect(screen.getByRole("button", { name: "送出" })).toHaveProperty("disabled", false);
   });
 
+  it("同一刻連按兩次送出（重繪前）只送一筆 chat.opened 與一筆 chat.message_sent", async () => {
+    // 總召 12/15 14:36 R2：sendingRef 在同一次 act 擋下第二次，不等按鈕 disabled 重繪。
+    const audit = okAudit();
+    show("case-fixture-1", advice(), { audit });
+    fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: "same-tick-fixture" } });
+    const form = screen.getByRole("button", { name: "送出" }).closest("form") as HTMLFormElement;
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    await screen.findByTestId("chat-msg-ai");
+    expect(audit.mock.calls.map((c) => c[0].action)).toEqual(["chat.opened", "chat.message_sent"]);
+  });
+
 });
 
 describe("AiCaseChat F4：重新載入與隔離（總召 12/8 00:10 裁示）", () => {
