@@ -73,7 +73,7 @@ function PendingRow(props: {
       <td className="mono">{item.case_id}</td>
       <td className="mono"><TaipeiTime iso={item.created_at} /></td>
       <td>
-        <span className="mono ip-nowrap">{item.ip}</span>
+        <span className="mono ip-nowrap" tabIndex={0}>{item.ip}</span>
         <p data-testid={`hits-${item.case_id}`}>
           命中 {item.hit_count} 次；最後 <TaipeiTime iso={item.last_hit_at} />
         </p>

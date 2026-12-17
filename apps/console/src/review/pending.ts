@@ -133,5 +133,7 @@ export function isPendingExpired(
   now: string,
   ttlHours = 24,
 ): boolean {
+  // L3 資安 L4（領航員 12/15 23:34）：created_at 無法解析時不丟 RangeError，保守視為已到期，停用核准。
+  if (!Number.isFinite(Date.parse(candidate.created_at))) return true;
   return Date.parse(hoursLater(candidate.created_at, ttlHours)) <= Date.parse(now);
 }

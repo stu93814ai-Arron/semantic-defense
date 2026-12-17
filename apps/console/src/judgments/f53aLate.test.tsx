@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, waitFor, fireEvent, render, screen } from "@testing-library/react";
 import { responseFixture } from "./caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
 import { AiCaseChat } from "./AiCaseChat";
@@ -40,9 +40,20 @@ function ask(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "送出" }));
 }
 const texts = () => screen.queryAllByTestId(/^chat-msg-/).map((b) => b.textContent ?? "");
+/**
+ * F5-3a R7／領航 N1：等到一個排在目前所有微任務之後的 macrotask（setTimeout 0）執行。
+ * 先前 waitFor 等的是 document.body.isConnected，一開始就成立，等於沒等。
+ * 這裡的條件一開始是 false，waitFor 必須等到計時器回呼跑過才會通過，
+ * 因此先前排入的 promise 回呼與 React 更新都已處理完。本檔使用真實計時器。
+ */
 async function settleAll() {
-  await act(async () => {});
-  await act(async () => {});
+  let macrotaskRan = false;
+  setTimeout(() => {
+    macrotaskRan = true;
+  }, 0);
+  await waitFor(() => {
+    expect(macrotaskRan).toBe(true);
+  });
 }
 
 beforeEach(() => {
