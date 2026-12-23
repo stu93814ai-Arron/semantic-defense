@@ -178,6 +178,17 @@ describe("② SEED_LOCK 的 lock／TRUNCATE／unlock 必須在同一條連線", 
   });
 });
 
+async function expectWaitSurvivesWallJump(wait: (timeoutMs: number) => Promise<boolean>): Promise<void> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const wall = Date.now();
+  const pending = wait(400);
+  await new Promise((r) => setTimeout(r, 30));
+  vi.setSystemTime(wall + 90_000);
+  const t0 = performance.now();
+  expect(await pending).toBe(false);
+  expect(performance.now() - t0).toBeGreaterThan(200);
+}
+
 describe("牆鐘跳動不得把短耗時判成逾時", () => {
   // 總召 12/15 19:50：case ③ 曾因牆鐘跳 87.2s，把約 2s 量成 90240，誤觸 < 9000。
   // 只假 Date，不假 performance：Date.now 跳 90s，單調鐘幾乎不動。
@@ -196,6 +207,17 @@ describe("牆鐘跳動不得把短耗時判成逾時", () => {
       vi.useRealTimers();
     }
   });
+
+  it("waitBackendActive 的期限走單調鐘：Date.now 跳過期限仍等到真實逾時", async () => {
+    const idle = await client();
+    const pid = clientPids.get(idle);
+    if (pid === undefined) throw new Error("missing pid");
+    await expectWaitSurvivesWallJump((timeoutMs) => waitBackendActive(pid, timeoutMs));
+  });
+
+  it("waitAdvisoryWaiter 的期限走單調鐘：Date.now 跳過期限仍等到真實逾時", async () => {
+    await expectWaitSurvivesWallJump((timeoutMs) => waitAdvisoryWaiter(SCHEMA_LOCK, timeoutMs));
+  });
 });
 
 describe("③ 啟動遷移的 CREATE INDEX 遇到被鎖的表：時限內拒絕啟動並放掉 SCHEMA_LOCK", () => {
@@ -205,8 +227,11 @@ describe("③ 啟動遷移的 CREATE INDEX 遇到被鎖的表：時限內拒絕�
     const holder = await client();
     await holder.query("BEGIN");
     await holder.query("LOCK TABLE audit_events IN ACCESS EXCLUSIVE MODE");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const wall = Date.now();
     const started = monoNow();
     const opening = openDb(requireDatabaseUrl());
+    vi.setSystemTime(wall + 90_000);
     let outcome: OpenDbRace | undefined;
     try {
       outcome = await raceOpenDb(opening);
@@ -230,8 +255,11 @@ describe("④ 啟動遷移取 SCHEMA_LOCK（advisory）被他人持有：時限�
     const holder = await client();
     await holder.query("SELECT pg_advisory_lock($1)", [SCHEMA_LOCK]);
     const holderPid = (await holder.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const wall = Date.now();
     const started = monoNow();
     const opening = openDb(requireDatabaseUrl());
+    vi.setSystemTime(wall + 90_000);
     let outcome: OpenDbRace | undefined;
     try {
       outcome = await raceOpenDb(opening);
