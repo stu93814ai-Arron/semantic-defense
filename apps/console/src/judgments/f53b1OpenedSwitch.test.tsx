@@ -1,27 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import type { ChatStore } from "./chatStore";
-import { AiCaseChat } from "./AiCaseChat";
-import type { RecordChatAudit } from "./chatAudit";
-import { adviceFixture as advice, AUDIT_OK as OK, CASE_A, CASE_B, ask, manualAudit, memStore, stored } from "../../test/helpers/f53b1Chat";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import {
+  AUDIT_OK as OK,
+  CHAT_CASE_A as CASE_A,
+  CHAT_CASE_B as CASE_B,
+  askChat as ask,
+  chatPanel as panel,
+  deferredAudit as manualAudit,
+  flushChat as flush,
+  memoryChatStore as memStore,
+  storedMessages as stored,
+  setupChatTestEnv,
+} from "../../test/helpers/chatHarness";
 
-const panel = (p: { caseId?: string; userKey?: string; store: ChatStore; audit: RecordChatAudit }) => (
-  <AiCaseChat caseId={p.caseId ?? CASE_A} advice={advice()} store={p.store} userKey={p.userKey ?? "alice"} audit={p.audit} />
-);
-async function flush() {
-  await act(async () => {});
-}
-
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-});
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  localStorage.clear();
-});
+setupChatTestEnv({ fakeTimers: true });
 
 describe("F5-3b-1 領航 R1 後半：opened 還沒回來時換身分或換案件（資安 X14，領航裁定採丟棄並釘住現狀）", () => {
   it("opened 等待中 alice → bob，opened 成功回來 → 不送 message_sent；bob 的鍵沒被寫入；alice 那則 audited 仍是 undefined", async () => {

@@ -1,26 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import type { ChatStore } from "./chatStore";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
 import { AiCaseChat } from "./AiCaseChat";
 import type { RecordChatAudit } from "./chatAudit";
-import { adviceFixture as advice, AUDIT_OK as OK, CASE_A, CASE_B, inputBox as box, memStore } from "../../test/helpers/f53b1Chat";
+import {
+  adviceFixture as advice,
+  AUDIT_OK as OK,
+  CHAT_CASE_A as CASE_A,
+  CHAT_CASE_B as CASE_B,
+  chatInputBox as box,
+  chatPanel as panel,
+  flushChat as flush,
+  memoryChatStore as memStore,
+  setupChatTestEnv,
+} from "../../test/helpers/chatHarness";
 
 const okAudit = () => vi.fn<RecordChatAudit>(async () => OK);
-const panel = (p: { caseId?: string; userKey?: string; store: ChatStore; audit: RecordChatAudit }) => (
-  <AiCaseChat caseId={p.caseId ?? CASE_A} advice={advice()} store={p.store} userKey={p.userKey ?? "alice"} audit={p.audit} />
-);
-async function flush() {
-  await act(async () => {});
-}
-
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  localStorage.clear();
-});
+setupChatTestEnv();
 
 describe("F5-3b-1 資安 L1：換身分或換案件時清掉輸入框草稿", () => {
   it("alice 輸入草稿後換成 bob → bob 的輸入框是空的", async () => {

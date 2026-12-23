@@ -1,28 +1,37 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import { responseFixture } from "../../src/judgments/caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "../../src/judgments/caseAdvice";
 import { AiCaseChat } from "../../src/judgments/AiCaseChat";
 import type { ChatAuditOutcome, RecordChatAudit } from "../../src/judgments/chatAudit";
 import { chatStoreKey, createChatStore, type ChatStore, type StoredMsg } from "../../src/judgments/chatStore";
 
-/** L3：聊天面板測試共用工具（只給 L3 新增的測試使用）。 */
+/** 案件聊天面板測試共用工具。 */
 export const adviceFixture = (): CaseAdvice => parseCaseAdvice(responseFixture()) as CaseAdvice;
 export const CHAT_CASE_A = "case-fixture-a";
+export const CHAT_CASE_B = "case-fixture-b";
 export const AUDIT_OK: ChatAuditOutcome = { ok: true, replay: false };
 
-type Pending = { action: string; signal?: AbortSignal; resolve: (r: ChatAuditOutcome) => void };
+export type AuditCall = {
+  action: string;
+  clientRequestId: string;
+  signal?: AbortSignal;
+  resolve: (r: ChatAuditOutcome) => void;
+};
 
-/** 每個稽核請求都掛著，由測試決定何時、以什麼結果回來；記錄 action 與 signal 供斷言。 */
+/** 每個稽核請求都掛著，由測試決定何時、以什麼結果回來；記錄 action、clientRequestId 與 signal 供斷言。 */
 export function deferredAudit() {
-  const calls: Pending[] = [];
+  const calls: AuditCall[] = [];
   const audit = vi.fn<RecordChatAudit>(
-    (input, signal) => new Promise<ChatAuditOutcome>((resolve) => calls.push({ action: input.action, signal, resolve })),
+    (input, signal) =>
+      new Promise<ChatAuditOutcome>((resolve) =>
+        calls.push({ action: input.action, clientRequestId: input.clientRequestId, signal, resolve }),
+      ),
   );
   return { audit, calls };
 }
 
-export const memoryChatStore = (user: string, data: Map<string, string>): ChatStore =>
+export const memoryChatStore = (user: string | null, data: Map<string, string>): ChatStore =>
   createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), user);
 
 export function storedMessages(data: Map<string, string>, user: string, caseId: string): StoredMsg[] {
@@ -30,10 +39,31 @@ export function storedMessages(data: Map<string, string>, user: string, caseId: 
   return raw ? (JSON.parse(raw) as { messages: StoredMsg[] }).messages : [];
 }
 
-type PanelProps = { caseId?: string; userKey?: string; store?: ChatStore; audit: RecordChatAudit };
-export const chatPanel = ({ caseId = CHAT_CASE_A, userKey = "alice", store, audit }: PanelProps) => (
-  <AiCaseChat advice={adviceFixture()} caseId={caseId} store={store} userKey={userKey} audit={audit} />
-);
+export type ChatPanelProps = {
+  caseId?: string | null;
+  advice?: CaseAdvice | null;
+  userKey?: string | null;
+  store?: ChatStore;
+  audit: RecordChatAudit;
+};
+
+export function chatPanel({ caseId, advice, userKey, store, audit }: ChatPanelProps) {
+  const resolvedCaseId = caseId === undefined ? CHAT_CASE_A : caseId;
+  const resolvedAdvice = advice === undefined ? adviceFixture() : advice;
+  const keyProp = userKey === null ? {} : { userKey: userKey ?? "alice" };
+  return <AiCaseChat advice={resolvedAdvice} caseId={resolvedCaseId} store={store} audit={audit} {...keyProp} />;
+}
+
+export const chatInputBox = () => screen.getByRole("textbox", { name: "詢問此案件" }) as HTMLInputElement;
+
+export function askChat(text: string): void {
+  fireEvent.change(chatInputBox(), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "送出" }));
+}
+
+export async function flushChat(): Promise<void> {
+  await act(async () => {});
+}
 
 /** 排空微任務後以 waitFor 收尾（F5-3a R7 的寫法）。 */
 export async function settleChat(): Promise<void> {
@@ -41,10 +71,15 @@ export async function settleChat(): Promise<void> {
   await waitFor(() => expect(document.body.isConnected).toBe(true));
 }
 
-export const CHAT_CASE_B = "case-fixture-b";
-
-/** L3 r2：在聊天輸入框輸入並送出。 */
-export function askChat(text: string): void {
-  fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "送出" }));
+export function setupChatTestEnv(opts?: { fakeTimers?: boolean }): void {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    if (opts?.fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    cleanup();
+    if (opts?.fakeTimers) vi.useRealTimers();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 }

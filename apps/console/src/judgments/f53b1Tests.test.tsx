@@ -1,24 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { CaseAdvice } from "./caseAdvice";
-import type { ChatStore } from "./chatStore";
-import { AiCaseChat } from "./AiCaseChat";
-import type { ChatAuditOutcome, RecordChatAudit } from "./chatAudit";
+import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ChatAuditOutcome } from "./chatAudit";
 import { CHAT_STORED_TEXT_MAX, chatStoreKey } from "./chatStore";
-import { adviceFixture as advice, AUDIT_OK as OK, CASE_A, ask, manualAudit, memStore, stored, type AuditCall as Call } from "../../test/helpers/f53b1Chat";
+import {
+  AUDIT_OK as OK,
+  CHAT_CASE_A as CASE_A,
+  askChat as ask,
+  chatPanel as panel,
+  deferredAudit as manualAudit,
+  flushChat as flush,
+  memoryChatStore as memStore,
+  storedMessages as stored,
+  setupChatTestEnv,
+  type AuditCall as Call,
+} from "../../test/helpers/chatHarness";
 
 const actions = (calls: Call[]) => calls.map((c) => c.action);
 const sentIds = (calls: Call[]) => calls.filter((c) => c.action === "chat.message_sent").map((c) => c.clientRequestId);
 const FAIL: ChatAuditOutcome = { ok: false, status: 500, message: "x" };
 const CONFLICT: ChatAuditOutcome = { ok: false, status: 409, message: "稽核請求衝突，這則尚未記為已送出" };
-
-const panel = (p: { advice?: CaseAdvice | null; store?: ChatStore; audit: RecordChatAudit }) => (
-  <AiCaseChat caseId={CASE_A} advice={p.advice === undefined ? advice() : p.advice} store={p.store} userKey="alice" audit={p.audit} />
-);
 const resendBtns = () => screen.queryAllByRole("button", { name: "重送稽核" });
-async function flush() {
-  await act(async () => {});
-}
 async function answer(call: Call | undefined, r: ChatAuditOutcome) {
   call!.resolve(r);
   await flush();
@@ -32,16 +33,7 @@ async function failFirst(m: ReturnType<typeof manualAudit>, text: string) {
   expect(resendBtns()).toHaveLength(1);
 }
 
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-});
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  localStorage.clear();
-});
+setupChatTestEnv({ fakeTimers: true });
 
 describe("F5-3b-1 資安 L3：釘住上限、who 白名單、建議不可用時隱藏 AI 則（S05、S15、S16）", () => {
   const CONV = "11111111-1111-4111-8111-111111111111";
