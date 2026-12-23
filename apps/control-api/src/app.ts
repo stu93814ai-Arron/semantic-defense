@@ -173,8 +173,6 @@ function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
   for (const url of ["/api/judgments", "/api/judgments/history", "/api/constraints"]) {
     app.get(url, { config: { roles: op } }, empty);
   }
-  app.get("/api/judgments/:caseId", { config: { roles: op } }, async (_req, reply) =>
-    reply.code(404).send({ error: "查無案件" }));
   app.get("/api/versions", { config: { roles: admin } }, empty);
   app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async () => {
     const found = await db.query<{ id: number; username: string; role: string }>(

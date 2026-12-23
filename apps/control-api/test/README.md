@@ -91,7 +91,7 @@ await app.close();
 | GET | `/api/apps/:appId/map` | 該應用之 `app_owner` |
 | GET | `/api/judgments` | `operator` |
 | GET | `/api/judgments/history` | `operator` |
-| GET | `/api/judgments/:caseId` | `operator` |
+| GET | `/api/cases/:caseId/advice` | `operator` |
 | GET | `/api/constraints` | `operator` |
 | GET | `/api/audit` | `platform_admin` |
 | GET | `/api/versions` | `platform_admin` |

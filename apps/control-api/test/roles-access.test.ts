@@ -9,7 +9,7 @@ import { cookieHeader, login } from "./helpers/session.js";
 const OPERATOR_GET = [
   "/api/judgments",
   "/api/judgments/history",
-  "/api/judgments/case-fixture-1",
+  "/api/cases/00000000-0000-4000-8000-000000000099/advice",
   "/api/constraints",
 ] as const;
 
@@ -84,5 +84,19 @@ describe("準則1：角色 API 隔離", () => {
       const res = await app.inject({ method: "GET", url, headers: cookieHeader(c) });
       expect(res.statusCode).toBe(403);
     }
+  });
+});
+
+describe("W1c：移除 GET /api/judgments/:caseId 占位（總召裁示 2026-12-14 13:31 Q3）", () => {
+  it("operator 打舊占位路徑回 Not Found，不再回「查無案件」", async () => {
+    await boot();
+    const c = await cookieFor("operator1", "pass-operator-1");
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/judgments/case-fixture-1",
+      headers: cookieHeader(c),
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: "Not Found" });
   });
 });
