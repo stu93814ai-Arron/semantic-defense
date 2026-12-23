@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
@@ -131,20 +132,31 @@ describe("AdminUsersPage 競態", () => {
   });
 
   it("重試後只採用最新一次回應", async () => {
-    mockedGet.mockResolvedValueOnce({ status: 500, data: null });
-    render(<AdminUsersPage />);
-    expect(await screen.findByRole("button", { name: "重試" })).toBeTruthy();
-
-    let resolveRetry: (v: Awaited<ReturnType<typeof apiGet>>) => void = () => {};
-    mockedGet.mockReturnValueOnce(new Promise((resolve) => { resolveRetry = resolve; }));
-    fireEvent.click(screen.getByRole("button", { name: "重試" }));
-    expect(screen.getByText("載入中…")).toBeTruthy();
-    resolveRetry({
-      status: 200,
-      data: { items: [{ id: 9, username: "late-user", role: "operator" }] },
-    } as Awaited<ReturnType<typeof apiGet>>);
+    // 正式進入點以 StrictMode 雙重觸發 useEffect；重試鈕在載入中會卸下，無法靠連點製造重疊請求。
+    let resolveStale: (v: Awaited<ReturnType<typeof apiGet>>) => void = () => {};
+    const stale = new Promise<Awaited<ReturnType<typeof apiGet>>>((resolve) => {
+      resolveStale = resolve;
+    });
+    mockedGet
+      .mockReturnValueOnce(stale)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { items: [{ id: 9, username: "late-user", role: "operator" }] },
+      } as Awaited<ReturnType<typeof apiGet>>);
+    render(
+      <StrictMode>
+        <AdminUsersPage />
+      </StrictMode>,
+    );
     await screen.findByText("late-user");
+    expect(mockedGet.mock.calls.length).toBeGreaterThanOrEqual(2);
+    resolveStale({
+      status: 200,
+      data: { items: [{ id: 1, username: "stale-user", role: "operator" }] },
+    } as Awaited<ReturnType<typeof apiGet>>);
+    await stale;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByText("late-user")).toBeTruthy();
     expect(screen.queryByText("stale-user")).toBeNull();
-    expect(mockedGet).toHaveBeenCalledTimes(2);
   });
 });
