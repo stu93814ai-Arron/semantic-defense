@@ -9,9 +9,10 @@ import {
   type ControlApi,
 } from "../../src/app.js";
 import { seedPhase2Fixtures } from "../../test-support/seed-phase2.js";
+import { hashSeedPassword } from "../../test-support/seed-password-hash.js";
 
 export type { ControlApi };
-export { seedPhase2Fixtures };
+export { hashSeedPassword, seedPhase2Fixtures };
 
 /**
  * 測試／實作共用組態。

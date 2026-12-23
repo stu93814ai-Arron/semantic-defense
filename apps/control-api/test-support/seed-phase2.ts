@@ -2,11 +2,11 @@
  * TEST/DEV ONLY — 含明碼測試帳密。生產入口不得呼叫。
  * 測試經 helpers/app.ts 轉出；示範啟動器直接匯入本檔。app.ts 不轉出。
  */
-import argon2 from "argon2";
 import type { FastifyInstance } from "fastify";
 import type { Db, Queryable } from "../src/db.js";
 import type { Role } from "../src/auth.js";
 import { insertUser } from "../src/users.js";
+import { hashSeedPassword } from "./seed-password-hash.js";
 
 type SeedApp = FastifyInstance & { db: Db };
 
@@ -55,7 +55,7 @@ export async function seedPhase2Fixtures(app: SeedApp): Promise<void> {
   // 先算完雜湊，再進入交易取鎖，避免持鎖期間做 CPU 密集的 argon2.hash。
   const prepared: { username: string; password_hash: string; role: Role; appId?: string; note?: string }[] = [];
   for (const [u, p, role, appId, note] of users) {
-    prepared.push({ username: u, password_hash: await argon2.hash(p), role, appId, note });
+    prepared.push({ username: u, password_hash: await hashSeedPassword(p), role, appId, note });
   }
   // A 組領航員裁示（未經使用者確認）：交易級 advisory lock，TRUNCATE 與 INSERT
   // 在同一筆 db.tx 內；COMMIT／ROLLBACK 自動釋放，ROLLBACK 失敗則 release(err)。

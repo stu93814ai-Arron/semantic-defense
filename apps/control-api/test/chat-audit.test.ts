@@ -1,7 +1,7 @@
-import argon2 from "argon2";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_API_PATHS } from "@semantic-defense/contracts";
 import { insertUser } from "../src/users.js";
+import { hashSeedPassword } from "../test-support/seed-password-hash.js";
 import { buildApp, seedPhase2Fixtures, type BuildAppOptions, type ControlApi } from "./helpers/app.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 import { requireLoginCookie } from "./helpers/boot-fixtures.js";
@@ -172,7 +172,7 @@ function withoutReplay(value: unknown): Record<string, unknown> {
 }
 
 async function operator2(): Promise<string> {
-  await insertUser(app!.db, { username: "operator2", password_hash: await argon2.hash("pass-operator-2"), role: "operator" });
+  await insertUser(app!.db, { username: "operator2", password_hash: await hashSeedPassword("pass-operator-2"), role: "operator" });
   return requireLoginCookie(app!, "operator2", "pass-operator-2");
 }
 
