@@ -14,17 +14,18 @@ import { recordChatAudit as defaultAudit, type RecordChatAudit } from "./chatAud
 import { createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
 import { resendState, useCaseChat } from "./useCaseChat";
 
-type ResendProps = { busy: boolean; pendingId: string | null; onResend: (id: string) => void };
+type ResendProps = { busy: boolean; usable: boolean; pendingId: string | null; onResend: (id: string) => void };
 
-function Unaudited({ msg, busy, pendingId, onResend }: { msg: StoredMsg } & ResendProps) {
+function Unaudited({ msg, busy, usable, pendingId, onResend }: { msg: StoredMsg } & ResendProps) {
   const state = resendState(msg, pendingId);
   if (!state) return null;
   return (
     <p className="case-chat__unaudited" data-testid="chat-unaudited">
       {state === "unconfirmed" ? "未確認，可重試" : "尚未記為已送出"}
-      <button type="button" className="btn btn-neutral-outline" disabled={busy} onClick={() => onResend(msg.id)}>
+      <button type="button" className="btn btn-neutral-outline" disabled={busy || !usable} onClick={() => onResend(msg.id)}>
         重送稽核
       </button>
+      {!usable ? <span data-testid="chat-resend-disabled-note">尚無案件建議，暫無法重送</span> : null}
     </p>
   );
 }
@@ -96,7 +97,7 @@ export function AiCaseChat({ caseId, advice, store: injected, audit = defaultAud
       <ChatNotices usable={usable} caseId={caseId} warn={warn} />
       <ul className="case-chat__log" aria-live="polite">
         {msgs.map((m) => (
-          <Bubble key={m.id} msg={m} busy={sending} pendingId={pendingId} onResend={(id) => void chat.resend(id)} />
+          <Bubble key={m.id} msg={m} busy={sending} usable={usable} pendingId={pendingId} onResend={(id) => void chat.resend(id)} />
         ))}
       </ul>
       <AuditError message={error} />
