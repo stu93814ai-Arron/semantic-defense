@@ -1,44 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, waitFor, fireEvent, render, screen } from "@testing-library/react";
-import { responseFixture } from "./caseAdvice.fixture";
-import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
-import { AiCaseChat } from "./AiCaseChat";
-import type { ChatAuditOutcome, RecordChatAudit } from "./chatAudit";
-import { chatStoreKey, createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
-
-const advice = (): CaseAdvice => parseCaseAdvice(responseFixture()) as CaseAdvice;
-const CASE_A = "case-fixture-a";
-const CASE_B = "case-fixture-b";
-const OK: ChatAuditOutcome = { ok: true, replay: false };
-
-type Call = { action: string; resolve: (r: ChatAuditOutcome) => void };
-
-/** 每個稽核請求都掛著，由測試決定何時、以什麼結果回來。 */
-function manualAudit() {
-  const calls: Call[] = [];
-  const audit = vi.fn<RecordChatAudit>(
-    (input) => new Promise<ChatAuditOutcome>((resolve) => calls.push({ action: input.action, resolve })),
-  );
-  return { audit, calls };
-}
-
-function memStore(user: string, data: Map<string, string>): ChatStore {
-  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), user);
-}
-
-function stored(data: Map<string, string>, user: string, caseId: string): StoredMsg[] {
-  const raw = data.get(chatStoreKey(user, caseId));
-  return raw ? (JSON.parse(raw) as { messages: StoredMsg[] }).messages : [];
-}
-
-const panel = (p: { caseId?: string; userKey?: string; store?: ChatStore; audit: RecordChatAudit }) => (
-  <AiCaseChat caseId={p.caseId ?? CASE_A} advice={advice()} store={p.store} userKey={p.userKey ?? "alice"} audit={p.audit} />
-);
-
-function ask(text: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "送出" }));
-}
+import { cleanup, waitFor, render, screen } from "@testing-library/react";
+import {
+  AUDIT_OK as OK,
+  CHAT_CASE_A as CASE_A,
+  CHAT_CASE_B as CASE_B,
+  askChat as ask,
+  chatPanel as panel,
+  deferredAudit as manualAudit,
+  memoryChatStore as memStore,
+  storedMessages as stored,
+} from "../../test/helpers/chatHarness";
 const texts = () => screen.queryAllByTestId(/^chat-msg-/).map((b) => b.textContent ?? "");
 /**
  * F5-3a R7／領航 N1：等到一個排在目前所有微任務之後的 macrotask（setTimeout 0）執行。

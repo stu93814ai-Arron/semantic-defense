@@ -1,4 +1,4 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import { responseFixture } from "../../src/judgments/caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "../../src/judgments/caseAdvice";
@@ -11,11 +11,14 @@ export const adviceFixture = (): CaseAdvice => parseCaseAdvice(responseFixture()
 export const CHAT_CASE_A = "case-fixture-a";
 export const AUDIT_OK: ChatAuditOutcome = { ok: true, replay: false };
 
-type Pending = { resolve: (r: ChatAuditOutcome) => void };
+type Pending = { action: string; signal?: AbortSignal; resolve: (r: ChatAuditOutcome) => void };
 
+/** 每個稽核請求都掛著，由測試決定何時、以什麼結果回來；記錄 action 與 signal 供斷言。 */
 export function deferredAudit() {
   const calls: Pending[] = [];
-  const audit = vi.fn<RecordChatAudit>(() => new Promise<ChatAuditOutcome>((resolve) => calls.push({ resolve })));
+  const audit = vi.fn<RecordChatAudit>(
+    (input, signal) => new Promise<ChatAuditOutcome>((resolve) => calls.push({ action: input.action, signal, resolve })),
+  );
   return { audit, calls };
 }
 
@@ -36,4 +39,12 @@ export const chatPanel = ({ caseId = CHAT_CASE_A, userKey = "alice", store, audi
 export async function settleChat(): Promise<void> {
   await act(async () => {});
   await waitFor(() => expect(document.body.isConnected).toBe(true));
+}
+
+export const CHAT_CASE_B = "case-fixture-b";
+
+/** L3 r2：在聊天輸入框輸入並送出。 */
+export function askChat(text: string): void {
+  fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "送出" }));
 }

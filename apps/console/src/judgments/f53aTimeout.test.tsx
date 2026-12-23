@@ -1,45 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { responseFixture } from "./caseAdvice.fixture";
-import { parseCaseAdvice, type CaseAdvice } from "./caseAdvice";
-import { AiCaseChat } from "./AiCaseChat";
-import type { ChatAuditOutcome, RecordChatAudit } from "./chatAudit";
-import { chatStoreKey, createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
+import type { StoredMsg } from "./chatStore";
+import {
+  AUDIT_OK as OK,
+  CHAT_CASE_A as CASE_A,
+  CHAT_CASE_B as CASE_B,
+  askChat as ask,
+  chatPanel as panel,
+  deferredAudit as manualAudit,
+  memoryChatStore as memStore,
+  storedMessages as stored,
+} from "../../test/helpers/chatHarness";
 
-const advice = (): CaseAdvice => parseCaseAdvice(responseFixture()) as CaseAdvice;
-const CASE_A = "case-fixture-a";
-const CASE_B = "case-fixture-b";
-const OK: ChatAuditOutcome = { ok: true, replay: false };
 const TIMEOUT_TEXT = "稽核逾時，這則尚未記為已送出";
-
-type Call = { action: string; signal?: AbortSignal; resolve: (r: ChatAuditOutcome) => void };
-
-function manualAudit() {
-  const calls: Call[] = [];
-  const audit = vi.fn<RecordChatAudit>(
-    (input, signal) => new Promise<ChatAuditOutcome>((resolve) => calls.push({ action: input.action, signal, resolve })),
-  );
-  return { audit, calls };
-}
-
-function memStore(user: string, data: Map<string, string>): ChatStore {
-  return createChatStore(() => ({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), user);
-}
-
-function stored(data: Map<string, string>, user: string, caseId: string): StoredMsg[] {
-  const raw = data.get(chatStoreKey(user, caseId));
-  return raw ? (JSON.parse(raw) as { messages: StoredMsg[] }).messages : [];
-}
 const users = (list: StoredMsg[]) => list.filter((m) => m.who === "user").map((m) => [m.text, m.audited]);
-
-const panel = (p: { caseId?: string; userKey?: string; store?: ChatStore; audit: RecordChatAudit }) => (
-  <AiCaseChat caseId={p.caseId ?? CASE_A} advice={advice()} store={p.store} userKey={p.userKey ?? "alice"} audit={p.audit} />
-);
-
-function ask(text: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "送出" }));
-}
 const sendBtn = () => screen.getByRole("button", { name: "送出" }) as HTMLButtonElement;
 const hints = () => screen.queryAllByTestId("chat-unaudited");
 const resendBtns = () => screen.queryAllByRole("button", { name: "重送稽核" });

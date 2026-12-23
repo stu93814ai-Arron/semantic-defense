@@ -2,17 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { PendingCandidate } from "../review/types";
 
-vi.mock("../auth", () => ({
-  useAuth: () => ({ user: { username: "operator1", role: "operator" } }),
-}));
+vi.mock("../auth", async () => (await import("../../test/helpers/reviewPageMocks")).authMock());
 
-vi.mock("../review/reviewSource", () => ({
-  reviewSource: {
-    isDemo: vi.fn(() => false),
-    isUnreachable: vi.fn(() => false),
-    listPending: vi.fn(),
-  },
-}));
+vi.mock("../review/reviewSource", async () => (await import("../../test/helpers/reviewPageMocks")).reviewSourceMock());
 
 import { reviewSource } from "../review/reviewSource";
 import { BlacklistReviewPage } from "./BlacklistReviewPage";

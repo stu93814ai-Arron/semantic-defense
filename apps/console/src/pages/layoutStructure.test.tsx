@@ -2,22 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import type { AllowlistItem, ListedEntry } from "../review/types";
 
-vi.mock("../auth", () => ({
-  useAuth: () => ({ user: { username: "admin1", role: "platform_admin" } }),
-}));
+vi.mock("../auth", async () => (await import("../../test/helpers/reviewPageMocks")).adminAuthMock());
 
-vi.mock("../review/reviewSource", () => ({
-  reviewSource: {
-    isDemo: vi.fn(() => false),
-    isUnreachable: vi.fn(() => false),
-    listPending: vi.fn(),
-    listActive: vi.fn(),
-    listWhitelist: vi.fn(),
-    getThresholds: vi.fn(),
-    getAutoList: vi.fn(),
-    putAutoList: vi.fn(),
-  },
-}));
+vi.mock("../review/reviewSource", async () => (await import("../../test/helpers/reviewPageMocks")).reviewSourceFullMock());
 
 import { reviewSource } from "../review/reviewSource";
 import { BlacklistListedPage } from "./BlacklistListedPage";

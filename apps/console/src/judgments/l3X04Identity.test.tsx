@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import {
   AUDIT_OK as OK,
   CHAT_CASE_A as CASE_A,
@@ -7,14 +7,10 @@ import {
   deferredAudit as manualAudit,
   memoryChatStore as memStore,
   settleChat as settle,
+  askChat as ask,
   storedMessages as stored,
 } from "../../test/helpers/chatHarness";
 import type { StoredMsg } from "./chatStore";
-
-function ask(text: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: "詢問此案件" }), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "送出" }));
-}
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn());
