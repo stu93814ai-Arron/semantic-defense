@@ -23,13 +23,13 @@ describe("parseCaseAdvice：O2 欄位對應（唯一處）", () => {
     expect(r?.output).toMatchObject({ explanation: null, ttlHours: null, recommendList: false });
   });
 
-  it.each(["timeout", "invalid", "unavailable"] as const)("%s：只留規則分數與模型標記，沒有 output", (status) => {
+  it.each(["timeout", "invalid", "unavailable"] as const)("%s：只留規則分數，契約失敗狀態沒有 model 與 output", (status) => {
     const r = parseCaseAdvice(nonOkFixture(status));
-    expect(r).toEqual({ ruleScore: 0.87, status, model: MODEL_FIXTURE });
+    expect(r).toEqual({ ruleScore: 0.87, status });
   });
 
-  it.each(["disabled", "pending"])("%s：沒有模型也可，只留規則分數", (status) => {
-    expect(parseCaseAdvice({ rule_score: 0.2, advice: { status } })).toEqual({ ruleScore: 0.2, status });
+  it.each(["disabled", "pending"])("%s：契約沒有此狀態，整份作廢只留規則分數", (status) => {
+    expect(parseCaseAdvice({ rule_score: 0.2, status })).toEqual({ ruleScore: 0.2, status: "invalid" });
   });
 
   it.each([
@@ -44,11 +44,11 @@ describe("parseCaseAdvice：O2 欄位對應（唯一處）", () => {
   });
 
   it.each([
-    ["缺 advice", { rule_score: 0.5 }],
+    ["缺 status", { rule_score: 0.5 }],
     ["未知狀態", responseFixture({}, { status: "weird" })],
     ["ok 但缺 model", responseFixture({}, { model: undefined })],
     ["model.kind 未知", responseFixture({}, { model: { ...MODEL_FIXTURE, kind: "other" } })],
-    ["ok 但 output 為 null", responseFixture({}, { output: null })],
+    ["ok 但 model_score 為 null", responseFixture({}, {}, { model_score: null })],
     ["模型分數 > 1", responseFixture({}, {}, { model_score: 1.5 })],
     ["意圖分類不在封閉集合", responseFixture({}, {}, { intent_class: "ransomware" })],
     ["recommend_list 非布林", responseFixture({}, {}, { recommend_list: "yes" })],
@@ -78,6 +78,38 @@ describe("parseCaseAdvice：O2 欄位對應（唯一處）", () => {
     expect(r?.output).toBeUndefined();
   });
 
+});
+
+describe("parseCaseAdvice：W1c 契約扁平形狀（總召裁示 2026-12-14 13:31 Q3）", () => {
+  it("扁平契約 ok 可解析，model.kind 接受 grok", () => {
+    const r = parseCaseAdvice({
+      status: "ok",
+      error_code: null,
+      model: { id: "grok-intent", version: "2026.12", kind: "grok" },
+      summary_sha256: "ab".repeat(32),
+      latency_ms: 21,
+      created_at: "2026-12-02T06:00:00Z",
+      model_score: 0.64,
+      intent_class: "port_scan",
+      recommend_list: true,
+      suggested_ttl_hours: 12,
+      explanation: ["explanation-one-fixture"],
+      rule_score: 0.87,
+      thresholds: { case: 0.5, auto: 0.9 },
+    });
+    expect(r).toMatchObject({
+      ruleScore: 0.87,
+      status: "ok",
+      model: { id: "grok-intent", version: "2026.12", kind: "grok" },
+      output: { modelScore: 0.64, recommendList: true },
+    });
+  });
+
+  it("model.kind 為 cloud 整份作廢，不再接受契約沒有的 pending／disabled", () => {
+    expect(parseCaseAdvice(responseFixture({}, { model: { ...MODEL_FIXTURE, kind: "cloud" } }))?.status).toBe("invalid");
+    expect(parseCaseAdvice({ rule_score: 0.2, status: "pending" })?.status).toBe("invalid");
+    expect(parseCaseAdvice({ rule_score: 0.2, status: "disabled" })?.status).toBe("invalid");
+  });
 });
 
 describe("parseCaseAdvice：建議作廢時仍保留合法 model", () => {

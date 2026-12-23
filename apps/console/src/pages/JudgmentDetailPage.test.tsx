@@ -50,7 +50,7 @@ describe("JudgmentDetailPage 標題與查詢", () => {
     renderPage(`/judgments/${caseId}`);
     expect(screen.getByRole("heading", { level: 1, name: titleFor("/judgments/:id") })).toBeTruthy();
     await waitFor(() => expect(mockedGet).toHaveBeenCalled());
-    expect(mockedGet).toHaveBeenCalledWith(`/api/judgments/${encodeURIComponent(caseId)}`);
+    expect(mockedGet).toHaveBeenCalledWith(`/api/cases/${encodeURIComponent(caseId)}/advice`);
   });
 
   it("404 顯示尚無此案件資料空狀態", async () => {
@@ -109,7 +109,7 @@ describe("JudgmentDetailPage 案件編號驗證", () => {
     stub(404, "查無案件");
     renderPage("/judgments/case-fixture-1");
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(1));
-    expect(mockedGet).toHaveBeenCalledWith("/api/judgments/case-fixture-1");
+    expect(mockedGet).toHaveBeenCalledWith("/api/cases/case-fixture-1/advice");
     expect((document.querySelector("main.case-detail") as HTMLElement).textContent).toMatch(/待判斷 \/ case-fixture-1/);
 
     cleanup();
@@ -119,7 +119,7 @@ describe("JudgmentDetailPage 案件編號驗證", () => {
     stub(404, "查無案件");
     renderPage(`/judgments/${encodeURIComponent(allowed)}`);
     await waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(1));
-    expect(mockedGet).toHaveBeenCalledWith(`/api/judgments/${encodeURIComponent(allowed)}`);
+    expect(mockedGet).toHaveBeenCalledWith(`/api/cases/${encodeURIComponent(allowed)}/advice`);
     const page = (document.querySelector("main.case-detail") as HTMLElement | null)?.textContent ?? "";
     expect(page).toContain(`待判斷 / ${allowed}`);
   });
@@ -354,7 +354,7 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
   it("麵包屑依設計稿為「封鎖 / 待審佇列 / 案件編號」，網址與查詢路徑不變", async () => {
     await renderAdvice();
     expect(document.querySelector(".eyebrow")?.textContent).toBe("封鎖 / 待審佇列 / case-fixture-1");
-    expect(mockedGet).toHaveBeenCalledWith("/api/judgments/case-fixture-1");
+    expect(mockedGet).toHaveBeenCalledWith("/api/cases/case-fixture-1/advice");
   });
 
   it("沒有規則分數（未知欄位）維持占位：尚未接線、AI 尚未啟用", async () => {
@@ -377,7 +377,7 @@ describe("JudgmentDetailPage F1 建議內容、占位與只有建議權", () => 
     await renderAdvice();
     // ../api 被完整 mock，只匯出 apiGet；頁面不會碰到真實 fetch，先前對 globalThis.fetch 的 spy 是空轉。
     expect(mockedGet).toHaveBeenCalled();
-    expect(mockedGet.mock.calls.every((c) => c.length === 1 && String(c[0]).startsWith("/api/judgments/"))).toBe(true);
+    expect(mockedGet.mock.calls.every((c) => c.length === 1 && String(c[0]).startsWith("/api/cases/") && String(c[0]).endsWith("/advice"))).toBe(true);
     expect(vi.mocked(reviewSource.approve)).not.toHaveBeenCalled();
     expect(vi.mocked(reviewSource.reject)).not.toHaveBeenCalled();
     // 總召 12/2 13:53 裁示：F2 起改為只有人員核准／駁回兩顆按鈕（原期望：頁面沒有任何按鈕）。
@@ -447,25 +447,30 @@ function isConcealed(el: HTMLElement): boolean {
 }
 
 describe("JudgmentDetailPage 假模型標示不可隱藏（F1 審查 B1）", () => {
-  it.each(["ok", "timeout", "invalid", "unavailable"] as const)(
-    "kind=fake 且 status=%s：橫幅與徽章可見、無 hidden／aria-hidden、無關閉按鈕",
+  it("kind=fake 且 status=ok：橫幅與徽章可見、無 hidden／aria-hidden、無關閉按鈕", async () => {
+    await renderAdvice(responseFixture());
+    const main = document.querySelector("main.case-detail") as HTMLElement;
+    expect(main.getAttribute("data-model-kind")).toBe("fake");
+    const banner = screen.getByTestId("fake-model-banner");
+    const badge = screen.getByTestId("fake-model-badge");
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.textContent).toMatch(/假模型/);
+    expect(badge.textContent).toMatch(/假模型/);
+    expect(main.contains(banner)).toBe(true);
+    expect(screen.getByTestId("case-ai").contains(banner)).toBe(false);
+    expect(screen.getByTestId("case-ai").contains(badge)).toBe(true);
+    expect(isConcealed(banner)).toBe(false);
+    expect(isConcealed(badge)).toBe(false);
+    expect(banner.querySelector("button")).toBeNull();
+    expect(badge.querySelector("button")).toBeNull();
+  });
+
+  it.each(["timeout", "invalid", "unavailable"] as const)(
+    "契約失敗狀態 %s 的 model 為 null，不顯示假模型橫幅與徽章",
     async (status) => {
-      const raw = status === "ok" ? responseFixture() : nonOkFixture(status);
-      await renderAdvice(raw);
-      const main = document.querySelector("main.case-detail") as HTMLElement;
-      expect(main.getAttribute("data-model-kind")).toBe("fake");
-      const banner = screen.getByTestId("fake-model-banner");
-      const badge = screen.getByTestId("fake-model-badge");
-      expect(banner.getAttribute("role")).toBe("status");
-      expect(banner.textContent).toMatch(/假模型/);
-      expect(badge.textContent).toMatch(/假模型/);
-      expect(main.contains(banner)).toBe(true);
-      expect(screen.getByTestId("case-ai").contains(banner)).toBe(false);
-      expect(screen.getByTestId("case-ai").contains(badge)).toBe(true);
-      expect(isConcealed(banner)).toBe(false);
-      expect(isConcealed(badge)).toBe(false);
-      expect(banner.querySelector("button")).toBeNull();
-      expect(badge.querySelector("button")).toBeNull();
+      await renderAdvice(nonOkFixture(status));
+      expect(screen.queryByTestId("fake-model-banner")).toBeNull();
+      expect(screen.queryByTestId("fake-model-badge")).toBeNull();
     },
   );
 
@@ -515,8 +520,13 @@ describe("JudgmentDetailPage F2 人員核准／駁回（總召 12/2 13:53 裁示
     expect(note.textContent).toMatch(/僅為建議/);
     expect(note.textContent).toMatch(DISCLAIMER);
     expect(yes.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId("fake-model-banner").textContent).toMatch(/假模型/);
-    expect(screen.getByTestId("fake-model-badge").textContent).toMatch(/假模型/);
+    if (String(_label).startsWith("ok")) {
+      expect(screen.getByTestId("fake-model-banner").textContent).toMatch(/假模型/);
+      expect(screen.getByTestId("fake-model-badge").textContent).toMatch(/假模型/);
+    } else {
+      expect(screen.queryByTestId("fake-model-banner")).toBeNull();
+      expect(screen.queryByTestId("fake-model-badge")).toBeNull();
+    }
   });
 
   it("沒有可用案件（404／占位／5xx）時不出現核准／駁回", async () => {
@@ -558,6 +568,35 @@ describe("JudgmentDetailPage F2 人員核准／駁回（總召 12/2 13:53 裁示
     expect(screen.getByTestId("advice-note").textContent).toMatch(DISCLAIMER);
     expect(screen.getByTestId("fake-model-banner")).toBeTruthy();
     expect(screen.getByRole("button", { name: "核准" })).toHaveProperty("disabled", false);
+  });
+});
+
+describe("JudgmentDetailPage W1c：契約路由與 404 區分（總召裁示 2026-12-14 13:31 Q2／Q3）", () => {
+  it("查詢改打 /api/cases/:caseId/advice", async () => {
+    stub(404, "case_not_found");
+    renderPage("/judgments/case-fixture-1");
+    await waitFor(() => expect(mockedGet).toHaveBeenCalled());
+    expect(mockedGet).toHaveBeenCalledWith("/api/cases/case-fixture-1/advice");
+  });
+
+  it("404 advice_not_ready 顯示「AI 尚未產生建議」，不是錯誤也不是空案", async () => {
+    stub(404, "advice_not_ready");
+    renderPage();
+    await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+    expect(screen.getByText("AI 尚未產生建議")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByTestId("empty-state")).toBeNull();
+    expect(screen.queryByText("尚無此案件資料")).toBeNull();
+    expect(screen.queryByTestId("case-chat")).toBeNull();
+    expect(screen.queryByRole("button", { name: /核准|駁回/ })).toBeNull();
+  });
+
+  it("404 case_not_found 維持尚無此案件資料", async () => {
+    stub(404, "case_not_found");
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeTruthy());
+    expect(screen.getByTestId("empty-state").textContent).toMatch(/尚無此案件資料/);
+    expect(screen.queryByText("AI 尚未產生建議")).toBeNull();
   });
 });
 

@@ -10,6 +10,7 @@ import { isJudgmentCaseId } from "../routing/safeSegment";
 
 const UNREACHABLE_MESSAGE = "後端無法連線，請稍後再試";
 const EMPTY_HINT = "尚無此案件資料";
+const NOT_READY_HINT = "AI 尚未產生建議";
 const MESSAGE_MAX = 200;
 
 const FACT_LABELS = ["來源", "目的端", "時間窗", "連線數", "間隔", "上傳／下載", "目的變化"] as const;
@@ -17,6 +18,7 @@ const FACT_LABELS = ["來源", "目的端", "時間窗", "連線數", "間隔", 
 type View =
   | { kind: "loading" }
   | { kind: "empty" }
+  | { kind: "not_ready" }
   | { kind: "ok"; advice: CaseAdvice | null }
   | { kind: "auth"; message: string }
   | { kind: "unreachable" }
@@ -34,14 +36,14 @@ function clientView(error: unknown): View {
 function viewFrom(status: number, error?: unknown, data?: unknown): View {
   if (status === 401) return { kind: "auth", message: "未登入" };
   if (status === 403) return { kind: "auth", message: "權限不足" };
-  if (status === 404) return { kind: "empty" };
+  if (status === 404) return error === "advice_not_ready" ? { kind: "not_ready" } : { kind: "empty" };
   if (status >= 200 && status < 300) return { kind: "ok", advice: parseCaseAdvice(data) };
   if (status >= 400 && status < 500) return clientView(error);
   return { kind: "unreachable" };
 }
 
 function caseApiPath(caseId: string): string {
-  return `/api/judgments/${encodeURIComponent(caseId)}`;
+  return `/api/cases/${encodeURIComponent(caseId)}/advice`;
 }
 
 function StatusBanner({ view, onRetry }: { view: View; onRetry: () => void }) {
@@ -127,7 +129,15 @@ function AdviceBody({ advice }: { advice: CaseAdvice }) {
   );
 }
 
-function AiPanel({ advice, caseId }: { advice: CaseAdvice | null; caseId: string }) {
+function AiPanel({ advice, caseId, notReady }: { advice: CaseAdvice | null; caseId: string; notReady: boolean }) {
+  if (notReady) {
+    return (
+      <section className="card case-detail__ai" data-testid="case-ai" data-state="not-ready">
+        <h2>AI 分析</h2>
+        <p>{NOT_READY_HINT}</p>
+      </section>
+    );
+  }
   if (advice) {
     return (
       <section
@@ -196,7 +206,7 @@ export function JudgmentDetailPage() {
       <StatusBanner view={view} onRetry={() => setAttempt((n) => n + 1)} />
       <div className="case-detail__row">
         <FactsCard />
-        <AiPanel advice={advice} caseId={caseId ?? ""} />
+        <AiPanel advice={advice} caseId={caseId ?? ""} notReady={view.kind === "not_ready"} />
         {advice ? <AiCaseChat caseId={caseId ?? null} advice={advice} /> : null}
       </div>
     </main>

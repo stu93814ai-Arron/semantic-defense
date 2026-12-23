@@ -1,7 +1,8 @@
 /**
- * 案件頁「規則分數＋模型建議」的解析。欄位名跟 O2 決策（intent-advice 契約，由 A 組的 S1 落地）一致：
- * 回應 { rule_score, advice: { status, model, output } }。契約合併前，型別只定義在 console 內；
- * 合併後改由 packages/contracts 匯入，且只需改本檔（欄位對應的唯一處）。
+ * 案件頁「規則分數＋模型建議」的解析。欄位名與 GET /api/cases/:caseId/advice 契約一致：
+ * 扁平本文 { status, error_code, model, model_score, intent_class, recommend_list,
+ * suggested_ttl_hours, explanation, rule_score, thresholds, … }。
+ * model.kind 只收契約的 fake／local／grok；狀態只收 ok／timeout／invalid／unavailable。
  * 原則：規則分數與模型分數並列、不合併；任何畸形的建議整份作廢（fail-closed）；
  * 前端絕不依分數或門檻推導建議。
  */
@@ -16,8 +17,8 @@ export const INTENT_CLASSES = [
 ] as const;
 export type IntentClass = (typeof INTENT_CLASSES)[number];
 
-export type AdviceStatus = "ok" | "timeout" | "invalid" | "unavailable" | "disabled" | "pending";
-export type ModelKind = "fake" | "local" | "cloud";
+export type AdviceStatus = "ok" | "timeout" | "invalid" | "unavailable";
+export type ModelKind = "fake" | "local" | "grok";
 
 export type AdviceModel = { id: string; version: string; kind: ModelKind };
 export type AdviceOutput = {
@@ -37,7 +38,7 @@ export type CaseAdvice = {
 
 const EXPLANATION_MAX_ITEMS = 4;
 const EXPLANATION_MAX_CHARS = 120;
-const NON_OK: readonly AdviceStatus[] = ["timeout", "invalid", "unavailable", "disabled", "pending"];
+const FAILED: readonly AdviceStatus[] = ["timeout", "invalid", "unavailable"];
 
 type Rec = Record<string, unknown>;
 
@@ -49,7 +50,7 @@ function unit(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 }
 
-const MODEL_KINDS: readonly string[] = ["fake", "local", "cloud"];
+const MODEL_KINDS: readonly string[] = ["fake", "local", "grok"];
 
 function boundedText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length >= 1 && value.length <= max;
@@ -75,8 +76,7 @@ function ttlOf(value: unknown): number | null | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 24 ? value : undefined;
 }
 
-function outputOf(value: unknown): AdviceOutput | null {
-  if (!isRec(value)) return null;
+function outputOf(value: Rec): AdviceOutput | null {
   const modelScore = unit(value.model_score);
   const intentClass = INTENT_CLASSES.find((c) => c === value.intent_class);
   const recommendList = value.recommend_list;
@@ -90,16 +90,23 @@ function outputOf(value: unknown): AdviceOutput | null {
   return { modelScore, intentClass, recommendList, ttlHours, explanation };
 }
 
-function adviceOf(value: unknown, ruleScore: number): CaseAdvice {
+function failedEmpty(raw: Rec, status: AdviceStatus): boolean {
+  return raw.error_code === status && raw.model === null && raw.model_score === null
+    && raw.intent_class === null && raw.recommend_list === null
+    && raw.suggested_ttl_hours === null && raw.explanation === null;
+}
+
+function adviceOf(raw: Rec, ruleScore: number): CaseAdvice {
   // 建議作廢（畸形或未知狀態）時，model 本身合法就保留，讓 kind=fake 仍能標示「假模型」。
-  if (!isRec(value)) return { ruleScore, status: "invalid" };
-  const model = modelOf(value.model);
+  const model = modelOf(raw.model);
   const kept = model ? { model } : {};
-  const status = value.status;
-  if (typeof status === "string" && NON_OK.includes(status as AdviceStatus)) {
-    return { ruleScore, status: status as AdviceStatus, ...kept };
+  const status = raw.status;
+  if (typeof status === "string" && FAILED.includes(status as AdviceStatus)) {
+    return failedEmpty(raw, status as AdviceStatus)
+      ? { ruleScore, status: status as AdviceStatus }
+      : { ruleScore, status: "invalid", ...kept };
   }
-  const output = status === "ok" ? outputOf(value.output) : null;
+  const output = status === "ok" && raw.error_code === null ? outputOf(raw) : null;
   if (status === "ok" && model && output) return { ruleScore, status: "ok", model, output };
   return { ruleScore, status: "invalid", ...kept };
 }
@@ -109,7 +116,7 @@ export function parseCaseAdvice(raw: unknown): CaseAdvice | null {
   if (!isRec(raw)) return null;
   const ruleScore = unit(raw.rule_score);
   if (ruleScore === null) return null;
-  return adviceOf(raw.advice, ruleScore);
+  return adviceOf(raw, ruleScore);
 }
 
 /** 意圖分類的繁中顯示名稱（前端顯示用，封閉集合）。 */

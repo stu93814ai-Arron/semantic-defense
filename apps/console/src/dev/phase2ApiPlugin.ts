@@ -265,11 +265,11 @@ function requireRole(session: Session, role: Role, res: ServerResponse): boolean
 
 function handleOperatorGet(url: string, session: Session, res: ServerResponse): boolean {
   const lists = url === "/api/judgments" || url === "/api/judgments/history" || url === "/api/constraints";
-  const caseGet = /^\/api\/judgments\/[^/]+$/.test(url);
+  const caseGet = /^\/api\/cases\/[^/]+\/advice$/.test(url);
   if (!lists && !caseGet) return false;
   if (!requireRole(session, "operator", res)) return true;
   if (lists) emptyItems(res);
-  else json(res, 404, { error: "查無案件" });
+  else json(res, 404, { error: "case_not_found" });
   return true;
 }
 

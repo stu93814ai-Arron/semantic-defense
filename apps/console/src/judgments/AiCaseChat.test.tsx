@@ -138,13 +138,18 @@ describe("AiCaseChat：沒有合法案件不送出", () => {
 });
 
 describe("AiCaseChat：假模型標示與輸入安全", () => {
-  it.each(["ok", "timeout", "invalid", "unavailable"] as const)("kind=fake（%s）：面板有「假模型」徽章，無 hidden／aria-hidden、無關閉鍵", (status) => {
-    show("case-fixture-1", advice(status === "ok" ? responseFixture() : nonOkFixture(status)));
+  it("kind=fake（ok）：面板有「假模型」徽章，無 hidden／aria-hidden、無關閉鍵", () => {
+    show("case-fixture-1", advice(responseFixture()));
     const badge = screen.getByTestId("chat-fake-model-badge");
     expect(badge.textContent).toMatch(/假模型/);
     expect(badge.closest("[hidden],[aria-hidden='true']")).toBeNull();
     expect(badge.querySelector("button")).toBeNull();
     expect(screen.getByTestId("case-chat").contains(badge)).toBe(true);
+  });
+
+  it.each(["timeout", "invalid", "unavailable"] as const)("契約失敗狀態 %s 沒有 model，面板不標示假模型", (status) => {
+    show("case-fixture-1", advice(nonOkFixture(status)));
+    expect(screen.queryByTestId("chat-fake-model-badge")).toBeNull();
   });
 
   it("kind 非 fake：不標示假模型", () => {

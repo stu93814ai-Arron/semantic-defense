@@ -18,7 +18,7 @@ export function probeUrl(path: string): string | null {
   if (/^\/judgments\/[^/]+$/.test(path)) {
     const caseId = path.slice("/judgments/".length);
     if (!isJudgmentCaseId(caseId)) return null;
-    return `/api/judgments/${encodeURIComponent(caseId)}`;
+    return `/api/cases/${encodeURIComponent(caseId)}/advice`;
   }
   const m = /^\/apps\/([^/]+)\/map$/.exec(path);
   const appId = m?.[1];

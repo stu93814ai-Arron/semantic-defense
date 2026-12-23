@@ -18,7 +18,7 @@ describe("probeExact / probeUrl", () => {
     expect(probeExact("/apps/new")).toBeNull();
 
     expect(probeUrl("/apps/new")).toBeNull();
-    expect(probeUrl("/judgments/case-1")).toBe("/api/judgments/case-1");
+    expect(probeUrl("/judgments/case-1")).toBe("/api/cases/case-1/advice");
     expect(probeUrl("/apps/app-alpha/map")).toBe("/api/apps/app-alpha/map");
     expect(probeUrl("/judgments")).toBe("/api/judgments");
     expect(probeUrl("/unknown")).toBeNull();
@@ -27,7 +27,7 @@ describe("probeExact / probeUrl", () => {
   it("動態路徑的合法參數一律 encodeURIComponent", () => {
     const judgmentId = "id:1";
     expect(probeUrl(`/judgments/${judgmentId}`)).toBe(
-      `/api/judgments/${encodeURIComponent(judgmentId)}`,
+      `/api/cases/${encodeURIComponent(judgmentId)}/advice`,
     );
     const appId = "app:alpha";
     expect(probeUrl(`/apps/${appId}/map`)).toBe(
