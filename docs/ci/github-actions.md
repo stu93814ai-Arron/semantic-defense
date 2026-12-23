@@ -9,7 +9,7 @@ workflow：`.github/workflows/ci.yml`。工作名稱是 `quality`（狀態檢查
 
 1. `pnpm install --frozen-lockfile`（工作流程先做一次；`ci.sh` 在沒有 `node_modules` 時會再做同一次）
 2. 必跑測試跑兩次、FLAKY 偵測、覆蓋率門檻（lines／branches／functions／statements 各 ≥70%）
-3. 型別檢查、eslint `--max-warnings=0`、jscpd、`pnpm audit`（high／critical 阻擋）
+3. 型別檢查（各套件並行，失敗即停）、eslint `--max-warnings=0`、jscpd、`pnpm audit`（high／critical 阻擋）。步驟 4／5／7／8 並行且各寫獨立 log，全部 wait 後依序印出；audit 與 sbom 另波並行。任一子行程非 0 則閘門失敗。
 4. `scripts/secrets.sh`：gitleaks 掃工作目錄與 git 歷史（checkout `fetch-depth: 0`）
 5. 平面邊界、CycloneDX SBOM
 6. E2E：仍由 `scripts/e2e.sh` 挑兩個空閒埠，並用 `flock` 鎖 `/tmp/semantic-defense-e2e.lock`。CI 不設定 `E2E_PORT`／`E2E_IDLE_PORT`，不設 `SKIP_E2E=1`
