@@ -94,6 +94,13 @@ jobs:
       # 瀏覽器與系統相依放在腳本的 E2E 計時之外，避免下載時間吃掉既有 180 秒上限。
       # scripts/e2e.sh 仍會自己挑隨機埠、取得 flock，並再執行 playwright install。
       # 這步不印套件網址以外的環境內容；失敗只重試一次。
+      # 快取鍵綁 pnpm-lock.yaml（含 @playwright/test 版本）；不設 restore-keys，避免重用舊瀏覽器。
+      - name: cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: install Playwright chromium
         timeout-minutes: 15
         run: |
