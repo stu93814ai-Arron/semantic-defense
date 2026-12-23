@@ -1,0 +1,358 @@
+[
+  {
+    "file": "nordic-1440.png",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "viewportHeight": 1200,
+    "panelCount": 2,
+    "panels": [
+      {
+        "panelIndex": 0,
+        "mode": "advice-loaded-recovery",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 255,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(46, 42, 36)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(95, 87, 75)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 245,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(46, 42, 36)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(95, 87, 75)"
+          }
+        ]
+      },
+      {
+        "panelIndex": 1,
+        "mode": "advice-null-disabled",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(95, 87, 75)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(95, 87, 75)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(95, 87, 75)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(95, 87, 75)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "nordic-1280.png",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "viewportHeight": 1200,
+    "panelCount": 2,
+    "panels": [
+      {
+        "panelIndex": 0,
+        "mode": "advice-loaded-recovery",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 255,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(46, 42, 36)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(95, 87, 75)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 245,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(46, 42, 36)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(95, 87, 75)"
+          }
+        ]
+      },
+      {
+        "panelIndex": 1,
+        "mode": "advice-null-disabled",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(95, 87, 75)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(95, 87, 75)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(95, 87, 75)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(95, 87, 75)",
+            "buttonBorderColor": "rgb(107, 99, 88)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(95, 87, 75)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "italian-1440.png",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "viewportHeight": 1200,
+    "panelCount": 2,
+    "panels": [
+      {
+        "panelIndex": 0,
+        "mode": "advice-loaded-recovery",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 255,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(30, 28, 26)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(94, 87, 81)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 245,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(30, 28, 26)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(94, 87, 81)"
+          }
+        ]
+      },
+      {
+        "panelIndex": 1,
+        "mode": "advice-null-disabled",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(94, 87, 81)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(94, 87, 81)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(94, 87, 81)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(94, 87, 81)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "file": "italian-1280.png",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "viewportHeight": 1200,
+    "panelCount": 2,
+    "panels": [
+      {
+        "panelIndex": 0,
+        "mode": "advice-loaded-recovery",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 255,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(30, 28, 26)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(94, 87, 81)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 245,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": false,
+            "buttonColor": "rgb(30, 28, 26)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": false,
+            "noteText": "",
+            "noteColor": "rgb(94, 87, 81)"
+          }
+        ]
+      },
+      {
+        "panelIndex": 1,
+        "mode": "advice-null-disabled",
+        "unaudited": [
+          {
+            "text": "未確認，可重試重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(94, 87, 81)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(94, 87, 81)"
+          },
+          {
+            "text": "尚未記為已送出重送稽核尚無案件建議，暫無法重送",
+            "display": "flex",
+            "flexWrap": "wrap",
+            "alignItems": "center",
+            "gap": "8px",
+            "color": "rgb(94, 87, 81)",
+            "width": 433,
+            "height": 48,
+            "buttonText": "重送稽核",
+            "buttonDisabled": true,
+            "buttonColor": "rgb(94, 87, 81)",
+            "buttonBorderColor": "rgb(106, 99, 93)",
+            "notePresent": true,
+            "noteText": "尚無案件建議，暫無法重送",
+            "noteColor": "rgb(94, 87, 81)"
+          }
+        ]
+      }
+    ]
+  }
+]
