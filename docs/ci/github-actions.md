@@ -16,7 +16,7 @@ workflow：`.github/workflows/ci.yml`。工作名稱是 `quality`（狀態檢查
 
 `pnpm ci`（沒有 `run`）是 pnpm 的 clean-install，不會跑上述閘門，workflow 不使用它。
 
-覆蓋率、門檻、安全測試都沒有放寬，也沒有關掉。Playwright 瀏覽器在呼叫 `pnpm run ci` 之前安裝，避免下載時間吃掉 `scripts/e2e.sh` 既有的秒數上限；秒數上限本身沒有改。
+覆蓋率、門檻、安全測試都沒有放寬，也沒有關掉。Playwright 瀏覽器在呼叫 `pnpm run ci` 之前安裝，避免下載時間吃掉 `scripts/e2e.sh` 既有的秒數上限；秒數上限本身沒有改。瀏覽器目錄 `~/.cache/ms-playwright` 以 `actions/cache` 保存，快取鍵為 `playwright-<os>-<pnpm-lock.yaml hash>`，因此 `@playwright/test` 或鎖檔一變就不重用舊瀏覽器；不設 `restore-keys`。
 
 ## 模型
 

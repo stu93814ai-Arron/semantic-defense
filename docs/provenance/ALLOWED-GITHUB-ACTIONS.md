@@ -1,6 +1,6 @@
 # 允許的 GitHub Actions（出處審查）
 
-狀態：CI 就緒（2026-11-06）。  
+狀態：CI 就緒（2026-11-06；2026-12-23 補 `actions/cache`）。  
 只收本倉庫 workflow 實際引用、且已核對出處的動作。判定不明＝不允許。  
 不收中國來源的動作、映像或下載鏡像。模型權重仍只依 [ALLOWED-MODELS.md](./ALLOWED-MODELS.md)。
 
@@ -17,6 +17,7 @@
 | --- | --- | --- | --- | --- |
 | `actions/checkout` | `3d3c42e5aac5ba805825da76410c181273ba90b1` | `v7.0.1` | GitHub 官方組織 `actions`（美國，GitHub） | tag 指向該 commit；`package.json` 版本 7.0.1；簽章 valid；`main` 比此 commit 超前 1、此 commit 不是分叉 |
 | `actions/setup-node` | `949feb2413d6458794dcd2491c4babbbce0c15c1` | `v7.1.0` | 同上 | tag 指向該 commit；`package.json` 版本 7.1.0；簽章 valid；`main` 比此 commit 超前 1、此 commit 不是分叉 |
+| `actions/cache` | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` | `v6.1.0` | 同上 | tag 指向該 commit；`package.json` 版本 6.1.0；簽章 valid；`main` 比此 commit 超前 1、此 commit 不是分叉 |
 
 ## 同次 CI 使用、但不是新依賴的工具鏈
 
@@ -32,3 +33,4 @@
 | 日期 | 說明 |
 | --- | --- |
 | 2026-11-06 | 初版：checkout v7.0.1、setup-node v7.1.0 |
+| 2026-12-23 | 新增 actions/cache v6.1.0，供 Playwright 瀏覽器快取；鍵綁 `pnpm-lock.yaml` |
