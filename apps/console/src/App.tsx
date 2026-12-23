@@ -10,6 +10,7 @@ import { NoPermissionPage } from "./pages/NoPermissionPage";
 import { WhitelistPage } from "./pages/WhitelistPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { HealthPage } from "./pages/HealthPage";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { JudgmentDetailPage } from "./pages/JudgmentDetailPage";
 import { AppChrome } from "./routing/AppChrome";
 import { ThemeSwitch } from "./theme/ThemeSwitch";
@@ -91,7 +92,14 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
         <Route element={<AppChrome />}>
-          <Route path="/admin/users" element={<ProtectedRoute hint="尚無人員資料" />} />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute>
+                <AdminUsersPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/blacklist/review"
             element={
