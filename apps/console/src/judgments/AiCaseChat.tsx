@@ -12,15 +12,16 @@ import type { CaseAdvice } from "./caseAdvice";
 import { CHAT_INPUT_MAX } from "./aiChatReply";
 import { recordChatAudit as defaultAudit, type RecordChatAudit } from "./chatAudit";
 import { createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
-import { canResend, useCaseChat } from "./useCaseChat";
+import { resendState, useCaseChat } from "./useCaseChat";
 
-type ResendProps = { busy: boolean; onResend: (id: string) => void };
+type ResendProps = { busy: boolean; pendingId: string | null; onResend: (id: string) => void };
 
-function Unaudited({ msg, busy, onResend }: { msg: StoredMsg } & ResendProps) {
-  if (!canResend(msg)) return null;
+function Unaudited({ msg, busy, pendingId, onResend }: { msg: StoredMsg } & ResendProps) {
+  const state = resendState(msg, pendingId);
+  if (!state) return null;
   return (
     <p className="case-chat__unaudited" data-testid="chat-unaudited">
-      尚未記為已送出
+      {state === "unconfirmed" ? "未確認，可重試" : "尚未記為已送出"}
       <button type="button" className="btn btn-neutral-outline" disabled={busy} onClick={() => onResend(msg.id)}>
         重送稽核
       </button>
@@ -73,7 +74,7 @@ export function AiCaseChat({ caseId, advice, store: injected, audit = defaultAud
   const user = userKey ?? sessionUser?.username ?? null;
   const store = useMemo(() => injected ?? createChatStore(undefined, user), [injected, user]);
   const chat = useCaseChat(caseId, advice, store, audit);
-  const { draft, setDraft, msgs, warn, error, sending } = chat;
+  const { draft, setDraft, msgs, warn, error, sending, pendingId } = chat;
   const usable = Boolean(caseId && advice);
   const fake = advice?.model?.kind === "fake";
 
@@ -95,7 +96,7 @@ export function AiCaseChat({ caseId, advice, store: injected, audit = defaultAud
       <ChatNotices usable={usable} caseId={caseId} warn={warn} />
       <ul className="case-chat__log" aria-live="polite">
         {msgs.map((m) => (
-          <Bubble key={m.id} msg={m} busy={sending} onResend={(id) => void chat.resend(id)} />
+          <Bubble key={m.id} msg={m} busy={sending} pendingId={pendingId} onResend={(id) => void chat.resend(id)} />
         ))}
       </ul>
       <AuditError message={error} />

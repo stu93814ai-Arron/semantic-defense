@@ -36,9 +36,19 @@ function warnFor(r: LoadResult | SaveResult): string | null {
   return r.reason === "no_user" ? NO_USER_WARN : STORE_WARN;
 }
 
-/** 可重送：使用者那則、明確記為未稽核且帶有 auditRequestId（載入時已驗 UUID）。 */
-export function canResend(m: StoredMsg): boolean {
-  return m.who === "user" && m.audited === false && typeof m.auditRequestId === "string";
+export type ResendState = "failed" | "unconfirmed" | null;
+
+/** 可重送狀態：明確失敗為 failed；已存 auditRequestId 但 audited 未定且非本頁進行中為 unconfirmed（F5-3a R3）。 */
+export function resendState(m: StoredMsg, pendingId: string | null = null): ResendState {
+  if (m.who !== "user" || typeof m.auditRequestId !== "string") return null;
+  if (m.audited === false) return "failed";
+  if (m.audited === undefined && m.id !== pendingId) return "unconfirmed";
+  return null;
+}
+
+/** 可重送：使用者那則、明確記為未稽核或未確認（非本頁進行中）且帶有 auditRequestId。 */
+export function canResend(m: StoredMsg, pendingId: string | null = null): boolean {
+  return resendState(m, pendingId) !== null;
 }
 
 /** 把 id 那則標成稽核結果；成功時在它後面插入 AI 回覆（純函式）。 */
@@ -115,6 +125,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   const [warn, setWarn] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const sendingRef = useRef(false);
   const lock: Lock = { ref: sendingRef, set: setSending };
   const cancelled = useRef(false);
@@ -129,6 +140,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
   }, []);
 
   useEffect(() => {
+    setDraft(""); // 資安 L1（#196 Low）：無論 caseId 是否為空，換身分或換案件一律清掉未送出的草稿
     if (!caseId) return;
     const r = store.load(caseId);
     const ids = conversationIds(r);
@@ -137,21 +149,10 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     setMsgs(r.ok && r.conversation ? r.conversation.messages : []);
     setWarn(warnFor(r));
     setError(null);
-    setDraft(""); // 資安 L1：換身分（store 改變）或換案件時清掉未送出的草稿
   }, [caseId, store]);
 
-  async function settle(sent: Sent, msg: StoredMsg, reply: string) {
-    const chain = withChatAuditDeadline(audit);
-    try {
-      const still = () => !cancelled.current && sameScope(scope.current, sent);
-      const r = await auditSend(chain, sent.caseId, sent, msg.auditRequestId as string, still, () =>
-        persist(scope, setWarn, sent.store, sent.caseId, sent.conv, sent.base, sent.open),
-      );
-      if (r.stay) finish({ scope, cancelled, setWarn, setError, setMsgs }, sent, msg, reply, r.outcome);
-    } finally {
-      chain.dispose();
-    }
-  }
+  const env: Env = { scope, cancelled, setWarn, setError, setMsgs };
+  const settle = (sent: Sent, msg: StoredMsg, reply: string) => runSettle(env, audit, sent, msg, reply);
 
   function snapshot(base: StoredMsg[]): Sent {
     return { store, caseId: caseId as string, conv: conv.current, open: scope.current.open, base };
@@ -163,18 +164,23 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     await locked(lock, caseId, advice, async (reply) => {
       const user = { ...stamp("user", question), auditRequestId: crypto.randomUUID() };
       const withUser = [...msgs, user];
+      setPendingId(user.id);
       setMsgs(withUser);
       setDraft("");
       const sent = snapshot(withUser); // 送出前記下 store（含 userKey）、caseId 與該則
       persist(scope, setWarn, store, sent.caseId, sent.conv, withUser, sent.open); // 本機保存不等稽核
-      await settle(sent, user, reply);
+      try {
+        await settle(sent, user, reply);
+      } finally {
+        setPendingId((cur) => (cur === user.id ? null : cur));
+      }
     });
   }
 
   async function resend(id: string) {
     if (sendingRef.current) return;
     const msg = msgs.find((m) => m.id === id);
-    if (!msg || !canResend(msg)) return;
+    if (!msg || !canResend(msg, pendingId)) return;
     await locked(lock, caseId, advice, (reply) => settle(snapshot(msgs), msg, reply));
   }
 
@@ -183,7 +189,7 @@ export function useCaseChat(caseId: string | null, advice: CaseAdvice | null, st
     return msgs.flatMap((m) => (m.who === "ai" ? (reply === null ? [] : [{ ...m, text: reply }]) : [m]));
   }, [msgs, caseId, advice]);
 
-  return { draft, setDraft, msgs: shown, warn, error, sending, submit, resend };
+  return { draft, setDraft, msgs: shown, warn, error, sending, pendingId, submit, resend };
 }
 
 type Sent = { store: ChatStore; caseId: string; conv: string; open: string; base: StoredMsg[] };
@@ -206,6 +212,19 @@ type Env = {
   setError: (e: string | null) => void;
   setMsgs: (m: StoredMsg[]) => void;
 };
+
+async function runSettle(env: Env, audit: RecordChatAudit, sent: Sent, msg: StoredMsg, reply: string) {
+  const chain = withChatAuditDeadline(audit);
+  try {
+    const still = () => !env.cancelled.current && sameScope(env.scope.current, sent);
+    const r = await auditSend(chain, sent.caseId, sent, msg.auditRequestId as string, still, () =>
+      persist(env.scope, env.setWarn, sent.store, sent.caseId, sent.conv, sent.base, sent.open),
+    );
+    if (r.stay) finish(env, sent, msg, reply, r.outcome);
+  } finally {
+    chain.dispose();
+  }
+}
 
 function persist(scope: ScopeRef, warn: (w: string | null) => void, target: ChatStore, cid: string, conversationId: string, next: StoredMsg[], openRequestId: string) {
   const r = target.save({ caseId: cid, conversationId, messages: next, ...(openRequestId ? { openRequestId } : {}) });
