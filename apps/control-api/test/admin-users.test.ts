@@ -19,13 +19,18 @@ const ACCOUNTS = [
 ] as const;
 
 let app: ControlApi;
+const lines: string[] = [];
 
 afterEach(async () => {
+  lines.length = 0;
   if (app) await app.close();
 });
 
-async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000 });
+async function boot(captureLog = false): Promise<ControlApi> {
+  app = await buildApp({
+    idleTimeoutMs: 60_000,
+    ...(captureLog ? { logger: { level: "info" as const, stream: { write: (line: string) => { lines.push(line); } } } } : {}),
+  });
   await seedPhase2Fixtures(app);
   return app;
 }
@@ -73,6 +78,45 @@ describe("GET /api/admin/users", () => {
     expect((await get(USERS)).statusCode).toBe(401);
     expect((await get(USERS, await as("operator1", "pass-operator-1"))).statusCode).toBe(403);
     expect((await get(USERS, await as("owner1", "pass-owner-1"))).statusCode).toBe(403);
+  });
+});
+
+describe("GET /api/admin/users W1d-1 殘留 Low", () => {
+  const LEAK_ROLE = "role-leak-w1d1-9f3c";
+
+  it("DB 無效 role 導致契約失敗時回固定 500，本文與 log 都不含該無效值", async () => {
+    await boot(true);
+    const cons = await app.db.query<{ conname: string }>(
+      "SELECT conname FROM pg_constraint WHERE conrelid = 'users'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%role%'",
+    );
+    const name = cons.rows[0]?.conname;
+    if (!name) throw new Error("missing users role check");
+    await app.db.exec(`ALTER TABLE users DROP CONSTRAINT ${name}`);
+    await app.db.query("UPDATE users SET role = $1 WHERE username = 'operator1'", [LEAK_ROLE]);
+    const res = await get(USERS, await as("admin1", "pass-admin-1"));
+    expect(res.statusCode, res.body).toBe(500);
+    expect(res.json()).toEqual({ error: "伺服器錯誤" });
+    expect(res.body).not.toContain(LEAK_ROLE);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain(LEAK_ROLE);
+  });
+
+  it("ORDER BY id：後插入的較小 id 仍排在前面", async () => {
+    await boot();
+    const hash = await app.db.query<{ password_hash: string }>(
+      "SELECT password_hash FROM users WHERE username = 'admin1'",
+    );
+    const passwordHash = hash.rows[0]?.password_hash;
+    if (!passwordHash) throw new Error("missing hash");
+    await app.db.query(
+      "INSERT INTO users (id, username, password_hash, role) VALUES (100, 'zeta-user', $1, 'operator'), (50, 'alpha-user', $1, 'operator')",
+      [passwordHash],
+    );
+    const res = await get(USERS, await as("admin1", "pass-admin-1"));
+    expect(res.statusCode, res.body).toBe(200);
+    const ids = AdminUserListSchema.parse(res.json()).items.map((row) => row.id);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(ids.indexOf(50)).toBeLessThan(ids.indexOf(100));
   });
 });
 

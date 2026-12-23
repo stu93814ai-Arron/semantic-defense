@@ -22,7 +22,7 @@ import { registerBlacklistRoutes } from "./blacklist.js";
 import { registerPendingRoutes } from "./pending.js";
 import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
-import { badJsonError, installErrorHandler, safeErr, withSafeReqLog } from "./errors.js";
+import { badJsonError, installErrorHandler, pathOnly, safeErr, SERVER_ERROR_BODY, withSafeReqLog } from "./errors.js";
 import { type TickOpts } from "./judge.js";
 import { alertHealthCounts, deliverDueAlerts, enabledAlertChannels, type AlertChannel, type AlertSender } from "./alert-outbox.js";
 import { judgeHealthCounts, parseJudgeAlertConfig, runJudgeTickWithAlerts, type JudgeAlertConfig } from "./judge-alerts.js";
@@ -174,11 +174,16 @@ function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
     app.get(url, { config: { roles: op } }, empty);
   }
   app.get("/api/versions", { config: { roles: admin } }, empty);
-  app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async () => {
+  app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async (req, reply) => {
     const found = await db.query<{ id: number; username: string; role: string }>(
       "SELECT id, username, role FROM users ORDER BY id",
     );
-    return AdminUserListSchema.parse({ items: found.rows });
+    const parsed = AdminUserListSchema.safeParse({ items: found.rows });
+    if (!parsed.success) {
+      req.log.error({ method: req.method, url: pathOnly(req.url) }, "人員清單回應未過契約");
+      return reply.code(500).send(SERVER_ERROR_BODY);
+    }
+    return parsed.data;
   });
   app.get("/api/health", { config: { roles: admin } }, async () => ({ status: "ok", alerts: await alertHealthCounts(db, now()), judge: await judgeHealthCounts(db) }));
 }
