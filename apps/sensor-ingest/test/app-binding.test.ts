@@ -1,11 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const T0 = 1_800_000_000_000;
 const flow = (app_id: string) => ({

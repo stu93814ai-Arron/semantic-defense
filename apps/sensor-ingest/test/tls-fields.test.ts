@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
 /**
  * O5a ingest（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
@@ -9,10 +9,7 @@ import { buildIngest, openTestDb, seedToken } from "./helpers.js";
  * 客戶端憑證欄位不得寫成 tls_server_cert_sha256。
  */
 
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const IN = "10.1.2.3";
 const T0 = 1_800_000_000_000;
