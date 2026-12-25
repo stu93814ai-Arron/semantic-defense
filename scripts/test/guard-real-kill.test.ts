@@ -442,7 +442,7 @@ function bracketKillMiss(source: string, file: string): string[] {
 
 function reflectKillMiss(source: string, file: string): string[] {
   const hits: string[] = [];
-  const re = /Reflect\.apply\(\s*[A-Za-z_$][\w$]*\.kill\b/g;
+  const re = /Reflect\.apply\(\s*[A-Za-z_$][\w$]*(?:\.kill\b|\s*\[\s*(['"])kill\1\s*\])/g;
   for (const match of source.matchAll(re)) {
     if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
     hits.push(`${file}: miss:reflect`);
@@ -469,12 +469,27 @@ function destructureKillMiss(source: string, file: string): string[] {
   return hits;
 }
 
-// 變數鍵無法證明不是 kill。process 沿用字面中括號的放行。
+function killishReceiver(name: string): boolean {
+  if (name === "process") return false;
+  return /child|worker/i.test(name) || /^(?:proc|cp)$/i.test(name);
+}
+
+function keyAssignedKill(source: string, key: string): boolean {
+  if (!key) return false;
+  for (const match of source.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*)/g)) {
+    if ((match[1] ?? "") === key && (match[2] ?? "").includes("kill")) return true;
+  }
+  return false;
+}
+
+// 變數鍵只在接收者像 child／worker，或鍵被指到含 kill 的值時才報。process 沿用字面中括號的放行。
 function computedKeyMiss(source: string, file: string): string[] {
   const hits: string[] = [];
   const re = /(?:^|[^\w$])([A-Za-z_$][\w$]*)\s*\[\s*([A-Za-z_$][\w$]*)\s*\]\s*\(/g;
   for (const match of source.matchAll(re)) {
-    if ((match[1] ?? "") === "process") continue;
+    const recv = match[1] ?? "";
+    if (recv === "process") continue;
+    if (!killishReceiver(recv) && !keyAssignedKill(source, match[2] ?? "")) continue;
     if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
     hits.push(`${file}: miss:computed-key`);
   }
@@ -483,9 +498,72 @@ function computedKeyMiss(source: string, file: string): string[] {
 
 function killCallMiss(source: string, file: string): string[] {
   const hits: string[] = [];
-  for (const match of source.matchAll(/\.kill\s*\.\s*call\s*\(/g)) {
+  const plain = /\.kill\s*\.\s*call\s*\(/g;
+  const commented = /\.kill\s*\/\*[\s\S]*?\*\/\s*\.\s*call\s*\(/g;
+  for (const match of [...source.matchAll(plain), ...source.matchAll(commented)]) {
     if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
     hits.push(`${file}: miss:kill-call`);
+  }
+  return hits;
+}
+
+function concatKeyMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /\[\s*(['"])k\1\s*\+\s*(['"])ill\2\s*\]\s*\(/g;
+  for (const match of source.matchAll(re)) {
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:concat-key`);
+  }
+  return hits;
+}
+
+function globalKillCall(rest: string): boolean {
+  const dotted = rest.match(/^\s*\.\s*([A-Za-z]+)\s*\(/);
+  if (dotted?.[1] === "kill") return true;
+  const bracket = rest.match(/^\s*\[\s*(['"])([A-Za-z]+)\1\s*\]\s*\(/);
+  return bracket?.[2] === "kill";
+}
+
+function globalProcessKillMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const host = /(?:globalThis\s*\.\s*process|global\s*\[\s*(['"])process\1\s*\])/g;
+  for (const match of source.matchAll(host)) {
+    const at = match.index ?? 0;
+    if (!globalKillCall(source.slice(at + match[0].length))) continue;
+    if (hasGuard(bodyAround(source, at))) continue;
+    hits.push(`${file}: miss:global-process-kill`);
+  }
+  return hits;
+}
+
+function pushFunctionKillName(names: string[], source: string, re: RegExp): void {
+  for (const match of source.matchAll(re)) {
+    const open = source.indexOf("(", (match.index ?? 0) + match[0].length - 1);
+    if (open < 0 || !callSpan(source, open).includes("kill")) continue;
+    const name = match[1] ?? "";
+    if (name) names.push(name);
+  }
+}
+
+function functionKillNames(source: string): string[] {
+  const names: string[] = [];
+  pushFunctionKillName(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*Function\s*\(/g);
+  pushFunctionKillName(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new\s+Function\s*\(/g);
+  return names;
+}
+
+function functionKillMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const names = functionKillNames(source);
+  for (const match of source.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (!names.includes(match[1] ?? "")) continue;
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:function-kill`);
+  }
+  const concat = /Function\s*\([^)]*\)\s*\(\s*\)\s*\[\s*(['"])k\1\s*\+\s*(['"])ill\2\s*\]\s*\(/g;
+  for (const match of source.matchAll(concat)) {
+    if (hasGuard(bodyAround(source, match.index ?? 0))) continue;
+    hits.push(`${file}: miss:function-kill`);
   }
   return hits;
 }
@@ -497,10 +575,38 @@ function pushAlias(names: string[], source: string, re: RegExp): void {
   }
 }
 
+function collectWorkerAs(names: string[], spec: string, alias: RegExp): void {
+  for (const match of spec.matchAll(alias)) {
+    const name = match[1] ?? "";
+    if (name && name !== "Worker") names.push(name);
+  }
+}
+
+function importWorkerAliases(source: string): string[] {
+  const names: string[] = [];
+  const re = /import\s*\{([^}]+)\}\s*from\s*['"](?:node:)?worker_threads['"]/g;
+  for (const match of source.matchAll(re)) {
+    collectWorkerAs(names, match[1] ?? "", /(?:^|,)\s*Worker\s+as\s+([A-Za-z_$][\w$]*)/g);
+  }
+  return names;
+}
+
+function pulledWorkerAliases(source: string): string[] {
+  const names: string[] = [];
+  const from = "(?:await\\s+import|require)\\s*\\(\\s*['\"](?:node:)?worker_threads['\"]\\s*\\)";
+  const created = "createRequire\\s*\\([^)]*\\)\\s*\\(\\s*['\"](?:node:)?worker_threads['\"]\\s*\\)";
+  const re = new RegExp(`(?:const|let|var)\\s*\\{([^}]+)\\}\\s*=\\s*(?:${from}|${created})`, "g");
+  for (const match of source.matchAll(re)) {
+    collectWorkerAs(names, match[1] ?? "", /(?:^|,)\s*Worker\s*:\s*([A-Za-z_$][\w$]*)/g);
+  }
+  return names;
+}
+
 function workerAliasNames(source: string): string[] {
   const names: string[] = [];
   pushAlias(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?<![\w$])Worker\b/g);
   pushAlias(names, source, /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[A-Za-z_$][\w$]*\.Worker\b/g);
+  names.push(...importWorkerAliases(source), ...pulledWorkerAliases(source));
   return names;
 }
 
@@ -528,6 +634,17 @@ function requireWorkerMiss(source: string, file: string): string[] {
   return hits;
 }
 
+function dynamicWorkerMiss(source: string, file: string): string[] {
+  const hits: string[] = [];
+  const re = /new\s*\(\s*await\s+import\(\s*(['"])(?:node:)?worker_threads\1\s*\)\s*\)\s*\.Worker/g;
+  for (const match of source.matchAll(re)) {
+    const open = source.indexOf("(", (match.index ?? 0) + match[0].length);
+    if (open < 0 || hasGuard(callSpan(source, open))) continue;
+    hits.push(`${file}: miss:dynamic-worker`);
+  }
+  return hits;
+}
+
 function fileMisses(source: string, file: string): string[] {
   return [
     ...nodeMiss(source, file),
@@ -543,6 +660,10 @@ function fileMisses(source: string, file: string): string[] {
     ...killCallMiss(source, file),
     ...aliasWorkerMiss(source, file),
     ...requireWorkerMiss(source, file),
+    ...concatKeyMiss(source, file),
+    ...globalProcessKillMiss(source, file),
+    ...functionKillMiss(source, file),
+    ...dynamicWorkerMiss(source, file),
   ];
 }
 
@@ -677,15 +798,15 @@ it("process 的變數鍵呼叫不是 child 漏網", () => {
   expect(fileMisses("process[k](1, 0);", "p.ts").join("\n")).not.toContain("miss:computed-key");
 });
 
-// 字串拆開，避免這個測試檔自己被掃描當成漏網。實作前以 it.fails 釘住。
-it.fails("掃描抓到 process 串接鍵 kill", () => {
+// 字串拆開，避免這個測試檔自己被掃描當成漏網。實作後 it.fails 已改回 it()。
+it("掃描抓到 process 串接鍵 kill", () => {
   const dq = ["process['k' + 'il", "l'](9, 'SIGKILL')"].join("");
   const sq = ["process[\"k\" + \"il", "l\"](9, \"SIGKILL\")"].join("");
   expect(fileMisses(dq, "a.ts").join("\n")).toMatch(/miss:/);
   expect(fileMisses(sq, "b.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到 globalThis.process 的 kill", () => {
+it("掃描抓到 globalThis.process 的 kill", () => {
   const dotted = ["globalThis.process.k", "ill(9, 'SIGKILL')"].join("");
   const bracket = ["globalThis.process['k", "ill'](9, 'SIGKILL')"].join("");
   const viaGlobal = ["global['process'].k", "ill(9, 'SIGKILL')"].join("");
@@ -695,17 +816,17 @@ it.fails("掃描抓到 globalThis.process 的 kill", () => {
   expect(fileMisses("process.kill(9, 0);", "p.ts").join("\n")).not.toMatch(/miss:child\.kill|miss:global-process-kill/);
 });
 
-it.fails("掃描抓到註解隔開的 kill.call", () => {
+it("掃描抓到註解隔開的 kill.call", () => {
   const src = ["child.k", "ill/*x*/.call(child, 9)"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到 Reflect.apply 的中括號 kill", () => {
+it("掃描抓到 Reflect.apply 的中括號 kill", () => {
   const src = ["Reflect.apply(child['k", "ill'], child, [9])"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到 Function 綁出的 kill 再呼叫", () => {
+it("掃描抓到 Function 綁出的 kill 再呼叫", () => {
   const bound = ["const k = Fun", "ction('return process.k", "ill')(); k(9, 'SIGKILL')"].join("");
   const neu = ["const k = new Fun", "ction('c','return c.k", "ill')(child); k(9)"].join("");
   const concat = ["Fun", "ction('return process')()['k'+'il", "l'](9)"].join("");
@@ -714,24 +835,24 @@ it.fails("掃描抓到 Function 綁出的 kill 再呼叫", () => {
   expect(fileMisses(concat, "c.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到 import 別名的 Worker", () => {
+it("掃描抓到 import 別名的 Worker", () => {
   const src = ["import { Work", "er as W } from 'node:worker_threads'; new W('./w.js')"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到 await import 的 Worker", () => {
+it("掃描抓到 await import 的 Worker", () => {
   const src = ["new (await import('node:worker_threa", "ds')).Work", "er('./w.js')"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("掃描抓到解構別名的 Worker", () => {
+it("掃描抓到解構別名的 Worker", () => {
   const req = ["const { Work", "er: W } = require('node:worker_threa", "ds'); new W('./w.js')"].join("");
   const dyn = ["const { Work", "er: W } = await import('node:worker_threa", "ds'); new W('./w.js')"].join("");
   expect(fileMisses(req, "a.ts").join("\n")).toMatch(/miss:/);
   expect(fileMisses(dyn, "b.ts").join("\n")).toMatch(/miss:/);
 });
 
-it.fails("無關物件的變數鍵呼叫不是 computed-key 漏網", () => {
+it("無關物件的變數鍵呼叫不是 computed-key 漏網", () => {
   const src = ["const obj = { a: () => 1 }; obj[key", "]()"].join("");
   expect(fileMisses(src, "a.ts").join("\n")).not.toContain("miss:computed-key");
 });
