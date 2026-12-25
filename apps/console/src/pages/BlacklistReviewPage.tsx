@@ -8,6 +8,13 @@ import type { AdminApiErr } from "../review/adminApi";
 import { resolveListShortIds, type ShortIdParts } from "../caseId/shortId";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
+import {
+  explanationLines,
+  formatAiStatus,
+  intentLabel,
+  validIntent,
+  validModelScore,
+} from "../review/pendingAdvice";
 
 const ACTION_FAILED_TEXT = "請求無法完成";
 
@@ -65,6 +72,59 @@ function TaipeiTime({ iso }: { iso: string }) {
   );
 }
 
+function AiReasonCell({ item }: { item: PendingCandidate }) {
+  const intent = validIntent(item.intent_class);
+  const lines = explanationLines(item.explanation);
+  if (!intent && lines.length === 0) {
+    return (
+      <td data-testid={`ai-reason-${item.case_id}`}>
+        <span className="muted">AI 尚未啟用</span>
+      </td>
+    );
+  }
+  return (
+    <td data-testid={`ai-reason-${item.case_id}`}>
+      <div className="ai-reason-cell">
+        {intent ? (
+          <span className="ai-intent-tag" data-testid={`ai-intent-${item.case_id}`}>
+            {intentLabel(intent)}
+          </span>
+        ) : null}
+        {lines.length > 0 ? (
+          <div className="ai-reason-body" tabIndex={0} aria-label="AI 理由">
+            {lines.map((line, i) => (
+              <p key={i} className="ai-reason-line">
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </td>
+  );
+}
+
+function ConfidenceCell({ item }: { item: PendingCandidate }) {
+  const modelScore = validModelScore(item.model_score);
+  if (modelScore === undefined) {
+    return <td className="mono">{item.confidence}</td>;
+  }
+  return (
+    <td data-testid={`confidence-${item.case_id}`}>
+      <div className="confidence-stack">
+        <div className="confidence-pair" data-testid={`rule-score-${item.case_id}`}>
+          <span className="confidence-label">規則</span>
+          <span className="mono nowrap">{item.confidence}</span>
+        </div>
+        <div className="confidence-pair" data-testid={`model-score-${item.case_id}`}>
+          <span className="confidence-label">模型</span>
+          <span className="mono nowrap">{modelScore}</span>
+        </div>
+      </div>
+    </td>
+  );
+}
+
 function PendingRow(props: {
   item: PendingCandidate;
   shortParts?: ShortIdParts;
@@ -91,8 +151,8 @@ function PendingRow(props: {
         </p>
       </td>
       <td>尚未接線</td>
-      <td data-testid={`ai-reason-${item.case_id}`}>AI 尚未啟用</td>
-      <td className="mono">{item.confidence}</td>
+      <AiReasonCell item={item} />
+      <ConfidenceCell item={item} />
       <td>
         核准後封鎖 <wbr />
         <span className="nowrap">24 小時</span>
@@ -209,7 +269,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
       <p className="review-banner card">
         <b>{items.length} 件待審</b>
         <span>信心範圍尚未接線。</span>
-        <span data-testid="review-ai-status">AI 尚未啟用</span>
+        <span data-testid="review-ai-status">{formatAiStatus(items)}</span>
       </p>
       <ReviewAlerts
         message={message}
