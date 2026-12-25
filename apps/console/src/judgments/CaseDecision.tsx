@@ -5,6 +5,7 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { reviewSource } from "../review/reviewSource";
+import { ShortId } from "../caseId/ShortId";
 
 export const DECISION_TIMEOUT_MS = 10_000;
 const MESSAGE_MAX = 200;
@@ -130,10 +131,15 @@ function DecisionStatus({ phase, caseId }: { phase: Phase; caseId: string }) {
     );
   }
   if (phase.kind === "idle") return <p data-testid="decision-result" />;
-  const text = phase.kind === "submitting" ? `${verbOf(phase.action)}送出中…` : `案件 ${caseId}：${`已${verbOf(phase.action)}`}（由人員確認送出）`;
   return (
     <p aria-live="polite" data-testid="decision-result">
-      {text}
+      {phase.kind === "submitting" ? (
+        `${verbOf(phase.action)}送出中…`
+      ) : (
+        <>
+          案件 <ShortId id={caseId} />：已{verbOf(phase.action)}（由人員確認送出）
+        </>
+      )}
     </p>
   );
 }

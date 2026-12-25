@@ -47,7 +47,7 @@ describe("ShortId 與 CopyCaseIdButton", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("剪貼簿失敗時以 role=status 顯示「無法複製」並於 2 秒後清除", async () => {
@@ -64,6 +64,6 @@ describe("ShortId 與 CopyCaseIdButton", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

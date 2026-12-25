@@ -13,6 +13,7 @@ import { CHAT_INPUT_MAX } from "./aiChatReply";
 import { recordChatAudit as defaultAudit, type RecordChatAudit } from "./chatAudit";
 import { createChatStore, type ChatStore, type StoredMsg } from "./chatStore";
 import { resendState, useCaseChat } from "./useCaseChat";
+import { ShortId } from "../caseId/ShortId";
 
 type ResendProps = { busy: boolean; usable: boolean; pendingId: string | null; onResend: (id: string) => void };
 
@@ -46,7 +47,7 @@ function ChatNotices({ usable, caseId, warn }: { usable: boolean; caseId: string
   return (
     <>
       <p className="case-chat__note">
-        {usable ? `已帶入案件 ${caseId}。` : "沒有可詢問的案件，無法送出。"}
+        {usable && caseId ? (<>已帶入案件 <ShortId id={caseId} />。</>) : "沒有可詢問的案件，無法送出。"}
         回覆只複述本頁內容；對話保存在這台電腦的瀏覽器，只顯示目前登入者的對話；同一台電腦若直接查看瀏覽器儲存，仍可能看到其他人的對話。送出時會寫入稽核（不含對話內容）。
       </p>
       {warn ? (

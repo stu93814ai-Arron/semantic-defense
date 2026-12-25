@@ -56,6 +56,6 @@ describe("L3b：待審表格案件編號縮寫、相撞加長與複製鈕", () =
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import { CaseDecision } from "../judgments/CaseDecision";
 import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
 import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
 import { isJudgmentCaseId } from "../routing/safeSegment";
+import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 
 const UNREACHABLE_MESSAGE = "後端無法連線，請稍後再試";
 const EMPTY_HINT = "尚無此案件資料";
@@ -166,9 +167,15 @@ function AiPanel({ advice, caseId, notReady }: { advice: CaseAdvice | null; case
   );
 }
 
-function eyebrowFor(caseId: string | undefined, advice: CaseAdvice | null): string {
-  if (!caseId || !isJudgmentCaseId(caseId)) return "待判斷";
-  return advice ? `封鎖 / 待審佇列 / ${caseId}` : `待判斷 / ${caseId}`;
+function Eyebrow({ caseId, advice }: { caseId: string | undefined; advice: CaseAdvice | null }) {
+  if (!caseId || !isJudgmentCaseId(caseId)) return <p className="eyebrow">待判斷</p>;
+  return (
+    <p className="eyebrow">
+      {advice ? "封鎖 / 待審佇列 / " : "待判斷 / "}
+      <ShortId id={caseId} />
+      <CopyCaseIdButton caseId={caseId} />
+    </p>
+  );
 }
 
 export function JudgmentDetailPage() {
@@ -196,11 +203,9 @@ export function JudgmentDetailPage() {
   }, [caseId, attempt]);
 
   const advice = view.kind === "ok" ? view.advice : null;
-  const eyebrow = eyebrowFor(caseId, advice);
-
   return (
     <main className="case-detail" data-model-kind={advice?.model?.kind}>
-      <p className="eyebrow">{eyebrow}</p>
+      <Eyebrow caseId={caseId} advice={advice} />
       <h1>{titleFor("/judgments/:id")}</h1>
       {advice?.model?.kind === "fake" ? <FakeModelBanner /> : null}
       <StatusBanner view={view} onRetry={() => setAttempt((n) => n + 1)} />
