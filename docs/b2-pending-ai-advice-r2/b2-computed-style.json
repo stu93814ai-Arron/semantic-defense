@@ -1,0 +1,326 @@
+[
+  {
+    "file": "review-nordic-1440.png",
+    "page": "blacklist-review",
+    "tip": "b4835256f980c465e67bf553c2be83392a53c054",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(236, 228, 214)",
+      "borderColor": "rgb(217, 205, 184)",
+      "borderRadius": "999px",
+      "color": "rgb(46, 42, 36)",
+      "fontSize": "12px"
+    },
+    "aiReasonBodies": [
+      {
+        "caseId": "ai-reason-11111111-1111-4111-8111-111111111111",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 432,
+        "clientHeight": 432,
+        "clipped": false,
+        "lineCount": 4,
+        "lastLineFullyVisible": true,
+        "lastLineText": "跨時段多輪探測未見合法認證紀錄，整體風險傾向高於常態監控門檻"
+      },
+      {
+        "caseId": "ai-reason-22222222-2222-4222-8222-222222222222",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 79,
+        "clientHeight": 79,
+        "clipped": false,
+        "lineCount": 1,
+        "lastLineFullyVisible": true,
+        "lastLineText": "呈現固定間隔的週期性外連訊號，疑似異常信標回報"
+      }
+    ],
+    "aiReasonBody": {
+      "tabIndex": null,
+      "maxHeight": "none",
+      "overflowY": "visible",
+      "scrollbarWidth": "auto",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 432,
+      "clientHeight": 432,
+      "color": "rgb(46, 42, 36)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(95, 87, 75)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-nordic-1280.png",
+    "page": "blacklist-review",
+    "tip": "b4835256f980c465e67bf553c2be83392a53c054",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(236, 228, 214)",
+      "borderColor": "rgb(217, 205, 184)",
+      "borderRadius": "999px",
+      "color": "rgb(46, 42, 36)",
+      "fontSize": "12px"
+    },
+    "aiReasonBodies": [
+      {
+        "caseId": "ai-reason-11111111-1111-4111-8111-111111111111",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 905,
+        "clientHeight": 905,
+        "clipped": false,
+        "lineCount": 4,
+        "lastLineFullyVisible": true,
+        "lastLineText": "跨時段多輪探測未見合法認證紀錄，整體風險傾向高於常態監控門檻"
+      },
+      {
+        "caseId": "ai-reason-22222222-2222-4222-8222-222222222222",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 158,
+        "clientHeight": 158,
+        "clipped": false,
+        "lineCount": 1,
+        "lastLineFullyVisible": true,
+        "lastLineText": "呈現固定間隔的週期性外連訊號，疑似異常信標回報"
+      }
+    ],
+    "aiReasonBody": {
+      "tabIndex": null,
+      "maxHeight": "none",
+      "overflowY": "visible",
+      "scrollbarWidth": "auto",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 905,
+      "clientHeight": 905,
+      "color": "rgb(46, 42, 36)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(95, 87, 75)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-italian-1440.png",
+    "page": "blacklist-review",
+    "tip": "b4835256f980c465e67bf553c2be83392a53c054",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(241, 237, 232)",
+      "borderColor": "rgb(226, 220, 212)",
+      "borderRadius": "0px",
+      "color": "rgb(30, 28, 26)",
+      "fontSize": "12px"
+    },
+    "aiReasonBodies": [
+      {
+        "caseId": "ai-reason-11111111-1111-4111-8111-111111111111",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 432,
+        "clientHeight": 432,
+        "clipped": false,
+        "lineCount": 4,
+        "lastLineFullyVisible": true,
+        "lastLineText": "跨時段多輪探測未見合法認證紀錄，整體風險傾向高於常態監控門檻"
+      },
+      {
+        "caseId": "ai-reason-22222222-2222-4222-8222-222222222222",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 79,
+        "clientHeight": 79,
+        "clipped": false,
+        "lineCount": 1,
+        "lastLineFullyVisible": true,
+        "lastLineText": "呈現固定間隔的週期性外連訊號，疑似異常信標回報"
+      }
+    ],
+    "aiReasonBody": {
+      "tabIndex": null,
+      "maxHeight": "none",
+      "overflowY": "visible",
+      "scrollbarWidth": "auto",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 432,
+      "clientHeight": 432,
+      "color": "rgb(30, 28, 26)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(94, 87, 81)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-italian-1280.png",
+    "page": "blacklist-review",
+    "tip": "b4835256f980c465e67bf553c2be83392a53c054",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(241, 237, 232)",
+      "borderColor": "rgb(226, 220, 212)",
+      "borderRadius": "0px",
+      "color": "rgb(30, 28, 26)",
+      "fontSize": "12px"
+    },
+    "aiReasonBodies": [
+      {
+        "caseId": "ai-reason-11111111-1111-4111-8111-111111111111",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 905,
+        "clientHeight": 905,
+        "clipped": false,
+        "lineCount": 4,
+        "lastLineFullyVisible": true,
+        "lastLineText": "跨時段多輪探測未見合法認證紀錄，整體風險傾向高於常態監控門檻"
+      },
+      {
+        "caseId": "ai-reason-22222222-2222-4222-8222-222222222222",
+        "tabIndex": null,
+        "ariaLabel": null,
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "scrollbarWidth": "auto",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 158,
+        "clientHeight": 158,
+        "clipped": false,
+        "lineCount": 1,
+        "lastLineFullyVisible": true,
+        "lastLineText": "呈現固定間隔的週期性外連訊號，疑似異常信標回報"
+      }
+    ],
+    "aiReasonBody": {
+      "tabIndex": null,
+      "maxHeight": "none",
+      "overflowY": "visible",
+      "scrollbarWidth": "auto",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 905,
+      "clientHeight": 905,
+      "color": "rgb(30, 28, 26)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(94, 87, 81)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  }
+]
