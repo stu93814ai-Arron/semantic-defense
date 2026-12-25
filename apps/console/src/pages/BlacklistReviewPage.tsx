@@ -9,6 +9,7 @@ import { resolveListShortIds, type ShortIdParts } from "../caseId/shortId";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
 
+const ACTION_FAILED_TEXT = "請求無法完成";
 
 /** 動作結果標明案件；後端字串截斷 200 字，5xx／連不上一律固定前端文案。 */
 type DecisionNotice = { caseId: string; text: string };
@@ -125,6 +126,33 @@ function PendingRow(props: {
   );
 }
 
+/** C3：載入待審清單；tick 變更即重整。已取消的舊請求（成功或 reject）不覆蓋新狀態；reject 時 fail-closed。 */
+function usePendingLoader(
+  tick: number,
+  setItems: (items: PendingCandidate[]) => void,
+  setListError: (message: string | null) => void,
+) {
+  useEffect(() => {
+    let cancelled = false;
+    void reviewSource.listPending().then(
+      (pending) => {
+        if (cancelled) return;
+        setItems(pending.ok ? pending.value : []);
+        setListError(pending.ok ? null : pending.message);
+      },
+      () => {
+        // C3：listPending 拋錯時 fail-closed：清空清單並顯示固定錯誤；已取消的舊請求不覆蓋新狀態。
+        if (cancelled) return;
+        setItems([]);
+        setListError(UNREACHABLE_MESSAGE);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [tick, setItems, setListError]);
+}
+
 export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   const { user } = useAuth();
   const [tick, setTick] = useState(0);
@@ -137,17 +165,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   const unreachable = reviewSource.isUnreachable();
   const now = nowIso ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
-  useEffect(() => {
-    let cancelled = false;
-    void reviewSource.listPending().then((pending) => {
-      if (cancelled) return;
-      setItems(pending.ok ? pending.value : []);
-      setListError(pending.ok ? null : pending.message);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [tick]);
+  usePendingLoader(tick, setItems, setListError);
 
   function refresh() {
     setTick((n) => n + 1);
@@ -165,6 +183,9 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
       const r = await act(caseId);
       setMessage(decisionMessage(caseId, r, okText));
       refresh();
+    } catch {
+      // C3：動作拋錯時不留下 unhandled rejection，fail-closed 顯示固定錯誤（不採用例外內容）。
+      setMessage({ caseId, text: ACTION_FAILED_TEXT });
     } finally {
       inFlight.current.delete(caseId);
       setBusyIds(new Set(inFlight.current));

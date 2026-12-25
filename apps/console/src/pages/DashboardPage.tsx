@@ -5,6 +5,7 @@ import type { ListedEntry, PendingCandidate } from "../review/types";
 import { titleFor } from "../roles";
 import { summarizeListed } from "./dashboardStats";
 import { DemoDataMarker } from "../review/DemoDataMarker";
+import { UNREACHABLE_MESSAGE } from "../truncateMessage";
 
 type LoadState<T> =
   | { status: "loading" }
@@ -74,9 +75,15 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
 
   useEffect(() => {
     let cancelled = false;
-    void reviewSource.listPending().then((p) => {
-      if (!cancelled) setPending(toState(p));
-    });
+    void reviewSource.listPending().then(
+      (p) => {
+        if (!cancelled) setPending(toState(p));
+      },
+      () => {
+        // C3：listPending 拋錯時 fail-closed 顯示固定錯誤；卸載後不寫入狀態。
+        if (!cancelled) setPending({ status: "err", message: UNREACHABLE_MESSAGE });
+      },
+    );
     void reviewSource.listActive().then((l) => {
       if (!cancelled) setListed(toState(l));
     });
