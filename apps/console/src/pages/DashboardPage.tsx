@@ -1,4 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
+import type { IntentStatus } from "@semantic-defense/contracts/browser";
+import { useOptionalAuthUser } from "../auth";
+import { FakeModelBadge } from "../judgments/FakeModelMark";
+import { fetchIntentStatus, INTENT_STATUS_ERROR } from "../judgments/intentStatusApi";
 import type { AdminApiResult } from "../review/adminApi";
 import { reviewSource } from "../review/reviewSource";
 import type { ListedEntry, PendingCandidate } from "../review/types";
@@ -68,10 +72,86 @@ function UnwiredWidgets() {
   );
 }
 
+function useOptionalRole(): string | null {
+  try {
+    return useOptionalAuthUser()?.role ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function IntentStatusBody({ status }: { status: IntentStatus }) {
+  if (!status.enabled) {
+    return (
+      <>
+        <div className="dashboard-ai-status">
+          <span className="status-tag" data-tone="neutral" data-testid="dashboard-ai-tag">
+            未啟用
+          </span>
+        </div>
+        <p className="muted">AI 意圖引擎尚未啟用</p>
+      </>
+    );
+  }
+  const { model } = status;
+  return (
+    <>
+      <div className="dashboard-ai-status">
+        <span className="status-tag" data-tone="success" data-testid="dashboard-ai-tag">
+          已啟用
+        </span>
+        {model?.kind === "fake" ? <FakeModelBadge /> : null}
+      </div>
+      {model ? (
+        <dl className="dashboard-ai-model">
+          <div className="dashboard-ai-model-row">
+            <dt className="muted">模型</dt>
+            <dd className="mono" data-testid="dashboard-ai-model-id">
+              {model.id}
+            </dd>
+          </div>
+          <div className="dashboard-ai-model-row">
+            <dt className="muted">版本</dt>
+            <dd className="mono" data-testid="dashboard-ai-model-version">
+              {model.version}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+    </>
+  );
+}
+
+function AiEngineWidget({
+  isOperator,
+  state,
+}: {
+  isOperator: boolean;
+  state: LoadState<IntentStatus>;
+}) {
+  if (!isOperator) {
+    return (
+      <section className="card" data-testid="dashboard-ai">
+        <h2>AI 尚未啟用</h2>
+      </section>
+    );
+  }
+  return (
+    <section className="card" data-testid="dashboard-ai">
+      <h2>AI 引擎狀態</h2>
+      {bodyOf(state, (status) => (
+        <IntentStatusBody status={status} />
+      ))}
+    </section>
+  );
+}
+
 export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
   const now = nowIso ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const [pending, setPending] = useState<LoadState<PendingCandidate[]>>({ status: "loading" });
+  const isOperator = useOptionalRole() === "operator";
   const [listed, setListed] = useState<LoadState<ListedEntry[]>>({ status: "loading" });
+  const [intentStatus, setIntentStatus] = useState<LoadState<IntentStatus>>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +172,23 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isOperator) return;
+    let cancelled = false;
+    setIntentStatus({ status: "loading" });
+    void fetchIntentStatus().then(
+      (res) => {
+        if (!cancelled) setIntentStatus(res);
+      },
+      () => {
+        if (!cancelled) setIntentStatus({ status: "err", message: INTENT_STATUS_ERROR });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isOperator]);
+
   return (
     <main data-testid="dashboard">
       <p className="eyebrow">監看 / 總覽</p>
@@ -105,9 +202,7 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
         <PendingWidget state={pending} />
         <ListedWidget state={listed} now={now} />
         <UnwiredWidgets />
-        <section className="card" data-testid="dashboard-ai">
-          <h2>AI 尚未啟用</h2>
-        </section>
+        <AiEngineWidget isOperator={isOperator} state={intentStatus} />
       </div>
     </main>
   );
