@@ -33,7 +33,7 @@ function hashes(n: number): string[] {
 }
 
 describe("O5c 案件來源資訊契約", () => {
-  it.fails("路徑、上限與 schema 由主入口和 browser 轉出同一個", () => {
+  it("路徑、上限與 schema 由主入口和 browser 轉出同一個", () => {
     expect(bag(main).CASE_SOURCE_PATH).toBe("/api/cases/:caseId/source");
     expect(bag(main).CASE_SOURCE_MAX_ITEMS).toBe(50);
     expect(bag(browser).CASE_SOURCE_PATH).toBe(bag(main).CASE_SOURCE_PATH);
@@ -41,7 +41,7 @@ describe("O5c 案件來源資訊契約", () => {
     expect(bag(browser).CaseSourceResponseSchema).toBe(bag(main).CaseSourceResponseSchema);
   });
 
-  it.fails("合法本文：兩欄、單欄、兩欄皆省略都收下", () => {
+  it("合法本文：兩欄、單欄、兩欄皆省略都收下", () => {
     const s = schema();
     expect(s.safeParse({ case_id: CASE, tls_sni: [SNI], tls_server_cert_sha256: [HASH] }).success).toBe(true);
     expect(s.safeParse({ case_id: CASE, tls_sni: [SNI] }).success).toBe(true);
@@ -50,7 +50,7 @@ describe("O5c 案件來源資訊契約", () => {
     expect(s.safeParse({ case_id: CASE, tls_sni: names(50, "h"), tls_server_cert_sha256: hashes(50) }).success).toBe(true);
   });
 
-  it.fails("拒絕 null、空陣列、超過 50 筆、壞 SNI、壞指紋、多鍵、缺或壞 case_id", () => {
+  it("拒絕 null、空陣列、超過 50 筆、壞 SNI、壞指紋、多鍵、缺或壞 case_id", () => {
     const s = schema();
     const ok = { case_id: CASE, tls_sni: [SNI], tls_server_cert_sha256: [HASH] };
     const bad: unknown[] = [
@@ -74,7 +74,7 @@ describe("O5c 案件來源資訊契約", () => {
     for (const value of bad) expect(s.safeParse(value).success, JSON.stringify(value)).toBe(false);
   });
 
-  it.fails("browser 入口原始碼不含 node: 模組", () => {
+  it("browser 入口原始碼不含 node: 模組", () => {
     const browserSrc = readFileSync(resolve(SRC, "browser.ts"), "utf8");
     const sourceSrc = readFileSync(resolve(SRC, "case-source.ts"), "utf8");
     expect(browserSrc).not.toMatch(/from\s+['"]node:/);

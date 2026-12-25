@@ -26,3 +26,5 @@ export type { CaseAdviceResponse } from "./admin-api.js";
 export { ChatAuditRequestSchema, ChatAuditResponseSchema, CHAT_AUDIT_ACTIONS } from "./admin-api.js";
 export type { ChatAuditRequest, ChatAuditResponse } from "./admin-api.js";
 export { CASE_ADVICE_FIXTURES } from "./case-advice-fixtures.js";
+export { CASE_SOURCE_PATH, CASE_SOURCE_MAX_ITEMS, CaseSourceResponseSchema } from "./case-source.js";
+export type { CaseSourceResponse } from "./case-source.js";

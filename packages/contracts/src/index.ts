@@ -178,6 +178,7 @@ export * from "./flow-verdict.js";
 export * from "./admin-api.js";
 export * from "./intent-advice.js";
 export * from "./case-advice-fixtures.js";
+export * from "./case-source.js";
 
 export {
   MonitorCaseSummarySchema,
