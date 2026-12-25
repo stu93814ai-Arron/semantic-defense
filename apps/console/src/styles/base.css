@@ -1125,3 +1125,43 @@ main.login-page {
   font-size: var(--text-eyebrow);
   color: var(--color-text-muted);
 }
+
+/* O5c 案件頁「來源資訊」卡片（UI/UX 設計師確認規格；只用既有 tokens） */
+.case-detail__source {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.case-detail__source h2 {
+  margin: 0 0 8px;
+}
+
+.case-detail__source h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.case-detail__source-muted {
+  color: var(--color-text-muted);
+}
+
+.case-detail__source ul {
+  margin: 0;
+  padding-left: 1.2em;
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.case-detail__source .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.case-detail__source-sni,
+.case-detail__source-cert {
+  overflow-wrap: anywhere;
+}
+
+.case-detail__source-sni {
+  unicode-bidi: isolate;
+}
