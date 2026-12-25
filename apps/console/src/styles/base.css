@@ -494,10 +494,10 @@ label {
   overflow-wrap: anywhere;
 }
 
-/* L2a 設計師審查：容器寬度小於 940px 才橫向捲動，表格至少 940px（設計師裁示 a） */
-@container (max-width: 939px) {
+/* L3b 設計師 12/15 23:35 核定：案件欄 112→136px，容器寬度小於 964px 才橫向捲動，表格至少 964px */
+@container (max-width: 963px) {
   .review-table {
-    min-width: 940px;
+    min-width: 964px;
   }
 }
 

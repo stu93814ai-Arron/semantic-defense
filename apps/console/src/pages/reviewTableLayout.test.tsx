@@ -28,12 +28,12 @@ afterEach(() => {
 });
 
 describe("L2a 第 3 項：待審表格欄寬（layout-fix-spec 3）", () => {
-  it("review-table 內有 colgroup：案件 112px、成案 128px、來源 160px、信心 64px、期間 120px、動作 176px；目的端、手法不設寬度（設計師 cfead66 審查）", async () => {
+  it("review-table 內有 colgroup：案件 136px、成案 128px、來源 160px、信心 64px、期間 120px、動作 176px；目的端、手法不設寬度（設計師 cfead66 審查）", async () => {
     render(<BlacklistReviewPage nowIso="2026-11-16T07:00:00Z" />);
     const table = await screen.findByTestId("blacklist-pending-list");
     const cols = [...table.querySelectorAll(":scope > colgroup > col")];
     expect(cols.map((c) => (c as HTMLElement).style.width)).toEqual([
-      "112px",
+      "136px",
       "128px",
       "160px",
       "",

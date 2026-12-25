@@ -45,10 +45,10 @@ describe("L2a 第 3 項：待審表格 CSS（layout-fix-spec 3）", () => {
     expect(rule(".review-table td")).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it("容器寬度小於 940px 才橫捲：@container (max-width: 939px) 內表格 min-width 940px；沒有 1100px 的 media 門檻，也沒有 1000px（設計師裁示 a）", () => {
+  it("容器寬度小於 964px 才橫捲：@container (max-width: 963px) 內表格 min-width 964px；沒有 1100px 的 media 門檻，也沒有 1000px（設計師裁示 a）", () => {
     expect(rule(".review-table-wrap")).toMatch(/container-type:\s*inline-size/);
-    const m = containerBlock("(max-width: 939px)");
-    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*940px/);
+    const m = containerBlock("(max-width: 963px)");
+    expect(m).toMatch(/\.review-table\s*\{[^}]*min-width:\s*964px/);
     expect(css).not.toMatch(/@container \(max-width: 999px\)/);
     expect(css).not.toMatch(/min-width:\s*1000px/);
     expect(css).not.toMatch(/@media \(max-width: 1099px\)/);
