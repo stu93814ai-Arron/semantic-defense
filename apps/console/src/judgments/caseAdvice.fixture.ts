@@ -1,3 +1,5 @@
+import { CASE_ADVICE_FIXTURES } from "@semantic-defense/contracts/browser";
+
 /**
  * 暫用假資料：只供 console 測試使用，不當示範資料顯示。
  * 欄位名對齊 GET /api/cases/:caseId/advice 的扁平契約；內容為中性字串。
@@ -39,21 +41,13 @@ export function responseFixture(rootOver: Rec = {}, fieldOver: Rec = {}, outputO
   };
 }
 
-/** 非 ok 狀態：契約要求模型與輸出欄位皆為 null。 */
+function failedBody(status: "timeout" | "invalid" | "unavailable") {
+  if (status === "timeout") return CASE_ADVICE_FIXTURES.timeout;
+  if (status === "invalid") return CASE_ADVICE_FIXTURES.invalid;
+  return CASE_ADVICE_FIXTURES.unavailable;
+}
+
+/** 非 ok 狀態：契約要求模型與輸出欄位皆為 null。規則分數沿用 console 測試的 0.87。 */
 export function nonOkFixture(status: "timeout" | "invalid" | "unavailable"): Rec {
-  return {
-    status,
-    error_code: status,
-    model: null,
-    summary_sha256: SHA,
-    latency_ms: status === "timeout" ? 4000 : 3,
-    created_at: AT,
-    model_score: null,
-    intent_class: null,
-    recommend_list: null,
-    suggested_ttl_hours: null,
-    explanation: null,
-    rule_score: 0.87,
-    thresholds: THRESHOLDS,
-  };
+  return { ...failedBody(status), rule_score: 0.87 };
 }
