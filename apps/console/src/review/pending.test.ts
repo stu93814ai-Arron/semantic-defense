@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   approvePending,
+  isPendingExpired,
   isRejectReason,
   rejectPending,
   type ApproveContext,
@@ -150,5 +151,34 @@ describe("退回理由白名單", () => {
     expect(isRejectReason("對象錯誤")).toBe(true);
     expect(isRejectReason("")).toBe(false);
     expect(isRejectReason("其他")).toBe(false);
+  });
+});
+
+describe("L3c 項目 1：hoursLater 非有限時間守門（不丟 RangeError，fail-closed）", () => {
+  it.each([NaN, Infinity, -Infinity])("ttlHours=%s 時核准不拋錯，視為已到期", (ttlHours) => {
+    const r = approvePending(base, ctx({ ttlHours }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("already_expired");
+  });
+
+  it.each([NaN, Infinity, -Infinity])("ttlHours=%s 時 isPendingExpired 不拋錯，保守視為已到期", (ttlHours) => {
+    expect(isPendingExpired(base, "2026-11-05T01:00:00Z", ttlHours)).toBe(true);
+  });
+
+  it("created_at 無法解析時核准不拋錯，視為已到期", () => {
+    const r = approvePending({ ...base, created_at: "not-a-date" }, ctx());
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("already_expired");
+  });
+
+  it("now 無法解析時核准不拋錯，且不上榜", () => {
+    expect(approvePending(base, ctx({ now: "not-a-date" })).ok).toBe(false);
+  });
+
+  it.each([1e12, -1e12])("ttlHours=%s 為有限值但超出 Date 範圍（±8.64e15 ms）時不拋 RangeError，保守視為已到期", (ttlHours) => {
+    const r = approvePending(base, ctx({ ttlHours }));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("already_expired");
+    expect(isPendingExpired(base, "2026-11-05T01:00:00Z", ttlHours)).toBe(true);
   });
 });

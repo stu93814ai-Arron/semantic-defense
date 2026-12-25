@@ -72,3 +72,16 @@ describe("L2a 第 5 項：待審表格台北時間（layout-fix-spec 5；固定 
   });
 
 });
+
+describe("L3c 項目 1：TaipeiTime 非字串輸入守門", () => {
+  it.each([null, undefined, 20261210, { iso: "2026-12-10T03:29:57Z" }])("非字串 %j 不拋錯，顯示安全 fallback", async (bad) => {
+    const table = await renderWith(item({ created_at: bad, last_hit_at: bad } as unknown as Partial<PendingCandidate>));
+    const attrs = times(table).map((t) => [t.hasAttribute("datetime"), t.hasAttribute("title"), t.textContent]);
+    expect(attrs).toEqual([[false, false, "—"], [false, false, "—"]]);
+  });
+
+  it("無法解析的字串仍原樣顯示（既有行為不變）", async () => {
+    const table = await renderWith(item({ created_at: "not-a-date" }));
+    expect(times(table)[0]?.textContent).toBe("not-a-date");
+  });
+});
