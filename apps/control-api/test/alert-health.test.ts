@@ -1,17 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AlertSendError, ALERT_FAILED_RETENTION_MS, ALERT_MAX_ATTEMPTS, deliverDueAlerts, enqueueAlerts, purgeAlertOutbox } from "../src/alert-outbox.js";
-import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
-import { requireLoginCookie } from "./helpers/boot-fixtures.js";
+import { buildApp, type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2, requireLoginCookie } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader } from "./helpers/session.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 const NOW = Date.parse("2026-11-11T00:00:00Z");
 
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => NOW });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(() => NOW);
   return app;
 }
 

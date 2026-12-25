@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ADMIN_API_PATHS, AllowlistEntrySchema, AllowlistListSchema } from "@semantic-defense/contracts";
-import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /** ③a 白名單 CRUD：僅 platform_admin；每筆寫入與稽核同一 tx。 */
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 
 const NOW = Date.parse("2026-11-09T00:00:00Z");
 const LIST = ADMIN_API_PATHS.whitelist;
@@ -15,8 +16,7 @@ const UNKNOWN = "00000000-0000-4000-8000-000000000000";
 const C = { cidr: "10.0.0.0/8", reason: "辦公室出口", expires_at: null };
 
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => NOW });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(() => NOW);
   return app;
 }
 async function as(username: string, password: string): Promise<string> {

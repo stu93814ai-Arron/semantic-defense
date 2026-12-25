@@ -1,18 +1,19 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ADMIN_API_PATHS, judgeFlows } from "@semantic-defense/contracts";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 import { loadThresholds } from "../src/thresholds.js";
 
 /** ② 門檻讀寫：僅 platform_admin；每次變更與稽核同一 tx；讀回值＝判定用值。 */
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 
 const URL = ADMIN_API_PATHS.thresholds;
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => 1_800_000_000_000 });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(() => 1_800_000_000_000);
   return app;
 }
 async function as(username: string, password: string): Promise<string> {

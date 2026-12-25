@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
 
 /**
@@ -10,12 +11,10 @@ import { cookieHeader, login } from "./helpers/session.js";
  */
 
 let app: ControlApi | undefined;
-
-afterEach(async () => {
-  if (app) {
-    await app.close();
-    app = undefined;
-  }
+closeAfterEach(() => {
+  const current = app;
+  app = undefined;
+  return current;
 });
 
 function rolesNonEmpty(roles: unknown): boolean {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { closeAfterEach } from "./helpers/pending.js";
 import {
   CASE_SOURCE_PATH, CaseSourceResponseSchema, FLOW_WINDOW_MS, type FlowMetadataEvent,
 } from "@semantic-defense/contracts";
@@ -35,10 +36,8 @@ type FlowIn = {
 let app: ControlApi;
 const lines: string[] = [];
 
-afterEach(async () => {
-  lines.length = 0;
-  if (app) await app.close();
-});
+closeAfterEach(() => app);
+afterEach(() => { lines.length = 0; });
 
 async function boot(captureLog = false): Promise<void> {
   app = await buildApp({

@@ -1,17 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /** E3.A ③(a)：感測器 token 發放／撤銷，僅 platform_admin，DB 只存雜湊。 */
 
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl() });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(Date.now);
   return app;
 }
 async function cookieFor(username: string, password: string): Promise<string> {

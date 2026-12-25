@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { closeAfterEach } from "./helpers/pending.js";
 import { ADMIN_API_PATHS, CaseAdviceResponseSchema } from "@semantic-defense/contracts";
 import { loadThresholds } from "../src/thresholds.js";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
@@ -41,10 +42,8 @@ type AdviceSeed = {
 let app: ControlApi;
 const lines: string[] = [];
 
-afterEach(async () => {
-  lines.length = 0;
-  if (app) await app.close();
-});
+closeAfterEach(() => app);
+afterEach(() => { lines.length = 0; });
 
 async function boot(captureLog = false, quietTimers = false): Promise<ControlApi> {
   app = await buildApp({
