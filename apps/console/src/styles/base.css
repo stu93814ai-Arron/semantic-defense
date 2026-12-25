@@ -1074,3 +1074,49 @@ main.login-page {
   color: var(--color-text-muted);
   border-color: var(--color-neutral);
 }
+
+/* L3b：案件編號縮寫與複製鈕（僅使用既有 tokens，不含寫死色碼或圓角） */
+.case-id-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.copy-id-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+
+.copy-id-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.copy-id-btn:hover {
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+.copy-id-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.copy-id-status {
+  font-family: var(--font-sans);
+  font-size: var(--text-eyebrow);
+  color: var(--color-text-muted);
+}
