@@ -64,7 +64,8 @@ describe("B2：待審佇列 AI 手法標籤、理由正文、雙分數與橫幅�
     expect(tag1.textContent).toBe("連接埠掃描");
     const body1 = reason1.querySelector(".ai-reason-body") as HTMLElement;
     expect(body1).not.toBeNull();
-    expect(body1.getAttribute("tabindex")).toBe("0");
+    expect(body1.hasAttribute("tabindex")).toBe(false);
+    expect(body1.hasAttribute("aria-label")).toBe(false);
     expect(body1.textContent).toContain("短時間掃描多組敏感連接埠");
     expect(body1.textContent).toContain("來源連線頻率顯著高於基準");
     expect(reason1.getAttribute("title")).toBeNull();
@@ -165,9 +166,9 @@ describe("B2：樣式 tokens 與捲動規則", () => {
     expect(tag).toMatch(/font-size:\s*var\(--text-eyebrow\)/);
 
     const body = bodyOf(".ai-reason-body");
-    expect(body).toMatch(/max-height:\s*120px/);
-    expect(body).toMatch(/overflow-y:\s*auto/);
-    expect(body).toMatch(/scrollbar-width:\s*thin/);
+    expect(body).not.toMatch(/max-height\s*:/);
+    expect(body).not.toMatch(/overflow(-y)?\s*:/);
+    expect(body).not.toMatch(/scrollbar-width\s*:/);
     expect(body).toMatch(/unicode-bidi:\s*isolate/);
     expect(body).toMatch(/overflow-wrap:\s*anywhere/);
 

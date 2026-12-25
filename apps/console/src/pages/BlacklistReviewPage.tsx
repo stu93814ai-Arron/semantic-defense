@@ -91,7 +91,7 @@ function AiReasonCell({ item }: { item: PendingCandidate }) {
           </span>
         ) : null}
         {lines.length > 0 ? (
-          <div className="ai-reason-body" tabIndex={0} aria-label="AI 理由">
+          <div className="ai-reason-body">
             {lines.map((line, i) => (
               <p key={i} className="ai-reason-line">
                 {line}

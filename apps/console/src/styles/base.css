@@ -1188,9 +1188,6 @@ main.login-page {
 
 .ai-reason-body {
   width: 100%;
-  max-height: 120px;
-  overflow-y: auto;
-  scrollbar-width: thin;
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
 }
