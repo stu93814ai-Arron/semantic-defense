@@ -1,5 +1,6 @@
 import type { SessionUser } from "./roles";
 import { parseMeBody } from "./roles";
+import { truncateMessageSafe } from "./truncateMessage";
 
 export type LoginResult =
   | { ok: true; user: SessionUser }
@@ -75,7 +76,7 @@ export async function fetchMe(opts: FetchMeOptions = {}): Promise<SessionUser | 
 }
 
 function truncateBackendMessage(text: string): string {
-  return text.length > 200 ? text.slice(0, 200) : text;
+  return truncateMessageSafe(text);
 }
 
 function parseError(text: string): string | undefined {

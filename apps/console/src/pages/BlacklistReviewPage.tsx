@@ -7,9 +7,8 @@ import { DemoDataMarker } from "../review/DemoDataMarker";
 import type { AdminApiErr } from "../review/adminApi";
 import { resolveListShortIds, type ShortIdParts } from "../caseId/shortId";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
+import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
 
-const MESSAGE_MAX = 200;
-const UNREACHABLE_TEXT = "後端無法連線，請稍後再試";
 
 /** 動作結果標明案件；後端字串截斷 200 字，5xx／連不上一律固定前端文案。 */
 type DecisionNotice = { caseId: string; text: string };
@@ -18,8 +17,8 @@ function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: 
   const text = r.ok
     ? okText
     : r.code === "backend_unreachable"
-      ? UNREACHABLE_TEXT
-      : r.message.slice(0, MESSAGE_MAX);
+      ? UNREACHABLE_MESSAGE
+      : truncateMessageSafe(r.message);
   return { caseId, text };
 }
 
@@ -229,7 +228,7 @@ function ReviewAlerts(props: {
       ) : null}
       {props.unreachable ? (
         <div data-testid="backend-unreachable" className="card" role="alert">
-          <p>{UNREACHABLE_TEXT}</p>
+          <p>{UNREACHABLE_MESSAGE}</p>
         </div>
       ) : null}
       {!props.unreachable && props.empty ? (

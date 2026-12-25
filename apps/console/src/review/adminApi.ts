@@ -14,6 +14,7 @@ import {
   type AutoListSetting,
   type Thresholds,
 } from "@semantic-defense/contracts/browser";
+import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
 
 export type FetchLike = (
   input: RequestInfo | URL,
@@ -60,8 +61,6 @@ function joinUrl(base: string, path: string): string {
   return `${base}${path}`;
 }
 
-const CLIENT_ERROR_MAX = 200;
-const UNREACHABLE_MESSAGE = "後端無法連線，請稍後再試";
 
 async function readErrorBody(res: Response): Promise<unknown> {
   try {
@@ -72,7 +71,7 @@ async function readErrorBody(res: Response): Promise<unknown> {
 }
 
 function truncateMessage(text: string): string {
-  return text.length > CLIENT_ERROR_MAX ? text.slice(0, CLIENT_ERROR_MAX) : text;
+  return truncateMessageSafe(text);
 }
 
 function mappedErrorMessage(body: unknown): string | undefined {

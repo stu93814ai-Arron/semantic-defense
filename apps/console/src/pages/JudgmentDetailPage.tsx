@@ -8,11 +8,10 @@ import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
 import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } from "../judgments/caseAdvice";
 import { isJudgmentCaseId } from "../routing/safeSegment";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
+import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
 
-const UNREACHABLE_MESSAGE = "後端無法連線，請稍後再試";
 const EMPTY_HINT = "尚無此案件資料";
 const NOT_READY_HINT = "AI 尚未產生建議";
-const MESSAGE_MAX = 200;
 
 const FACT_LABELS = ["來源", "目的端", "時間窗", "連線數", "間隔", "上傳／下載", "目的變化"] as const;
 
@@ -26,7 +25,7 @@ type View =
   | { kind: "client"; message: string };
 
 function truncateMessage(text: string): string {
-  return text.length > MESSAGE_MAX ? text.slice(0, MESSAGE_MAX) : text;
+  return truncateMessageSafe(text);
 }
 
 function clientView(error: unknown): View {
