@@ -2,15 +2,16 @@
   {
     "file": "review-nordic-1440.png",
     "page": "review",
+    "tip": "98ada1b583fd1c37eb23fb8c4b3cc5420783552c",
     "theme": "nordic",
     "viewportWidth": 1440,
-    "caseColStyleWidth": "136px",
-    "caseTdComputedWidth": 136,
-    "caseTdOverflowWrap": "anywhere",
+    "caseColStyleWidth": "144px",
+    "caseTdComputedWidth": 144,
     "tableScrollWidth": 1118,
     "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
     "hasHorizontalScroll": false,
-    "containerMinWidthRule": "@container (max-width: 963px) { .review-table { min-width: 964px; } }",
+    "containerMinWidthRule": "@container (max-width: 939px) .review-table { min-width: 940px; }",
     "caseCellTexts": [
       "11111111-1…",
       "11111111-2…",
@@ -21,7 +22,222 @@
     "copyBtnColor": "rgb(95, 87, 75)",
     "copyBtnBg": "rgba(0, 0, 0, 0)",
     "copyBtnBorderRadius": "999px",
-    "titleAttrCountOnCaseCells": 0
+    "titleAttrCountOnCaseCells": 0,
+    "rows": [
+      {
+        "text": "11111111-1…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 440.6,
+        "copyBtnTop": 466.8,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "11111111-2…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 592.6,
+        "copyBtnTop": 618.8,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "22222222…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 744.6,
+        "copyBtnTop": 741.7,
+        "topDelta": 2.9,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": true
+      }
+    ]
+  },
+  {
+    "file": "review-nordic-1280.png",
+    "page": "review",
+    "tip": "98ada1b583fd1c37eb23fb8c4b3cc5420783552c",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "caseColStyleWidth": "144px",
+    "caseTdComputedWidth": 144,
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "hasHorizontalScroll": false,
+    "containerMinWidthRule": "@container (max-width: 939px) .review-table { min-width: 940px; }",
+    "caseCellTexts": [
+      "11111111-1…",
+      "11111111-2…",
+      "22222222…"
+    ],
+    "copyButtonCount": 3,
+    "copyBtnDisplay": "flex",
+    "copyBtnColor": "rgb(95, 87, 75)",
+    "copyBtnBg": "rgba(0, 0, 0, 0)",
+    "copyBtnBorderRadius": "999px",
+    "titleAttrCountOnCaseCells": 0,
+    "rows": [
+      {
+        "text": "11111111-1…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 466.8,
+        "copyBtnTop": 493.1,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "11111111-2…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 618.8,
+        "copyBtnTop": 645.1,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "22222222…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 770.8,
+        "copyBtnTop": 767.9,
+        "topDelta": 2.9,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": true
+      }
+    ]
+  },
+  {
+    "file": "review-italian-1440.png",
+    "page": "review",
+    "tip": "98ada1b583fd1c37eb23fb8c4b3cc5420783552c",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "caseColStyleWidth": "144px",
+    "caseTdComputedWidth": 144,
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "hasHorizontalScroll": false,
+    "containerMinWidthRule": "@container (max-width: 939px) .review-table { min-width: 940px; }",
+    "caseCellTexts": [
+      "11111111-1…",
+      "11111111-2…",
+      "22222222…"
+    ],
+    "copyButtonCount": 3,
+    "copyBtnDisplay": "flex",
+    "copyBtnColor": "rgb(94, 87, 81)",
+    "copyBtnBg": "rgba(0, 0, 0, 0)",
+    "copyBtnBorderRadius": "0px",
+    "titleAttrCountOnCaseCells": 0,
+    "rows": [
+      {
+        "text": "11111111-1…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 440.6,
+        "copyBtnTop": 466.8,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "11111111-2…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 592.6,
+        "copyBtnTop": 618.8,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "22222222…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 744.6,
+        "copyBtnTop": 741.7,
+        "topDelta": 2.9,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": true
+      }
+    ]
+  },
+  {
+    "file": "review-italian-1280.png",
+    "page": "review",
+    "tip": "98ada1b583fd1c37eb23fb8c4b3cc5420783552c",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "caseColStyleWidth": "144px",
+    "caseTdComputedWidth": 144,
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "hasHorizontalScroll": false,
+    "containerMinWidthRule": "@container (max-width: 939px) .review-table { min-width: 940px; }",
+    "caseCellTexts": [
+      "11111111-1…",
+      "11111111-2…",
+      "22222222…"
+    ],
+    "copyButtonCount": 3,
+    "copyBtnDisplay": "flex",
+    "copyBtnColor": "rgb(94, 87, 81)",
+    "copyBtnBg": "rgba(0, 0, 0, 0)",
+    "copyBtnBorderRadius": "0px",
+    "titleAttrCountOnCaseCells": 0,
+    "rows": [
+      {
+        "text": "11111111-1…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 466.8,
+        "copyBtnTop": 493.1,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "11111111-2…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 618.8,
+        "copyBtnTop": 645.1,
+        "topDelta": 26.3,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": false
+      },
+      {
+        "text": "22222222…",
+        "copyWrapMarginInlineStart": "0px",
+        "shortIdTop": 770.8,
+        "copyBtnTop": 767.9,
+        "topDelta": 2.9,
+        "shortIdHeight": 18,
+        "copyBtnHeight": 24,
+        "cellHeight": 152,
+        "sameLine": true
+      }
+    ]
   },
   {
     "file": "detail-nordic-1440.png",
@@ -38,30 +254,6 @@
     "chatNoteHasFullUuid": false,
     "aiReplyFirstLine": "案件 33333333-3333-4333-8333-333333333333：規則分數 0.87。",
     "aiReplyHasFullUuid": true
-  },
-  {
-    "file": "review-nordic-1280.png",
-    "page": "review",
-    "theme": "nordic",
-    "viewportWidth": 1280,
-    "caseColStyleWidth": "136px",
-    "caseTdComputedWidth": 136,
-    "caseTdOverflowWrap": "anywhere",
-    "tableScrollWidth": 964,
-    "wrapClientWidth": 958,
-    "hasHorizontalScroll": true,
-    "containerMinWidthRule": "@container (max-width: 963px) { .review-table { min-width: 964px; } }",
-    "caseCellTexts": [
-      "11111111-1…",
-      "11111111-2…",
-      "22222222…"
-    ],
-    "copyButtonCount": 3,
-    "copyBtnDisplay": "flex",
-    "copyBtnColor": "rgb(95, 87, 75)",
-    "copyBtnBg": "rgba(0, 0, 0, 0)",
-    "copyBtnBorderRadius": "999px",
-    "titleAttrCountOnCaseCells": 0
   },
   {
     "file": "detail-nordic-1280.png",
@@ -87,30 +279,6 @@
     "copiedStatus": "已複製"
   },
   {
-    "file": "review-italian-1440.png",
-    "page": "review",
-    "theme": "italian",
-    "viewportWidth": 1440,
-    "caseColStyleWidth": "136px",
-    "caseTdComputedWidth": 136,
-    "caseTdOverflowWrap": "anywhere",
-    "tableScrollWidth": 1118,
-    "wrapClientWidth": 1118,
-    "hasHorizontalScroll": false,
-    "containerMinWidthRule": "@container (max-width: 963px) { .review-table { min-width: 964px; } }",
-    "caseCellTexts": [
-      "11111111-1…",
-      "11111111-2…",
-      "22222222…"
-    ],
-    "copyButtonCount": 3,
-    "copyBtnDisplay": "flex",
-    "copyBtnColor": "rgb(94, 87, 81)",
-    "copyBtnBg": "rgba(0, 0, 0, 0)",
-    "copyBtnBorderRadius": "0px",
-    "titleAttrCountOnCaseCells": 0
-  },
-  {
     "file": "detail-italian-1440.png",
     "page": "detail",
     "theme": "italian",
@@ -125,30 +293,6 @@
     "chatNoteHasFullUuid": false,
     "aiReplyFirstLine": "案件 33333333-3333-4333-8333-333333333333：規則分數 0.87。",
     "aiReplyHasFullUuid": true
-  },
-  {
-    "file": "review-italian-1280.png",
-    "page": "review",
-    "theme": "italian",
-    "viewportWidth": 1280,
-    "caseColStyleWidth": "136px",
-    "caseTdComputedWidth": 136,
-    "caseTdOverflowWrap": "anywhere",
-    "tableScrollWidth": 964,
-    "wrapClientWidth": 958,
-    "hasHorizontalScroll": true,
-    "containerMinWidthRule": "@container (max-width: 963px) { .review-table { min-width: 964px; } }",
-    "caseCellTexts": [
-      "11111111-1…",
-      "11111111-2…",
-      "22222222…"
-    ],
-    "copyButtonCount": 3,
-    "copyBtnDisplay": "flex",
-    "copyBtnColor": "rgb(94, 87, 81)",
-    "copyBtnBg": "rgba(0, 0, 0, 0)",
-    "copyBtnBorderRadius": "0px",
-    "titleAttrCountOnCaseCells": 0
   },
   {
     "file": "detail-italian-1280.png",
