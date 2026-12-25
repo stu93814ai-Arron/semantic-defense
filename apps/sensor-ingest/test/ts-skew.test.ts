@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RETENTION_MS } from "@semantic-defense/flow-store/write";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
 /** 成案流程 Q3：ts 超前收到時間 >5 分鐘 → 400 拒收（不入庫、不寫 flow_rejections）；剛好 5 分鐘仍收；遲到照存。 */
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;

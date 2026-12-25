@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import Fastify from "fastify";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 import { installErrorHandler, withSafeReqLog } from "../src/errors.js";
 
 /** 資安 R1：req.url 的 query（如 ?token=sdst_…）不得進 log；request log 與 5xx log 都只記 path。僅用假 token 字串。 */
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const SECRET = "fakeQuerySecretMarker0000000000000000000000";
 const QS = `?token=sdst_aaaaaaaa-2222-4333-8444-55555555beef.${SECRET}&x=1`;

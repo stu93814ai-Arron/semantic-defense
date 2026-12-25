@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AUTH_FAIL_LIMIT, AUTH_FAIL_MAX_KEYS, AUTH_FAIL_WINDOW_MS, authFailKey, createAuthFailLimiter } from "../src/rate-limit.js";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const T0 = 1_800_000_000_000;
 const BAD = { authorization: `Bearer sdst_${randomUUID()}.${"A".repeat(43)}` };

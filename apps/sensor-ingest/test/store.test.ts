@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RETENTION_MS, purgeExpired } from "@semantic-defense/flow-store/write";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const IN = "10.1.2.3";
 const T0 = 1_800_000_000_000;

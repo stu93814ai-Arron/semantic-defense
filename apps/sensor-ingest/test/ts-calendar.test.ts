@@ -1,16 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
 /**
  * 資安退回 B2 補：只加測試、不改 src，釘住 ts 的日期／時間驗證（contracts Rfc3339）。
  * 每筆用自己的測試時鐘：now 設在該 ts 附近（ts 落在保留期 7 天內、也不超前 5 分鐘），
  * 所以被拒只可能來自格式驗證（斷言 error 為「請求格式錯誤」而非 ts 上下限）；閏年 02-29 同理配一個 2028-02-29 的時鐘。
  */
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 async function post(ts: string, nowIso: string) {
   const app = await buildIngest({ db, requireHttps: false, now: () => Date.parse(nowIso) });

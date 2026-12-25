@@ -2,13 +2,10 @@
 import { request } from "node:https";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { buildIngest, openTestDb, seedToken, selfSignedCert } from "./helpers.js";
+import { describe, expect, it } from "vitest";
+import { buildIngest, seedToken, selfSignedCert, useIngestDb } from "./helpers.js";
 
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 const IN = "10.1.2.3";

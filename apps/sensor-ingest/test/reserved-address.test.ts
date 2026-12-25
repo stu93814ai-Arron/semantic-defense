@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { REJECTION_COUNT_WINDOW_MS } from "@semantic-defense/flow-store/write";
-import { buildIngest, openTestDb, seedToken } from "./helpers.js";
+import { buildIngest, seedToken, useIngestDb } from "./helpers.js";
 
 /** A 組領航員裁示（未經使用者確認）；落在總召 §21:09 R10 範圍內。 */
-let db: Awaited<ReturnType<typeof openTestDb>>;
-beforeAll(async () => { db = await openTestDb(); });
-afterAll(async () => { await db?.close(); });
-beforeEach(async () => { await db.reset(); });
+const db = useIngestDb();
 
 const T0 = 1_800_000_000_000;
 const ERR = { error: "位址為保留或文件範圍" };
