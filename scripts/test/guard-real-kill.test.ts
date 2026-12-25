@@ -677,6 +677,93 @@ it("process 的變數鍵呼叫不是 child 漏網", () => {
   expect(fileMisses("process[k](1, 0);", "p.ts").join("\n")).not.toContain("miss:computed-key");
 });
 
+// 字串拆開，避免這個測試檔自己被掃描當成漏網。實作前以 it.fails 釘住。
+it.fails("掃描抓到 process 串接鍵 kill", () => {
+  const dq = ["process['k' + 'il", "l'](9, 'SIGKILL')"].join("");
+  const sq = ["process[\"k\" + \"il", "l\"](9, \"SIGKILL\")"].join("");
+  expect(fileMisses(dq, "a.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(sq, "b.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到 globalThis.process 的 kill", () => {
+  const dotted = ["globalThis.process.k", "ill(9, 'SIGKILL')"].join("");
+  const bracket = ["globalThis.process['k", "ill'](9, 'SIGKILL')"].join("");
+  const viaGlobal = ["global['process'].k", "ill(9, 'SIGKILL')"].join("");
+  expect(fileMisses(dotted, "a.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(bracket, "b.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(viaGlobal, "c.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses("process.kill(9, 0);", "p.ts").join("\n")).not.toMatch(/miss:child\.kill|miss:global-process-kill/);
+});
+
+it.fails("掃描抓到註解隔開的 kill.call", () => {
+  const src = ["child.k", "ill/*x*/.call(child, 9)"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到 Reflect.apply 的中括號 kill", () => {
+  const src = ["Reflect.apply(child['k", "ill'], child, [9])"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到 Function 綁出的 kill 再呼叫", () => {
+  const bound = ["const k = Fun", "ction('return process.k", "ill')(); k(9, 'SIGKILL')"].join("");
+  const neu = ["const k = new Fun", "ction('c','return c.k", "ill')(child); k(9)"].join("");
+  const concat = ["Fun", "ction('return process')()['k'+'il", "l'](9)"].join("");
+  expect(fileMisses(bound, "a.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(neu, "b.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(concat, "c.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到 import 別名的 Worker", () => {
+  const src = ["import { Work", "er as W } from 'node:worker_threads'; new W('./w.js')"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到 await import 的 Worker", () => {
+  const src = ["new (await import('node:worker_threa", "ds')).Work", "er('./w.js')"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("掃描抓到解構別名的 Worker", () => {
+  const req = ["const { Work", "er: W } = require('node:worker_threa", "ds'); new W('./w.js')"].join("");
+  const dyn = ["const { Work", "er: W } = await import('node:worker_threa", "ds'); new W('./w.js')"].join("");
+  expect(fileMisses(req, "a.ts").join("\n")).toMatch(/miss:/);
+  expect(fileMisses(dyn, "b.ts").join("\n")).toMatch(/miss:/);
+});
+
+it.fails("無關物件的變數鍵呼叫不是 computed-key 漏網", () => {
+  const src = ["const obj = { a: () => 1 }; obj[key", "]()"].join("");
+  expect(fileMisses(src, "a.ts").join("\n")).not.toContain("miss:computed-key");
+});
+
+it("函式裡有 guard 的殘餘 kill 寫法不算漏網", () => {
+  const head = "function sample(child) {\n  spawn(process.execPath, guardedNodeArgs([\"-e\", \"0\"]));\n  ";
+  const tail = "\n}";
+  const concat = [head, "process['k' + 'il", "l'](9, 'SIGKILL');", tail].join("");
+  const glob = [head, "globalThis.process.k", "ill(9, 'SIGKILL');", tail].join("");
+  const commented = [head, "child.k", "ill/*x*/.call(child, 9);", tail].join("");
+  const reflect = [head, "Reflect.apply(child['k", "ill'], child, [9]);", tail].join("");
+  const bound = [head, "const k = Fun", "ction('return process.k", "ill')(); k(9, 'SIGKILL');", tail].join("");
+  expect(fileMisses(concat, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(glob, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(commented, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(reflect, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(bound, "ok.ts").join("\n")).not.toMatch(/miss:/);
+});
+
+it("函式裡有 guard 的殘餘 Worker 寫法不算漏網", () => {
+  const head = "function sample() {\n  spawn(process.execPath, guardedNodeArgs([\"-e\", \"0\"]));\n  ";
+  const tail = "\n}";
+  const alias = ["import { Work", "er as W } from 'node:worker_threads';\n", head, "new W('./w.js', { execArgv: ['--require', 'guard-real-kill.cjs'] });", tail].join("");
+  const dyn = [head, "new (await import('node:worker_threa", "ds')).Work", "er('./w.js', { execArgv: ['guard-real-kill.cjs'] });", tail].join("");
+  const pulled = [head, "const { Work", "er: W } = require('node:worker_threa", "ds'); new W('./w.js', { execArgv: ['guard-real-kill.cjs'] });", tail].join("");
+  const guarded = ["const W = Work", "er;\nnew W('./w.js', { execArgv: ['--require', 'guard-real-kill.cjs'] });"].join("");
+  expect(fileMisses(alias, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(dyn, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(pulled, "ok.ts").join("\n")).not.toMatch(/miss:/);
+  expect(fileMisses(guarded, "ok.ts").join("\n")).not.toMatch(/miss:/);
+});
+
 // 實作後 it.fails 已改回 it()。execArgv 清空時仍把 guard 加進子執行緒。
 it("清空 execArgv 的 Worker 仍預載 guard", () => {
   const dir = mkdtempSync(join(tmpdir(), "sd-worker-guard-"));
