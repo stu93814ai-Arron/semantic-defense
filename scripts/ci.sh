@@ -7,26 +7,59 @@ cd "$(dirname "$0")/.."
 step(){ echo "::: $1"; shift; local t=$SECONDS; "$@"; echo "    （$((SECONDS-t)) 秒）"; }
 
 parallel_tmpdir=""
+pids=()
 cleanup_parallel() {
   if [ -n "${parallel_tmpdir:-}" ]; then
     rm -rf "${parallel_tmpdir:?}"
     parallel_tmpdir=""
   fi
 }
-trap cleanup_parallel EXIT
-trap 'cleanup_parallel; exit 130' INT
-trap 'cleanup_parallel; exit 143' TERM
 
-# 啟動一個子行程，stdout/stderr 寫入獨立 log。PID 記入 pids。
+parallel_child_alive() {
+  local pid=$1
+  kill -0 -- "-$pid" 2>/dev/null || kill -0 "$pid" 2>/dev/null
+}
+
+stop_parallel_children() {
+  local pid i alive
+  [ "${#pids[@]}" -gt 0 ] || return 0
+  for pid in "${pids[@]}"; do
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  done
+  i=0
+  while [ "$i" -lt 20 ]; do
+    alive=0
+    for pid in "${pids[@]}"; do
+      if parallel_child_alive "$pid"; then alive=1; fi
+    done
+    [ "$alive" -eq 0 ] && break
+    sleep 0.1
+    i=$((i + 1))
+  done
+  for pid in "${pids[@]}"; do
+    if parallel_child_alive "$pid"; then
+      kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+    fi
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" 2>/dev/null || true
+  done
+}
+
+trap cleanup_parallel EXIT
+trap 'stop_parallel_children; cleanup_parallel; exit 130' INT
+trap 'stop_parallel_children; cleanup_parallel; exit 143' TERM
+
+# 啟動一個子行程，stdout/stderr 寫入獨立 log。PID 記入 pids。每個子行程自為一個行程群組。
 launch_logged() {
   local log=$1 title=$2
   shift 2
-  (
-    echo "::: $title"
+  SD_CI_TITLE="$title" setsid bash -c '
+    echo "::: $SD_CI_TITLE"
     t=$SECONDS
     "$@"
     echo "    （$((SECONDS-t)) 秒）"
-  ) >"$log" 2>&1 &
+  ' sd-ci "$@" >"$log" 2>&1 &
   pids+=("$!")
   logs+=("$log")
 }

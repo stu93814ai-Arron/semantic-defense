@@ -385,11 +385,11 @@ it("放得進 200 的代理對整對留下", async () => {
   expect(await stopNote(`${"a".repeat(198)}${pair}Z`)).toBe(`${"a".repeat(198)}${pair}`);
 });
 
-it.fails("stop 錯誤截到 200 時不切開組合字", async () => {
+it("stop 錯誤截到 200 時不切開組合字", async () => {
   expect(await stopNote(`${"a".repeat(199)}e\u0301${"b".repeat(10)}`)).toBe("a".repeat(199));
 });
 
-it.fails("stop 錯誤截到 200 時不切開 ZWJ 家庭字素", async () => {
+it("stop 錯誤截到 200 時不切開 ZWJ 家庭字素", async () => {
   const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
   expect(await stopNote(`${"a".repeat(194)}${family}${"b".repeat(10)}`)).toBe("a".repeat(194));
 });
