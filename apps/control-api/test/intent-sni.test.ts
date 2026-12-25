@@ -2,15 +2,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseMonitorCaseSummary, type MonitorCaseSummary } from "@semantic-defense/contracts";
-import { createFlowTables } from "@semantic-defense/flow-store/testing";
 import { IntentChannelPool } from "../src/intent/channels.js";
 import { FakeIntentModel } from "../src/intent/fake.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { openFlow, resetAdviceRows } from "./helpers/advice-seed.js";
+import { type ControlApi } from "./helpers/app.js";
+import { useAdviceApp } from "./helpers/advice-app.js";
+import { openFlow } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * SNI 只加不減。SNI 加分不能單獨讓分數跨過 0.90 自動列入，最多只能推進到人工審核區。
@@ -111,13 +110,7 @@ describe("SNI 原文不進建議", () => {
 });
 
 describe("窗內原文不進稽核", () => {
-  let app: ControlApi;
-  beforeAll(async () => {
-    app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-    await createFlowTables(app.db);
-  });
-  afterAll(async () => { if (app) await app.close(); });
-  beforeEach(async () => { await resetAdviceRows(app); });
+  const app: ControlApi = useAdviceApp();
 
   it("流量裡的 SNI 原文不會出現在稽核或日誌", async () => {
     await openFlow(app, "64.0.113.20");

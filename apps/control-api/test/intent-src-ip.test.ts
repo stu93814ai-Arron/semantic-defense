@@ -1,15 +1,14 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試讀 tls-window-counts 原始碼 */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FLOW_WINDOW_MS, type MonitorCaseSummary } from "@semantic-defense/contracts";
-import { createFlowTables } from "@semantic-defense/flow-store/testing";
 import { hostCidr } from "../src/auto-blacklist.js";
 import { accumulateCase, upsertCaseHit } from "../src/cases.js";
 import { buildMonitorCaseSummary } from "../src/intent/summary.js";
 import { readCaseWindow } from "../src/tls-window-counts.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
+import { type ControlApi } from "./helpers/app.js";
+import { useAdviceApp } from "./helpers/advice-app.js";
 
 /**
  * A5：src_ip 在讀取時用 sd_flow_src_inet 比對。實作後 it.fails 已改回 it()。
@@ -23,7 +22,7 @@ const SENSOR = "sensor-1";
 const APP = "app-1";
 const KEYS = new Set([JSON.stringify([SENSOR, APP])]);
 
-let app: ControlApi;
+const app: ControlApi = useAdviceApp({ now: () => T0, reset: () => resetDb() });
 
 function summaryOf(built: Awaited<ReturnType<typeof buildMonitorCaseSummary>>): MonitorCaseSummary {
   expect(built.ok).toBe(true);
@@ -61,13 +60,6 @@ function windowSqlSource(): string {
   const end = src.indexOf("async function tlsColumnsReady");
   return src.slice(start, end);
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { await resetDb(); });
 
 describe("src_ip inet 讀取", () => {
   it("三種 IPv6 寫法都計入 n、u 與 SNI，非法字與 zone 不計入也不讓查詢失敗", async () => {

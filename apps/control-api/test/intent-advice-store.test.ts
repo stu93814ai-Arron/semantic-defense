@@ -1,12 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CASE_ADVICE_ERROR_CODES, CaseAdviceSchema, type MonitorCaseSummary } from "@semantic-defense/contracts";
-import { createFlowTables } from "@semantic-defense/flow-store/testing";
 import { FakeIntentModel } from "../src/intent/fake.js";
 import type { IntentRunResult } from "../src/intent/execute.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { OK_OUTPUT, openBare, resetAdviceRows } from "./helpers/advice-seed.js";
+import { type ControlApi } from "./helpers/app.js";
+import { loadAdviceStep, useAdviceApp } from "./helpers/advice-app.js";
+import { OK_OUTPUT, openBare } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * 建議列與稽核。實作後 it.fails 已改回 it()。
@@ -27,19 +26,11 @@ type Store = {
   }) => Promise<boolean>;
 };
 
-let app: ControlApi;
+const app: ControlApi = useAdviceApp();
 
 async function load(): Promise<Store> {
-  const href = new URL("../src/case-advice.js", import.meta.url).href;
-  return await import(href) as Store;
+  return loadAdviceStep<Store>();
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { await resetAdviceRows(app); });
 
 describe("建議契約與寫入", () => {
   it("錯誤碼維持 timeout、invalid、unavailable", () => {
