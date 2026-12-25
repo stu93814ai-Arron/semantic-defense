@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLOW_WINDOW_MS, parseMonitorCaseSummary } from "../src/index.js";
+import { belowCaseFloorPorts, zeroCaseCounts } from "./helpers/monitor-case-summary.js";
 
 type Obj = Record<string, unknown>;
 
@@ -213,15 +214,9 @@ describe("MonitorCaseSummarySchema reasons 與特徵一致", () => {
   it("reasons 含 h 但 n < 5 → 拒", () => {
     const r = parseMonitorCaseSummary(
       patch({
-        n: 4,
-        u: 2,
+        ...belowCaseFloorPorts,
         h: true,
         reasons: ["h"],
-        port_ranges: { well_known: 4, registered: 0, dynamic: 0 },
-        top_dst_ports: [
-          { port: 443, count: 2 },
-          { port: 80, count: 2 },
-        ],
       }),
     );
     expect(r.ok).toBe(false);
@@ -235,15 +230,9 @@ describe("MonitorCaseSummarySchema reasons 與特徵一致", () => {
   it("reasons 含 s 但 n < 5 → 拒", () => {
     const r = parseMonitorCaseSummary(
       patch({
-        n: 4,
-        u: 2,
+        ...belowCaseFloorPorts,
         s: 0.5,
         reasons: ["s"],
-        port_ranges: { well_known: 4, registered: 0, dynamic: 0 },
-        top_dst_ports: [
-          { port: 443, count: 2 },
-          { port: 80, count: 2 },
-        ],
       }),
     );
     expect(r.ok).toBe(false);
@@ -252,15 +241,8 @@ describe("MonitorCaseSummarySchema reasons 與特徵一致", () => {
   it("reasons 含 n 但 n 為 0 → 拒", () => {
     const r = parseMonitorCaseSummary(
       patch({
-        n: 0,
-        u: 0,
-        s: 0,
-        h: false,
+        ...zeroCaseCounts,
         reasons: ["n"],
-        top_dst_ports: [],
-        port_ranges: { well_known: 0, registered: 0, dynamic: 0 },
-        bytes_out: { min: 0, median: 0, max: 0 },
-        packets: { min: 0, median: 0, max: 0 },
       }),
     );
     expect(r.ok).toBe(false);
@@ -282,16 +264,9 @@ describe("MonitorCaseSummarySchema 成案下限", () => {
   it("n 為 0 → 拒", () => {
     const r = parseMonitorCaseSummary(
       patch({
-        n: 0,
-        u: 0,
-        s: 0,
-        h: false,
+        ...zeroCaseCounts,
         // 空 reasons：避開既有 reasonsMatchFeatures，專門驗證 n≥1
         reasons: [],
-        top_dst_ports: [],
-        port_ranges: { well_known: 0, registered: 0, dynamic: 0 },
-        bytes_out: { min: 0, median: 0, max: 0 },
-        packets: { min: 0, median: 0, max: 0 },
       }),
     );
     expect(r.ok).toBe(false);

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CASE_ADVICE_ERROR_CODES } from "@semantic-defense/contracts";
 import { buildApp } from "./helpers/app.js";
+import { freeCount } from "./helpers/intent-pool.js";
 
 /**
  * S2b。實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
@@ -125,18 +126,6 @@ function take(pool: Pool, kind: Kind, n: number): Lease[] {
     held.push(got.lease);
   }
   return held;
-}
-
-function freeCount(pool: Pool, kind: Kind, limit: number): number {
-  const held: Lease[] = [];
-  for (let i = 0; i < limit; i += 1) {
-    const got = pool.acquire(kind);
-    if (!got.ok) break;
-    held.push(got.lease);
-  }
-  const n = held.length;
-  for (const lease of held) lease.release();
-  return n;
 }
 
 afterEach(() => {

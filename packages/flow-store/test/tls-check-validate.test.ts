@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ensureFlowSchema, type FlowDb } from "../src/write.js";
-import { useSchemaDb, type SchemaDb } from "./helpers.js";
+import { recordSessionSql, useSchemaDb, type SchemaDb } from "./helpers.js";
 
 /**
  * TLS CHECK 與 reason CHECK 同一種遷移：短交易內 ADD NOT VALID，交易外 VALIDATE。
@@ -23,12 +23,7 @@ describe("TLS CHECK 遷移對齊 reason CHECK", () => {
     await h.exec("ALTER TABLE flow_events DROP CONSTRAINT IF EXISTS flow_events_tls_cert_sha_check");
     await h.exec("ALTER TABLE flow_rejections DROP CONSTRAINT IF EXISTS flow_rejections_reason_check");
     const sqls: string[] = [];
-    const wrap: FlowDb = {
-      query: (sql, params) => db.query(sql, params),
-      withSession: (fn) => db.withSession(async (q) => fn({
-        query: async (sql, params) => { sqls.push(sql); return q.query(sql, params); },
-      })),
-    };
+    const wrap = recordSessionSql(db, sqls);
     await ensureFlowSchema(wrap);
     const commitAt = pos(sqls, (s) => s === "COMMIT");
     for (const name of CHECKS) {

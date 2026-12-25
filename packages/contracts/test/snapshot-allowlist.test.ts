@@ -1,24 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseAllowlistEntry, parseBlocklistSnapshot } from "../src/index.js";
+import { blocklistEntryBase as entry } from "./helpers/blocklist-entry.js";
 
 type Obj = Record<string, unknown>;
 type Case = [string, Obj, boolean];
 
 const HEX64 = "a".repeat(64);
 const SIG = "YWJjZGVmZ2hpams"; // base64url sample
-
-const entry = (): Obj => ({
-  entry_id: "550e8400-e29b-41d4-a716-446655440000",
-  ip: "203.0.113.10",
-  source: "manual",
-  confidence: 0.9,
-  case_id: "660e8400-e29b-41d4-a716-446655440001",
-  created_at: "2026-11-05T12:00:00.000Z",
-  expires_at: "2026-11-06T12:00:00.000Z",
-  approved_by: "admin1",
-  approved_at: "2026-11-05T12:30:00.000Z",
-  revoked_at: null,
-});
 
 const snapBase = (): Obj => ({
   version: 1,

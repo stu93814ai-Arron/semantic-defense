@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as contracts from "../src/index.js";
 import { parseFlowMetadataEvent } from "../src/index.js";
+import { flowEventBase as base } from "./helpers/flow-event.js";
 
 /**
  * O5a 流量契約（總召 12/2 15:02 裁示）。實作後 it.fails 已改回 it()。
@@ -20,20 +21,6 @@ const load = (p: string): Obj => JSON.parse(readFileSync(new URL(p, ROOT), "utf8
 const leafFn = (): LeafFn | undefined =>
   (contracts as { serverLeafCertSha256?: LeafFn }).serverLeafCertSha256;
 
-const base = (): Obj => ({
-  flow_id: "550e8400-e29b-41d4-a716-446655440000",
-  app_id: "orders-app",
-  ts: "2026-11-05T12:00:00.000Z",
-  src_ip: "192.0.2.10",
-  dst_ip: "198.51.100.20",
-  src_port: 51234,
-  dst_port: 443,
-  protocol: "tcp",
-  bytes_in: 0,
-  bytes_out: 0,
-  packets: 0,
-  duration_ms: 0,
-});
 const patch = (p: Obj): Obj => ({ ...base(), ...p });
 const tlsOf = (v: object) => v as { tls_sni?: string; tls_server_cert_sha256?: string };
 const label = (n: number, ch: string) => ch.repeat(n);

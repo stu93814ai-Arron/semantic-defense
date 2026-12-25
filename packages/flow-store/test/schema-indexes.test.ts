@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ensureFlowSchema, type FlowDb } from "../src/write.js";
-import { useSchemaDb, type SchemaDb } from "./helpers.js";
+import { recordSessionSql, useSchemaDb, type SchemaDb } from "./helpers.js";
 
 const RESET = ["DROP TABLE IF EXISTS flow_events", "DROP TABLE IF EXISTS flow_rejections", "DROP FUNCTION IF EXISTS flow_ts_ms(TEXT)"];
 const ref = useSchemaDb("sd_flow_store_schema_idx", RESET);
@@ -11,15 +11,7 @@ beforeEach(() => { h = ref.h; db = h.db; });
 describe("索引順序：先建新、再刪舊", () => {
   it("CREATE flow_events_group_ms 在 DROP flow_events_group 之前", async () => {
     const sqls: string[] = [];
-    const wrap: FlowDb = {
-      query: (sql, params) => db.query(sql, params),
-      withSession: (fn) => db.withSession(async (q) => fn({
-        query: async (sql, params) => {
-          sqls.push(sql);
-          return q.query(sql, params);
-        },
-      })),
-    };
+    const wrap = recordSessionSql(db, sqls);
     await ensureFlowSchema(wrap);
     const createAt = sqls.findIndex((s) => /CREATE INDEX CONCURRENTLY IF NOT EXISTS flow_events_group_ms/.test(s));
     const dropAt = sqls.findIndex((s) => /DROP INDEX CONCURRENTLY IF EXISTS flow_events_group\b/.test(s));
