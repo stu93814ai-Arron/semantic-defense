@@ -49,6 +49,7 @@ describe("contracts ./browser 入口（瀏覽器安全）", () => {
     "isHostPrefix", "parseCidr", "thresholdsViolation",
     "CHAT_AUDIT_ACTIONS", "ChatAuditRequestSchema", "ChatAuditResponseSchema",
     "AdminUserListSchema", "AdminUserSchema",
+    "CASE_SOURCE_PATH", "CASE_SOURCE_MAX_ITEMS", "CaseSourceResponseSchema",
   ] as const;
 
   it("轉出的 API 只有 console 用到的這些", () => {
