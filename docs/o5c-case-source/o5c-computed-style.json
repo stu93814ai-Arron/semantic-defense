@@ -1,0 +1,377 @@
+[
+  {
+    "file": "source-nordic-1440.png",
+    "tip": "119bff1be00e7040051dab736e5e2f26c968e47f",
+    "login": "real form login operator1",
+    "sessionMe": {
+      "username": "operator1",
+      "role": "operator"
+    },
+    "sourceRequests": [
+      "/api/cases/11111111-1111-4111-8111-111111111111/source",
+      "/api/cases/11111111-1111-4111-8111-111111111111/source"
+    ],
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "cardState": "ok",
+    "cardClass": "card case-detail__source",
+    "heading": "來源資訊",
+    "cardText": "來源資訊TLS SNIapi.example.comcdn.assets.example.netlogin.example.orgvery-long-subdomain-for-wrapping.internal-services.prod.example.co.ukxn--fsq.example.comTLS 伺服器憑證 SHA-2563a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cardInRow": true,
+    "cardAfterAiPanel": true,
+    "cardBeforeChat": true,
+    "rowGap": "10px",
+    "cardFlex": "1 0 100%",
+    "aiPanelRect": {
+      "top": -142.1,
+      "bottom": 297.7,
+      "left": 829,
+      "width": 587
+    },
+    "cardRect": {
+      "top": 307.7,
+      "bottom": 692.6,
+      "left": 232,
+      "width": 1184
+    },
+    "chatRect": {
+      "top": 702.6,
+      "bottom": 980.1,
+      "left": 232,
+      "width": 1184
+    },
+    "gapAboveCard": 10,
+    "gapBelowCard": 10,
+    "sniPresent": true,
+    "sniUnicodeBidi": "isolate",
+    "sniOverflowWrap": "anywhere",
+    "sniFontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "sniItems": [
+      "api.example.com",
+      "cdn.assets.example.net",
+      "login.example.org",
+      "very-long-subdomain-for-wrapping.internal-services.prod.example.co.uk",
+      "xn--fsq.example.com"
+    ],
+    "sniTabIndex": "0",
+    "certPresent": true,
+    "certOverflowWrap": "anywhere",
+    "certUnicodeBidi": "isolate",
+    "certItems": [
+      "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+      "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "certAllLen64LowerHex": true,
+    "certTabIndex": "0",
+    "listMaxHeight": "240px",
+    "listOverflowY": "auto",
+    "listScrollbarWidth": "thin",
+    "mutedText": "n/a (no muted text)",
+    "mutedColor": "n/a (no muted text)",
+    "titleAttrCountInCard": 0,
+    "buttonCountInCard": 0,
+    "docScrollWidth": 1440,
+    "docClientWidth": 1440,
+    "hasHorizontalScroll": false,
+    "bodyScrollWidth": 1440
+  },
+  {
+    "file": "source-nordic-1280.png",
+    "tip": "119bff1be00e7040051dab736e5e2f26c968e47f",
+    "login": "real form login operator1",
+    "sessionMe": {
+      "username": "operator1",
+      "role": "operator"
+    },
+    "sourceRequests": [
+      "/api/cases/11111111-1111-4111-8111-111111111111/source",
+      "/api/cases/11111111-1111-4111-8111-111111111111/source"
+    ],
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "cardState": "ok",
+    "cardClass": "card case-detail__source",
+    "heading": "來源資訊",
+    "cardText": "來源資訊TLS SNIapi.example.comcdn.assets.example.netlogin.example.orgvery-long-subdomain-for-wrapping.internal-services.prod.example.co.ukxn--fsq.example.comTLS 伺服器憑證 SHA-2563a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cardInRow": true,
+    "cardAfterAiPanel": true,
+    "cardBeforeChat": true,
+    "rowGap": "10px",
+    "cardFlex": "1 0 100%",
+    "aiPanelRect": {
+      "top": -142.1,
+      "bottom": 297.7,
+      "left": 749,
+      "width": 507
+    },
+    "cardRect": {
+      "top": 307.7,
+      "bottom": 692.6,
+      "left": 232,
+      "width": 1024
+    },
+    "chatRect": {
+      "top": 702.6,
+      "bottom": 980.1,
+      "left": 232,
+      "width": 1024
+    },
+    "gapAboveCard": 10,
+    "gapBelowCard": 10,
+    "sniPresent": true,
+    "sniUnicodeBidi": "isolate",
+    "sniOverflowWrap": "anywhere",
+    "sniFontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "sniItems": [
+      "api.example.com",
+      "cdn.assets.example.net",
+      "login.example.org",
+      "very-long-subdomain-for-wrapping.internal-services.prod.example.co.uk",
+      "xn--fsq.example.com"
+    ],
+    "sniTabIndex": "0",
+    "certPresent": true,
+    "certOverflowWrap": "anywhere",
+    "certUnicodeBidi": "isolate",
+    "certItems": [
+      "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+      "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "certAllLen64LowerHex": true,
+    "certTabIndex": "0",
+    "listMaxHeight": "240px",
+    "listOverflowY": "auto",
+    "listScrollbarWidth": "thin",
+    "mutedText": "n/a (no muted text)",
+    "mutedColor": "n/a (no muted text)",
+    "titleAttrCountInCard": 0,
+    "buttonCountInCard": 0,
+    "docScrollWidth": 1280,
+    "docClientWidth": 1280,
+    "hasHorizontalScroll": false,
+    "bodyScrollWidth": 1280
+  },
+  {
+    "file": "source-italian-1440.png",
+    "tip": "119bff1be00e7040051dab736e5e2f26c968e47f",
+    "login": "real form login operator1",
+    "sessionMe": {
+      "username": "operator1",
+      "role": "operator"
+    },
+    "sourceRequests": [
+      "/api/cases/11111111-1111-4111-8111-111111111111/source",
+      "/api/cases/11111111-1111-4111-8111-111111111111/source"
+    ],
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "cardState": "ok",
+    "cardClass": "card case-detail__source",
+    "heading": "來源資訊",
+    "cardText": "來源資訊TLS SNIapi.example.comcdn.assets.example.netlogin.example.orgvery-long-subdomain-for-wrapping.internal-services.prod.example.co.ukxn--fsq.example.comTLS 伺服器憑證 SHA-2563a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cardInRow": true,
+    "cardAfterAiPanel": true,
+    "cardBeforeChat": true,
+    "rowGap": "10px",
+    "cardFlex": "1 0 100%",
+    "aiPanelRect": {
+      "top": -142.1,
+      "bottom": 297.7,
+      "left": 829,
+      "width": 587
+    },
+    "cardRect": {
+      "top": 307.7,
+      "bottom": 692.6,
+      "left": 232,
+      "width": 1184
+    },
+    "chatRect": {
+      "top": 702.6,
+      "bottom": 980.1,
+      "left": 232,
+      "width": 1184
+    },
+    "gapAboveCard": 10,
+    "gapBelowCard": 10,
+    "sniPresent": true,
+    "sniUnicodeBidi": "isolate",
+    "sniOverflowWrap": "anywhere",
+    "sniFontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "sniItems": [
+      "api.example.com",
+      "cdn.assets.example.net",
+      "login.example.org",
+      "very-long-subdomain-for-wrapping.internal-services.prod.example.co.uk",
+      "xn--fsq.example.com"
+    ],
+    "sniTabIndex": "0",
+    "certPresent": true,
+    "certOverflowWrap": "anywhere",
+    "certUnicodeBidi": "isolate",
+    "certItems": [
+      "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+      "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "certAllLen64LowerHex": true,
+    "certTabIndex": "0",
+    "listMaxHeight": "240px",
+    "listOverflowY": "auto",
+    "listScrollbarWidth": "thin",
+    "mutedText": "n/a (no muted text)",
+    "mutedColor": "n/a (no muted text)",
+    "titleAttrCountInCard": 0,
+    "buttonCountInCard": 0,
+    "docScrollWidth": 1440,
+    "docClientWidth": 1440,
+    "hasHorizontalScroll": false,
+    "bodyScrollWidth": 1440
+  },
+  {
+    "file": "source-italian-1280.png",
+    "tip": "119bff1be00e7040051dab736e5e2f26c968e47f",
+    "login": "real form login operator1",
+    "sessionMe": {
+      "username": "operator1",
+      "role": "operator"
+    },
+    "sourceRequests": [
+      "/api/cases/11111111-1111-4111-8111-111111111111/source",
+      "/api/cases/11111111-1111-4111-8111-111111111111/source"
+    ],
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "cardState": "ok",
+    "cardClass": "card case-detail__source",
+    "heading": "來源資訊",
+    "cardText": "來源資訊TLS SNIapi.example.comcdn.assets.example.netlogin.example.orgvery-long-subdomain-for-wrapping.internal-services.prod.example.co.ukxn--fsq.example.comTLS 伺服器憑證 SHA-2563a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cardInRow": true,
+    "cardAfterAiPanel": true,
+    "cardBeforeChat": true,
+    "rowGap": "10px",
+    "cardFlex": "1 0 100%",
+    "aiPanelRect": {
+      "top": -142.1,
+      "bottom": 297.7,
+      "left": 749,
+      "width": 507
+    },
+    "cardRect": {
+      "top": 307.7,
+      "bottom": 692.6,
+      "left": 232,
+      "width": 1024
+    },
+    "chatRect": {
+      "top": 702.6,
+      "bottom": 980.1,
+      "left": 232,
+      "width": 1024
+    },
+    "gapAboveCard": 10,
+    "gapBelowCard": 10,
+    "sniPresent": true,
+    "sniUnicodeBidi": "isolate",
+    "sniOverflowWrap": "anywhere",
+    "sniFontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "sniItems": [
+      "api.example.com",
+      "cdn.assets.example.net",
+      "login.example.org",
+      "very-long-subdomain-for-wrapping.internal-services.prod.example.co.uk",
+      "xn--fsq.example.com"
+    ],
+    "sniTabIndex": "0",
+    "certPresent": true,
+    "certOverflowWrap": "anywhere",
+    "certUnicodeBidi": "isolate",
+    "certItems": [
+      "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+      "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "certAllLen64LowerHex": true,
+    "certTabIndex": "0",
+    "listMaxHeight": "240px",
+    "listOverflowY": "auto",
+    "listScrollbarWidth": "thin",
+    "mutedText": "n/a (no muted text)",
+    "mutedColor": "n/a (no muted text)",
+    "titleAttrCountInCard": 0,
+    "buttonCountInCard": 0,
+    "docScrollWidth": 1280,
+    "docClientWidth": 1280,
+    "hasHorizontalScroll": false,
+    "bodyScrollWidth": 1280
+  },
+  {
+    "file": "source-nordic-1280-empty.png",
+    "tip": "119bff1be00e7040051dab736e5e2f26c968e47f",
+    "login": "real form login operator1",
+    "sessionMe": {
+      "username": "operator1",
+      "role": "operator"
+    },
+    "sourceRequests": [
+      "/api/cases/22222222-2222-4222-8222-222222222222/source",
+      "/api/cases/22222222-2222-4222-8222-222222222222/source"
+    ],
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "cardState": "empty",
+    "cardClass": "card case-detail__source",
+    "heading": "來源資訊",
+    "cardText": "來源資訊近 7 天尚無來源資訊",
+    "cardInRow": true,
+    "cardAfterAiPanel": true,
+    "cardBeforeChat": true,
+    "rowGap": "10px",
+    "cardFlex": "1 0 100%",
+    "aiPanelRect": {
+      "top": 12.9,
+      "bottom": 452.7,
+      "left": 749,
+      "width": 507
+    },
+    "cardRect": {
+      "top": 462.7,
+      "bottom": 624.4,
+      "left": 232,
+      "width": 1024
+    },
+    "chatRect": {
+      "top": 634.4,
+      "bottom": 911.8,
+      "left": 232,
+      "width": 1024
+    },
+    "gapAboveCard": 10,
+    "gapBelowCard": 10,
+    "sniPresent": false,
+    "sniUnicodeBidi": "n/a (no list)",
+    "sniOverflowWrap": "n/a (no list)",
+    "sniFontFamily": "n/a (no list)",
+    "sniItems": [],
+    "sniTabIndex": "n/a (no list)",
+    "certPresent": false,
+    "certOverflowWrap": "n/a (no list)",
+    "certUnicodeBidi": "n/a (no list)",
+    "certItems": [],
+    "certAllLen64LowerHex": false,
+    "certTabIndex": "n/a (no list)",
+    "listMaxHeight": "n/a (no list)",
+    "listOverflowY": "n/a (no list)",
+    "listScrollbarWidth": "n/a (no list)",
+    "mutedText": "近 7 天尚無來源資訊",
+    "mutedColor": "rgb(95, 87, 75)",
+    "titleAttrCountInCard": 0,
+    "buttonCountInCard": 0,
+    "docScrollWidth": 1280,
+    "docClientWidth": 1280,
+    "hasHorizontalScroll": false,
+    "bodyScrollWidth": 1280
+  }
+]
