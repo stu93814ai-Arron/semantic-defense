@@ -1,0 +1,551 @@
+[
+  {
+    "file": "history-nordic-1440.png",
+    "page": "judgment-history",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "colWidths": [
+      "144px",
+      "128px",
+      "160px",
+      "104px",
+      "auto",
+      "64px",
+      "104px"
+    ],
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "aiReasonBodies": [
+      {
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 166,
+        "clientHeight": 166,
+        "clipped": false
+      }
+    ],
+    "statusTags": [
+      {
+        "text": "已核准",
+        "tone": "success",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(63, 107, 74)",
+        "color": "rgb(63, 107, 74)"
+      },
+      {
+        "text": "已駁回",
+        "tone": "danger",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(158, 59, 44)",
+        "color": "rgb(158, 59, 44)"
+      },
+      {
+        "text": "AI 逾時",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(138, 90, 18)",
+        "color": "rgb(138, 90, 18)"
+      },
+      {
+        "text": "已到期",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(107, 99, 88)",
+        "color": "rgb(107, 99, 88)"
+      },
+      {
+        "text": "AI 回應異常",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(138, 90, 18)",
+        "color": "rgb(138, 90, 18)"
+      },
+      {
+        "text": "自動上榜",
+        "tone": "info",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(62, 95, 120)",
+        "color": "rgb(62, 95, 120)"
+      },
+      {
+        "text": "AI 尚未產生建議",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(107, 99, 88)",
+        "color": "rgb(107, 99, 88)"
+      }
+    ]
+  },
+  {
+    "file": "history-nordic-1280.png",
+    "page": "judgment-history",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "colWidths": [
+      "144px",
+      "128px",
+      "160px",
+      "104px",
+      "auto",
+      "64px",
+      "104px"
+    ],
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "aiReasonBodies": [
+      {
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 244,
+        "clientHeight": 244,
+        "clipped": false
+      }
+    ],
+    "statusTags": [
+      {
+        "text": "已核准",
+        "tone": "success",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(63, 107, 74)",
+        "color": "rgb(63, 107, 74)"
+      },
+      {
+        "text": "已駁回",
+        "tone": "danger",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(158, 59, 44)",
+        "color": "rgb(158, 59, 44)"
+      },
+      {
+        "text": "AI 逾時",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(138, 90, 18)",
+        "color": "rgb(138, 90, 18)"
+      },
+      {
+        "text": "已到期",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(107, 99, 88)",
+        "color": "rgb(107, 99, 88)"
+      },
+      {
+        "text": "AI 回應異常",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(138, 90, 18)",
+        "color": "rgb(138, 90, 18)"
+      },
+      {
+        "text": "自動上榜",
+        "tone": "info",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(62, 95, 120)",
+        "color": "rgb(62, 95, 120)"
+      },
+      {
+        "text": "AI 尚未產生建議",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "999px",
+        "backgroundColor": "rgb(251, 248, 242)",
+        "borderColor": "rgb(107, 99, 88)",
+        "color": "rgb(107, 99, 88)"
+      }
+    ]
+  },
+  {
+    "file": "history-italian-1440.png",
+    "page": "judgment-history",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "colWidths": [
+      "144px",
+      "128px",
+      "160px",
+      "104px",
+      "auto",
+      "64px",
+      "104px"
+    ],
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "aiReasonBodies": [
+      {
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 166,
+        "clientHeight": 166,
+        "clipped": false
+      }
+    ],
+    "statusTags": [
+      {
+        "text": "已核准",
+        "tone": "success",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(59, 107, 82)",
+        "color": "rgb(59, 107, 82)"
+      },
+      {
+        "text": "已駁回",
+        "tone": "danger",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(163, 38, 42)",
+        "color": "rgb(163, 38, 42)"
+      },
+      {
+        "text": "AI 逾時",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(135, 87, 15)",
+        "color": "rgb(135, 87, 15)"
+      },
+      {
+        "text": "已到期",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(106, 99, 93)",
+        "color": "rgb(106, 99, 93)"
+      },
+      {
+        "text": "AI 回應異常",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(135, 87, 15)",
+        "color": "rgb(135, 87, 15)"
+      },
+      {
+        "text": "自動上榜",
+        "tone": "info",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(59, 86, 117)",
+        "color": "rgb(59, 86, 117)"
+      },
+      {
+        "text": "AI 尚未產生建議",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(106, 99, 93)",
+        "color": "rgb(106, 99, 93)"
+      }
+    ]
+  },
+  {
+    "file": "history-italian-1280.png",
+    "page": "judgment-history",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "colWidths": [
+      "144px",
+      "128px",
+      "160px",
+      "104px",
+      "auto",
+      "64px",
+      "104px"
+    ],
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "aiReasonBodies": [
+      {
+        "maxHeight": "none",
+        "overflowY": "visible",
+        "unicodeBidi": "isolate",
+        "overflowWrap": "anywhere",
+        "scrollHeight": 244,
+        "clientHeight": 244,
+        "clipped": false
+      }
+    ],
+    "statusTags": [
+      {
+        "text": "已核准",
+        "tone": "success",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(59, 107, 82)",
+        "color": "rgb(59, 107, 82)"
+      },
+      {
+        "text": "已駁回",
+        "tone": "danger",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(163, 38, 42)",
+        "color": "rgb(163, 38, 42)"
+      },
+      {
+        "text": "AI 逾時",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(135, 87, 15)",
+        "color": "rgb(135, 87, 15)"
+      },
+      {
+        "text": "已到期",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(106, 99, 93)",
+        "color": "rgb(106, 99, 93)"
+      },
+      {
+        "text": "AI 回應異常",
+        "tone": "warning",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(135, 87, 15)",
+        "color": "rgb(135, 87, 15)"
+      },
+      {
+        "text": "自動上榜",
+        "tone": "info",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(59, 86, 117)",
+        "color": "rgb(59, 86, 117)"
+      },
+      {
+        "text": "AI 尚未產生建議",
+        "tone": "neutral",
+        "fontSize": "12px",
+        "borderRadius": "0px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(106, 99, 93)",
+        "color": "rgb(106, 99, 93)"
+      }
+    ]
+  },
+  {
+    "file": "dashboard-nordic-1440.png",
+    "page": "dashboard-ai-enabled",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "heading": "AI 引擎狀態",
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiCard": 0,
+    "statusTag": {
+      "text": "已啟用",
+      "tone": "success",
+      "fontSize": "12px",
+      "borderRadius": "999px",
+      "backgroundColor": "rgb(251, 248, 242)",
+      "borderColor": "rgb(63, 107, 74)",
+      "color": "rgb(63, 107, 74)"
+    },
+    "fakeBadge": {
+      "text": "假模型",
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "modelId": {
+      "text": "fake-intent-local-v1",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere"
+    },
+    "modelVersion": "1.0.0-test"
+  },
+  {
+    "file": "dashboard-nordic-1280.png",
+    "page": "dashboard-ai-enabled",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "heading": "AI 引擎狀態",
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiCard": 0,
+    "statusTag": {
+      "text": "已啟用",
+      "tone": "success",
+      "fontSize": "12px",
+      "borderRadius": "999px",
+      "backgroundColor": "rgb(251, 248, 242)",
+      "borderColor": "rgb(63, 107, 74)",
+      "color": "rgb(63, 107, 74)"
+    },
+    "fakeBadge": {
+      "text": "假模型",
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "modelId": {
+      "text": "fake-intent-local-v1",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere"
+    },
+    "modelVersion": "1.0.0-test"
+  },
+  {
+    "file": "dashboard-italian-1440.png",
+    "page": "dashboard-ai-enabled",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "heading": "AI 引擎狀態",
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiCard": 0,
+    "statusTag": {
+      "text": "已啟用",
+      "tone": "success",
+      "fontSize": "12px",
+      "borderRadius": "0px",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "borderColor": "rgb(59, 107, 82)",
+      "color": "rgb(59, 107, 82)"
+    },
+    "fakeBadge": {
+      "text": "假模型",
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "modelId": {
+      "text": "fake-intent-local-v1",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere"
+    },
+    "modelVersion": "1.0.0-test"
+  },
+  {
+    "file": "dashboard-italian-1280.png",
+    "page": "dashboard-ai-enabled",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "heading": "AI 引擎狀態",
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiCard": 0,
+    "statusTag": {
+      "text": "已啟用",
+      "tone": "success",
+      "fontSize": "12px",
+      "borderRadius": "0px",
+      "backgroundColor": "rgb(255, 255, 255)",
+      "borderColor": "rgb(59, 107, 82)",
+      "color": "rgb(59, 107, 82)"
+    },
+    "fakeBadge": {
+      "text": "假模型",
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "modelId": {
+      "text": "fake-intent-local-v1",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere"
+    },
+    "modelVersion": "1.0.0-test"
+  },
+  {
+    "file": "dashboard-disabled-nordic-1440.png",
+    "page": "dashboard-ai-disabled",
+    "tip": "ed0d8dc2430db24b3da22f2177fee66f88d02390",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "heading": "AI 引擎狀態",
+    "hasHorizontalScroll": false,
+    "overlapsAskAiButton": false,
+    "titleAttrCountOnAiCard": 0,
+    "statusTag": {
+      "text": "未啟用",
+      "tone": "neutral",
+      "fontSize": "12px",
+      "borderRadius": "999px",
+      "backgroundColor": "rgb(251, 248, 242)",
+      "borderColor": "rgb(107, 99, 88)",
+      "color": "rgb(107, 99, 88)"
+    },
+    "bodyText": "AI 引擎狀態未啟用AI 意圖引擎尚未啟用"
+  }
+]
