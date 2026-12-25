@@ -9,6 +9,8 @@ import { INTENT_LABELS, parseCaseAdvice, type CaseAdvice, type AdviceOutput } fr
 import { isJudgmentCaseId } from "../routing/safeSegment";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
+import { useOptionalAuthUser } from "../auth";
+import { CaseSourceCard } from "../judgments/CaseSourceCard";
 
 const EMPTY_HINT = "尚無此案件資料";
 const NOT_READY_HINT = "AI 尚未產生建議";
@@ -177,6 +179,21 @@ function Eyebrow({ caseId, advice }: { caseId: string | undefined; advice: CaseA
   );
 }
 
+/** 讀取登入角色；既有測試若以不完整的 auth mock 取代模組，視為非 operator（不掛載來源資訊）。 */
+function useOptionalRole(): string | null {
+  try {
+    return useOptionalAuthUser()?.role ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function OperatorCaseSource({ caseId }: { caseId: string | undefined }) {
+  const isOperator = useOptionalRole() === "operator";
+  if (!isOperator || !caseId || !isJudgmentCaseId(caseId)) return null;
+  return <CaseSourceCard caseId={caseId} />;
+}
+
 export function JudgmentDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -211,6 +228,8 @@ export function JudgmentDetailPage() {
       <div className="case-detail__row">
         <FactsCard />
         <AiPanel advice={advice} caseId={caseId ?? ""} notReady={view.kind === "not_ready"} />
+        {/* O5c：來源資訊僅 operator 可見；非 operator 不掛載、不發 /source 請求。 */}
+        <OperatorCaseSource caseId={caseId} />
         {advice ? <AiCaseChat caseId={caseId ?? null} advice={advice} /> : null}
       </div>
     </main>
