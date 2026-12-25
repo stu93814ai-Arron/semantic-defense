@@ -120,7 +120,7 @@ async function auditCount(): Promise<number> {
 }
 
 describe("GET /api/cases/:caseId/source 成功與省略鍵", () => {
-  it.fails("operator 讀到去重排序後的 tls_sni 與指紋，且不寫稽核", async () => {
+  it("operator 讀到去重排序後的 tls_sni 與指紋，且不寫稽核", async () => {
     await boot();
     const ip = "64.0.113.11";
     const id = await seed(ip, [
@@ -136,7 +136,7 @@ describe("GET /api/cases/:caseId/source 成功與省略鍵", () => {
     expect(await auditCount()).toBe(before);
   });
 
-  it.fails("只有一欄有值時省略另一鍵，序列化不含 null", async () => {
+  it("只有一欄有值時省略另一鍵，序列化不含 null", async () => {
     await boot();
     const ip = "64.0.113.12";
     const sniOnly = await seed(ip, [{ ip, at: T0, sni: SNI }]);
@@ -154,7 +154,7 @@ describe("GET /api/cases/:caseId/source 成功與省略鍵", () => {
     expect(b.body).not.toContain("null");
   });
 
-  it.fails("兩欄皆空、列已清除、或 TLS 欄不齊時只回 case_id", async () => {
+  it("兩欄皆空、列已清除、或 TLS 欄不齊時只回 case_id", async () => {
     await boot();
     const cookie = await operator();
     const emptyIp = "64.0.113.14";
@@ -181,7 +181,7 @@ describe("GET /api/cases/:caseId/source 成功與省略鍵", () => {
 });
 
 describe("GET /api/cases/:caseId/source 權限與不外洩", () => {
-  it.fails("未登入 401；app_owner 與 platform_admin 403；本文不含原文、指紋或欄名", async () => {
+  it("未登入 401；app_owner 與 platform_admin 403；本文不含原文、指紋或欄名", async () => {
     await boot();
     const ip = "64.0.113.16";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
@@ -196,14 +196,14 @@ describe("GET /api/cases/:caseId/source 權限與不外洩", () => {
     leak(admin.body);
   });
 
-  it.fails("查無案件 404；大寫 UUID 與非 UUID 400；本文不含 TLS 值", async () => {
+  it("查無案件 404；大寫 UUID 與非 UUID 400；本文不含 TLS 值", async () => {
     await boot();
     const cookie = await operator();
     const missing = await get(MISSING, cookie);
     expect(missing.statusCode, missing.body).toBe(404);
     expect(missing.json()).toEqual({ error: "case_not_found" });
     leak(missing.body);
-    const upper = await get(MISSING.toUpperCase(), cookie);
+    const upper = await get("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".toUpperCase(), cookie);
     expect(upper.statusCode, upper.body).toBe(400);
     expect(upper.json()).toEqual({ error: "請求格式錯誤" });
     leak(upper.body);
@@ -215,7 +215,7 @@ describe("GET /api/cases/:caseId/source 權限與不外洩", () => {
 });
 
 describe("GET /api/cases/:caseId/source 範圍、上限與已結案", () => {
-  it.fails("沒有建議仍 200；已結案仍可查", async () => {
+  it("沒有建議仍 200；已結案仍可查", async () => {
     await boot();
     const ip = "64.0.113.17";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
@@ -225,7 +225,7 @@ describe("GET /api/cases/:caseId/source 範圍、上限與已結案", () => {
     expect(CaseSourceResponseSchema.parse(open.json()).tls_sni).toEqual([SNI]);
     await app.db.query(
       "UPDATE blacklist_cases SET state = 'approved', resolved_by = 'operator1', resolved_at = $2 WHERE case_id = $1",
-      [id, T0],
+      [id, T0 + 60_000],
     );
     const closed = await get(id, cookie);
     expect(closed.statusCode, closed.body).toBe(200);
@@ -234,7 +234,7 @@ describe("GET /api/cases/:caseId/source 範圍、上限與已結案", () => {
     });
   });
 
-  it.fails("只計入選定窗、案件 IP 與命中鍵上的流", async () => {
+  it("只計入選定窗、案件 IP 與命中鍵上的流", async () => {
     await boot();
     const ip = "64.0.113.18";
     const other = "64.0.113.19";
@@ -251,7 +251,7 @@ describe("GET /api/cases/:caseId/source 範圍、上限與已結案", () => {
     });
   });
 
-  it.fails("超過 50 筆時依字典序截成前 50 筆", async () => {
+  it("超過 50 筆時依字典序截成前 50 筆", async () => {
     await boot();
     const ip = "64.0.113.20";
     const hosts = Array.from({ length: 51 }, (_, i) => `h${String(i).padStart(2, "0")}.example`);
@@ -268,33 +268,38 @@ describe("GET /api/cases/:caseId/source 範圍、上限與已結案", () => {
 });
 
 describe("GET /api/cases/:caseId/source 失敗關閉與建議隔離", () => {
-  it.fails("庫內值不合契約回固定 500，回應與 log 不含原文或指紋", async () => {
+  it("庫內值不合契約回固定 500，回應與 log 不含原文或指紋", async () => {
     await boot(true);
     const ip = "64.0.113.21";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
-    await app.db.query("UPDATE flow_events SET tls_sni = $1 WHERE tls_sni = $2", [BAD_SNI, SNI]);
-    const sniBad = await get(id, await operator());
-    expect(sniBad.statusCode, sniBad.body).toBe(500);
-    expect(sniBad.json()).toEqual({ error: "伺服器錯誤" });
-    expect(sniBad.body).not.toContain(BAD_SNI);
-    expect(sniBad.body).not.toContain(SNI);
-    expect(sniBad.body).not.toContain(FP);
-    await app.db.query("UPDATE flow_events SET tls_sni = $1", [SNI]);
-    await app.db.exec("ALTER TABLE flow_events DROP CONSTRAINT IF EXISTS flow_events_tls_cert_sha_check");
-    await app.db.query("UPDATE flow_events SET tls_server_cert_sha256 = $1", [BAD_FP]);
-    const fpBad = await get(id, await operator());
-    expect(fpBad.statusCode, fpBad.body).toBe(500);
-    expect(fpBad.json()).toEqual({ error: "伺服器錯誤" });
-    expect(fpBad.body).not.toContain(BAD_FP);
-    expect(fpBad.body).not.toContain(FP);
-    const joined = lines.join("\n");
-    expect(joined).not.toContain(BAD_SNI);
-    expect(joined).not.toContain(BAD_FP);
-    expect(joined).not.toContain(SNI);
-    expect(joined).not.toContain(FP);
+    try {
+      await app.db.query("UPDATE flow_events SET tls_sni = $1 WHERE tls_sni = $2", [BAD_SNI, SNI]);
+      const sniBad = await get(id, await operator());
+      expect(sniBad.statusCode, sniBad.body).toBe(500);
+      expect(sniBad.json()).toEqual({ error: "伺服器錯誤" });
+      expect(sniBad.body).not.toContain(BAD_SNI);
+      expect(sniBad.body).not.toContain(SNI);
+      expect(sniBad.body).not.toContain(FP);
+      await app.db.query("UPDATE flow_events SET tls_sni = $1", [SNI]);
+      await app.db.exec("ALTER TABLE flow_events DROP CONSTRAINT IF EXISTS flow_events_tls_cert_sha_check");
+      await app.db.query("UPDATE flow_events SET tls_server_cert_sha256 = $1", [BAD_FP]);
+      const fpBad = await get(id, await operator());
+      expect(fpBad.statusCode, fpBad.body).toBe(500);
+      expect(fpBad.json()).toEqual({ error: "伺服器錯誤" });
+      expect(fpBad.body).not.toContain(BAD_FP);
+      expect(fpBad.body).not.toContain(FP);
+      const joined = lines.join("\n");
+      expect(joined).not.toContain(BAD_SNI);
+      expect(joined).not.toContain(BAD_FP);
+      expect(joined).not.toContain(SNI);
+      expect(joined).not.toContain(FP);
+    } finally {
+      await app.db.exec("TRUNCATE TABLE flow_events");
+      await createFlowTables(app.db);
+    }
   });
 
-  it.fails("成功查詢的 log 不含 canary；同案建議回應仍無 TLS 鍵", async () => {
+  it("成功查詢的 log 不含 canary；同案建議回應仍無 TLS 鍵", async () => {
     await boot(true);
     const ip = "64.0.113.22";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
