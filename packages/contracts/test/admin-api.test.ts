@@ -136,12 +136,12 @@ describe("B2 待審候選選填 AI 建議欄位（總召 2026-12-25 20:33／20:3
   const TWO = { intent_class: "port_scan" as const, model_score: 0.62 };
   const THREE = { ...TWO, explanation: [LINE] };
 
-  it.fails("合法三欄 intent_class／model_score／explanation 可過，且 parse 保留原值", () => {
+  it("合法三欄 intent_class／model_score／explanation 可過，且 parse 保留原值", () => {
     expect(ok(PendingCandidateSchema, { ...P, ...THREE })).toBe(true);
     expect(PendingCandidateSchema.parse({ ...P, ...THREE })).toEqual({ ...P, ...THREE });
   });
 
-  it.fails("合法兩欄（省略 explanation）可過；六類 intent_class 與 model_score 0／1 皆可", () => {
+  it("合法兩欄（省略 explanation）可過；六類 intent_class 與 model_score 0／1 皆可", () => {
     expect(ok(PendingCandidateSchema, { ...P, ...TWO })).toBe(true);
     expect(PendingCandidateSchema.parse({ ...P, ...TWO })).toEqual({ ...P, ...TWO });
     for (const intent_class of ["port_scan", "connection_flood", "repeated_probe", "periodic_beacon", "benign", "unknown"]) {
@@ -150,7 +150,7 @@ describe("B2 待審候選選填 AI 建議欄位（總召 2026-12-25 20:33／20:3
     expect(ok(PendingCandidateSchema, { ...P, ...TWO, model_score: 1 })).toBe(true);
   });
 
-  it.fails("混合列表：無建議、兩欄、三欄項目可同時通過 PendingCandidateListSchema", () => {
+  it("混合列表：無建議、兩欄、三欄項目可同時通過 PendingCandidateListSchema", () => {
     expect(ok(PendingCandidateListSchema, { items: [P, { ...P, ...TWO }, { ...P, ...THREE }] })).toBe(true);
   });
 
