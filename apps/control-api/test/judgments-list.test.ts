@@ -12,7 +12,7 @@ import { cookieHeader } from "./helpers/session.js";
 
 /**
  * B4：GET /api/judgments、/api/judgments/history、/api/intent/status。
- * 紅燈以 it.fails 釘住。判斷列表沿用 B2 fail-closed；紀錄建議畸形不讓整表 500。
+ * 實作後 it.fails 已改回 it()。判斷列表沿用 B2 fail-closed；紀錄建議畸形不讓整表 500。
  */
 
 const SHA = "ce".repeat(32);
@@ -80,7 +80,7 @@ function expectNoLeak(raw: string): void {
 }
 
 describe("GET /api/judgments", () => {
-  it.fails("只回 open 且尚未到期；欄位符合 JudgmentList；終態與到期不出現", async () => {
+  it("只回 open 且尚未到期；欄位符合 JudgmentList；終態與到期不出現", async () => {
     await boot();
     const openA = await ops.seedCase({ conf: 0.7, hits: 2, created: NOW - 120_000, lastHit: NOW - 30_000 });
     await ops.seedCase({ ip: "64.0.113.8/32", state: "open", created: NOW - CASE_TTL_MS });
@@ -96,7 +96,7 @@ describe("GET /api/judgments", () => {
     });
   });
 
-  it.fails("判斷列表沿用 B2：ok 建議帶三鍵；無列或非 ok 省略且不為 null", async () => {
+  it("判斷列表沿用 B2：ok 建議帶三鍵；無列或非 ok 省略且不為 null", async () => {
     await boot();
     const okId = await ops.seedCase({ ip: "64.0.113.21/32" });
     await putAdvice(okId, { explanation: [LINE] });
@@ -124,7 +124,7 @@ describe("GET /api/judgments", () => {
 });
 
 describe("GET /api/judgments/history 案件", () => {
-  it.fails("終態與已到期 open 入列；open 到期 outcome=expired 且 resolved_at=expires_at；依 resolved_at DESC", async () => {
+  it("終態與已到期 open 入列；open 到期 outcome=expired 且 resolved_at=expires_at；依 resolved_at DESC", async () => {
     await boot();
     const approved = await ops.seedCase({
       ip: "64.0.113.31/32", state: "approved", resolvedBy: "operator1", resolvedAt: NOW - 3_000,
@@ -137,9 +137,9 @@ describe("GET /api/judgments/history 案件", () => {
     const r = await opGet(JUDGMENTS_PATHS.judgmentsHistory);
     expect(r.statusCode, r.body).toBe(200);
     const items = JudgmentHistoryListSchema.parse(r.json()).items;
-    expect(items.map((row) => row.case_id)).toEqual([rejected, expiredOpen, approved]);
-    expect(items[1]).toMatchObject({ outcome: "expired", resolved_at: iso(NOW) });
-    expect(items[0]).toMatchObject({ outcome: "rejected", resolved_at: iso(NOW - 1_000) });
+    expect(items.map((row) => row.case_id)).toEqual([expiredOpen, rejected, approved]);
+    expect(items[0]).toMatchObject({ outcome: "expired", resolved_at: iso(NOW) });
+    expect(items[1]).toMatchObject({ outcome: "rejected", resolved_at: iso(NOW - 1_000) });
     expectNoLeak(r.body);
   });
 
@@ -153,7 +153,7 @@ describe("GET /api/judgments/history 案件", () => {
 });
 
 describe("GET /api/judgments/history 建議與 limit", () => {
-  it.fails("無建議列：省略三鍵且 advice_status=not_ready；非 ok 帶該狀態", async () => {
+  it("無建議列：省略三鍵且 advice_status=not_ready；非 ok 帶該狀態", async () => {
     await boot();
     const none = await ops.seedCase({
       ip: "64.0.113.35/32", state: "approved", resolvedBy: "operator1", resolvedAt: NOW - 2_000,
@@ -174,7 +174,7 @@ describe("GET /api/judgments/history 建議與 limit", () => {
     expectNoLeak(r.body);
   });
 
-  it.fails("ok 且 explanation 為 null：帶兩鍵與 advice_status=ok；畸形仍 200 且 advice_status=invalid", async () => {
+  it("ok 且 explanation 為 null：帶兩鍵與 advice_status=ok；畸形仍 200 且 advice_status=invalid", async () => {
     await boot();
     const okNull = await ops.seedCase({
       ip: "64.0.113.37/32", state: "auto_listed", resolvedBy: "system:auto", resolvedAt: NOW - 2_000,
@@ -198,7 +198,7 @@ describe("GET /api/judgments/history 建議與 limit", () => {
     expectNoLeak(r.body);
   });
 
-  it.fails("limit 預設 200、上限 1000、越界 clamp；非數字回預設且不回 400、不回顯輸入", async () => {
+  it("limit 預設 200、上限 1000、越界 clamp；非數字回預設且不回 400、不回顯輸入", async () => {
     await boot();
     await app.db.query(
       `INSERT INTO blacklist_cases (case_id, ip, state, max_confidence, hit_count, created_at, expires_at, last_hit_at, resolved_by, resolved_at)
@@ -216,15 +216,15 @@ describe("GET /api/judgments/history 建議與 limit", () => {
     expect(JudgmentHistoryListSchema.parse(zero.json()).items).toHaveLength(1);
     const cap = await opGet(`${JUDGMENTS_PATHS.judgmentsHistory}?limit=1001`);
     expect(JudgmentHistoryListSchema.parse(cap.json()).items).toHaveLength(201);
-    const bad = await opGet(`${JUDGMENTS_PATHS.judgmentsHistory}?limit=abc`);
+    const bad = await opGet(`${JUDGMENTS_PATHS.judgmentsHistory}?limit=nope`);
     expect(bad.statusCode).toBe(200);
     expect(JudgmentHistoryListSchema.parse(bad.json()).items).toHaveLength(200);
-    expect(bad.body).not.toContain("abc");
+    expect(bad.body).not.toContain("nope");
   });
 });
 
 describe("GET /api/intent/status", () => {
-  it.fails("未注入模型：enabled false 且省略 model；不查建議表", async () => {
+  it("未注入模型：enabled false 且省略 model；不查建議表", async () => {
     await boot();
     const sqls: string[] = [];
     const orig = app.db.query.bind(app.db);
@@ -236,7 +236,7 @@ describe("GET /api/intent/status", () => {
     expect(sqls.some((sql) => /case_advice|blacklist_cases/.test(sql))).toBe(false);
   });
 
-  it.fails("注入無 identity 的模型：enabled true 且預設 fake-intent；不合規 identity 省略 model", async () => {
+  it("注入無 identity 的模型：enabled true 且預設 fake-intent；不合規 identity 省略 model", async () => {
     const bare: IntentModel = { advise: () => Promise.resolve({}) };
     await boot({ intentModel: bare });
     const r = await opGet(JUDGMENTS_PATHS.intentStatus);
@@ -256,7 +256,7 @@ describe("GET /api/intent/status", () => {
     expect(denied.json()).not.toHaveProperty("model");
   });
 
-  it.fails("FakeIntentModel 回報其 identity；非 operator 403／401", async () => {
+  it("FakeIntentModel 回報其 identity；非 operator 403／401", async () => {
     await boot({ intentModel: new FakeIntentModel() });
     const r = await opGet(JUDGMENTS_PATHS.intentStatus);
     expect(r.statusCode, r.body).toBe(200);
@@ -269,7 +269,7 @@ describe("GET /api/intent/status", () => {
 });
 
 describe("判斷列表契約失敗與 constraints stub", () => {
-  it.fails("基底欄不合契約時 500 固定本文，log 只記 method 與 path", async () => {
+  it("基底欄不合契約時 500 固定本文，log 只記 method 與 path", async () => {
     await boot();
     await ops.seedCase({ ip: "not-an-ip" });
     const r = await opGet(`${JUDGMENTS_PATHS.judgments}?x=1`);

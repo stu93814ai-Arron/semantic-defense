@@ -21,6 +21,7 @@ import { registerWhitelistRoutes } from "./whitelist.js";
 import { registerBlacklistRoutes } from "./blacklist.js";
 import { registerPendingRoutes } from "./pending.js";
 import { registerPendingListRoute } from "./pending-list.js";
+import { registerJudgmentsRoutes } from "./judgments-list.js";
 import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { registerCaseSourceRoutes } from "./case-source-route.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
@@ -172,9 +173,7 @@ function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
   const empty = async () => ({ items: [] });
   const op: Role[] = ["operator"];
   const admin: Role[] = ["platform_admin"];
-  for (const url of ["/api/judgments", "/api/judgments/history", "/api/constraints"]) {
-    app.get(url, { config: { roles: op } }, empty);
-  }
+  app.get("/api/constraints", { config: { roles: op } }, empty);
   app.get("/api/versions", { config: { roles: admin } }, empty);
   app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async (req, reply) => {
     const found = await db.query<{ id: number; username: string; role: string }>(
@@ -401,6 +400,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerWhitelistRoutes(app, db, now);
     registerBlacklistRoutes(app, db, now);
     registerPendingListRoute(app, db, now);
+    registerJudgmentsRoutes(app, db, now, () => app.intentModel);
     registerPendingRoutes(app, db, now, guard);
     registerCaseAdviceRoutes(app, db);
     registerCaseSourceRoutes(app, db);
