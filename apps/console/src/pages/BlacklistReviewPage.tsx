@@ -8,13 +8,8 @@ import type { AdminApiErr } from "../review/adminApi";
 import { resolveListShortIds, type ShortIdParts } from "../caseId/shortId";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
-import {
-  explanationLines,
-  formatAiStatus,
-  intentLabel,
-  validIntent,
-  validModelScore,
-} from "../review/pendingAdvice";
+import { formatAiStatus } from "../review/pendingAdvice";
+import { AiReasonCell, ConfidenceCell, TaipeiTime } from "../review/judgmentCells";
 
 const ACTION_FAILED_TEXT = "請求無法完成";
 
@@ -28,101 +23,6 @@ function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: 
       ? UNREACHABLE_MESSAGE
       : truncateMessageSafe(r.message);
   return { caseId, text };
-}
-
-const TAIPEI_FMT = new Intl.DateTimeFormat("zh-TW", {
-  timeZone: "Asia/Taipei",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-/** L2a-5：台北時間 YYYY-MM-DD HH:mm；無法解析時原樣回傳。 */
-function formatTaipei(iso: string): string {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return iso;
-  const p: Record<string, string> = {};
-  for (const part of TAIPEI_FMT.formatToParts(ms)) p[part.type] = part.value;
-  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
-}
-
-/** 設計師 cfead66 審查：日期與時間各自不換行，只在中間空格斷行；textContent 仍是「YYYY-MM-DD HH:mm」。 */
-function TaipeiParts({ iso }: { iso: string }) {
-  const text = formatTaipei(iso);
-  const cut = text.indexOf(" ");
-  if (cut < 0) return <>{text}</>;
-  return (
-    <>
-      <span className="nowrap">{text.slice(0, cut)}</span> <span className="nowrap">{text.slice(cut + 1)}</span>
-    </>
-  );
-}
-
-/** L2a-5：顯示台北時間，dateTime 與 title 保留原始 UTC ISO。 */
-function TaipeiTime({ iso }: { iso: string }) {
-  // L3c 項目 1：非字串輸入不丟錯，顯示安全 fallback「—」，不帶 dateTime／title。
-  if (typeof iso !== "string") return <time>—</time>;
-  return (
-    <time dateTime={iso} title={iso}>
-      <TaipeiParts iso={iso} />
-    </time>
-  );
-}
-
-function AiReasonCell({ item }: { item: PendingCandidate }) {
-  const intent = validIntent(item.intent_class);
-  const lines = explanationLines(item.explanation);
-  if (!intent && lines.length === 0) {
-    return (
-      <td data-testid={`ai-reason-${item.case_id}`}>
-        <span className="muted">AI 尚未啟用</span>
-      </td>
-    );
-  }
-  return (
-    <td data-testid={`ai-reason-${item.case_id}`}>
-      <div className="ai-reason-cell">
-        {intent ? (
-          <span className="ai-intent-tag" data-testid={`ai-intent-${item.case_id}`}>
-            {intentLabel(intent)}
-          </span>
-        ) : null}
-        {lines.length > 0 ? (
-          <div className="ai-reason-body">
-            {lines.map((line, i) => (
-              <p key={i} className="ai-reason-line">
-                {line}
-              </p>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </td>
-  );
-}
-
-function ConfidenceCell({ item }: { item: PendingCandidate }) {
-  const modelScore = validModelScore(item.model_score);
-  if (modelScore === undefined) {
-    return <td className="mono">{item.confidence}</td>;
-  }
-  return (
-    <td data-testid={`confidence-${item.case_id}`}>
-      <div className="confidence-stack">
-        <div className="confidence-pair" data-testid={`rule-score-${item.case_id}`}>
-          <span className="confidence-label">規則</span>
-          <span className="mono nowrap">{item.confidence}</span>
-        </div>
-        <div className="confidence-pair" data-testid={`model-score-${item.case_id}`}>
-          <span className="confidence-label">模型</span>
-          <span className="mono nowrap">{modelScore}</span>
-        </div>
-      </div>
-    </td>
-  );
 }
 
 function PendingRow(props: {
