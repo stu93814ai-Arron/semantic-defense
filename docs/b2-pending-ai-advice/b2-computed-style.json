@@ -1,0 +1,190 @@
+[
+  {
+    "file": "review-nordic-1440.png",
+    "page": "blacklist-review",
+    "tip": "4d7b5cd34677a68cd8ef67a8567b4c0d33f1e83a",
+    "theme": "nordic",
+    "viewportWidth": 1440,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(236, 228, 214)",
+      "borderColor": "rgb(217, 205, 184)",
+      "borderRadius": "999px",
+      "color": "rgb(46, 42, 36)",
+      "fontSize": "12px"
+    },
+    "aiReasonBody": {
+      "tabIndex": "0",
+      "maxHeight": "120px",
+      "overflowY": "auto",
+      "scrollbarWidth": "thin",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 432,
+      "clientHeight": 120,
+      "color": "rgb(46, 42, 36)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(95, 87, 75)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-nordic-1280.png",
+    "page": "blacklist-review",
+    "tip": "4d7b5cd34677a68cd8ef67a8567b4c0d33f1e83a",
+    "theme": "nordic",
+    "viewportWidth": 1280,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(236, 228, 214)",
+      "borderColor": "rgb(217, 205, 184)",
+      "borderRadius": "999px",
+      "color": "rgb(46, 42, 36)",
+      "fontSize": "12px"
+    },
+    "aiReasonBody": {
+      "tabIndex": "0",
+      "maxHeight": "120px",
+      "overflowY": "auto",
+      "scrollbarWidth": "thin",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 905,
+      "clientHeight": 120,
+      "color": "rgb(46, 42, 36)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(95, 87, 75)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-italian-1440.png",
+    "page": "blacklist-review",
+    "tip": "4d7b5cd34677a68cd8ef67a8567b4c0d33f1e83a",
+    "theme": "italian",
+    "viewportWidth": 1440,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 1118,
+    "wrapClientWidth": 1118,
+    "wrapScrollWidth": 1118,
+    "docScrollWidth": 1440,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(241, 237, 232)",
+      "borderColor": "rgb(226, 220, 212)",
+      "borderRadius": "0px",
+      "color": "rgb(30, 28, 26)",
+      "fontSize": "12px"
+    },
+    "aiReasonBody": {
+      "tabIndex": "0",
+      "maxHeight": "120px",
+      "overflowY": "auto",
+      "scrollbarWidth": "thin",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 432,
+      "clientHeight": 120,
+      "color": "rgb(30, 28, 26)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(94, 87, 81)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  },
+  {
+    "file": "review-italian-1280.png",
+    "page": "blacklist-review",
+    "tip": "4d7b5cd34677a68cd8ef67a8567b4c0d33f1e83a",
+    "theme": "italian",
+    "viewportWidth": 1280,
+    "viewportHeight": 960,
+    "bannerText": "AI 建議已接線（2／3 筆）",
+    "confidenceColStyleWidth": "64px",
+    "tableScrollWidth": 958,
+    "wrapClientWidth": 958,
+    "wrapScrollWidth": 958,
+    "docScrollWidth": 1280,
+    "hasHorizontalScroll": false,
+    "titleAttrCountOnAiReasonCells": 0,
+    "overlapsAskAiButton": false,
+    "aiIntentTag": {
+      "text": "連接埠掃描",
+      "display": "block",
+      "backgroundColor": "rgb(241, 237, 232)",
+      "borderColor": "rgb(226, 220, 212)",
+      "borderRadius": "0px",
+      "color": "rgb(30, 28, 26)",
+      "fontSize": "12px"
+    },
+    "aiReasonBody": {
+      "tabIndex": "0",
+      "maxHeight": "120px",
+      "overflowY": "auto",
+      "scrollbarWidth": "thin",
+      "unicodeBidi": "isolate",
+      "overflowWrap": "anywhere",
+      "scrollHeight": 905,
+      "clientHeight": 120,
+      "color": "rgb(30, 28, 26)"
+    },
+    "confidenceLabel": {
+      "text": "規則",
+      "fontSize": "12px",
+      "color": "rgb(94, 87, 81)"
+    },
+    "confidenceValue": {
+      "text": "0.87",
+      "whiteSpace": "nowrap",
+      "fontFamily": "ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  }
+]
