@@ -53,9 +53,11 @@ export function CopyCaseIdButton({ caseId }: { caseId: string }) {
       <button type="button" className="copy-id-btn" aria-label="複製完整案件編號" onClick={() => void onCopy()}>
         <CopyIcon />
       </button>
-      <span className="copy-id-status" role="status" aria-live="polite">
-        {status}
-      </span>
+      {status ? (
+        <span className="copy-id-status" role="status" aria-live="polite">
+          {status}
+        </span>
+      ) : null}
     </span>
   );
 }
