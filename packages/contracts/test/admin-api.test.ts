@@ -130,6 +130,68 @@ describe("黑名單待審候選（以 case_id 為鍵）", () => {
   });
 });
 
+describe("B2 待審候選選填 AI 建議欄位（總召 2026-12-25 20:33／20:37）", () => {
+  const P = { ip: "203.0.113.10", confidence: 0.6, case_id: CASE, created_at: T, hit_count: 1, last_hit_at: T };
+  const LINE = "觀測到連接埠掃描";
+  const TWO = { intent_class: "port_scan" as const, model_score: 0.62 };
+  const THREE = { ...TWO, explanation: [LINE] };
+
+  it.fails("合法三欄 intent_class／model_score／explanation 可過，且 parse 保留原值", () => {
+    expect(ok(PendingCandidateSchema, { ...P, ...THREE })).toBe(true);
+    expect(PendingCandidateSchema.parse({ ...P, ...THREE })).toEqual({ ...P, ...THREE });
+  });
+
+  it.fails("合法兩欄（省略 explanation）可過；六類 intent_class 與 model_score 0／1 皆可", () => {
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO })).toBe(true);
+    expect(PendingCandidateSchema.parse({ ...P, ...TWO })).toEqual({ ...P, ...TWO });
+    for (const intent_class of ["port_scan", "connection_flood", "repeated_probe", "periodic_beacon", "benign", "unknown"]) {
+      expect(ok(PendingCandidateSchema, { ...P, intent_class, model_score: 0 }), intent_class).toBe(true);
+    }
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO, model_score: 1 })).toBe(true);
+  });
+
+  it.fails("混合列表：無建議、兩欄、三欄項目可同時通過 PendingCandidateListSchema", () => {
+    expect(ok(PendingCandidateListSchema, { items: [P, { ...P, ...TWO }, { ...P, ...THREE }] })).toBe(true);
+  });
+
+  it("intent_class／model_score／explanation 為 null 皆拒絕（缺席省略，不為 null）", () => {
+    expect(ok(PendingCandidateSchema, { ...P, intent_class: null })).toBe(false);
+    expect(ok(PendingCandidateSchema, { ...P, model_score: null })).toBe(false);
+    expect(ok(PendingCandidateSchema, { ...P, explanation: null })).toBe(false);
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO, explanation: null })).toBe(false);
+    expect(ok(PendingCandidateSchema, { ...P, ...THREE, intent_class: null })).toBe(false);
+    expect(ok(PendingCandidateSchema, { ...P, ...THREE, model_score: null })).toBe(false);
+  });
+
+  it.each([-0.1, 1.1, Number.NaN, Number.POSITIVE_INFINITY, "0.5"])("model_score 須為 0..1 有限數：拒 %s", (model_score) => {
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO, model_score })).toBe(false);
+  });
+
+  it.each(["scan", "Port_scan", "", 1, true])("intent_class 須為六類之一：拒 %s", (intent_class) => {
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO, intent_class })).toBe(false);
+  });
+
+  it.each([
+    [],
+    [LINE, LINE, LINE, LINE, LINE],
+    ["連".repeat(121)],
+    ["連到 203.0.113.10"],
+    ["見 https://example.com/x"],
+    LINE,
+    [LINE, 1],
+  ])("explanation 須符合 CaseAdvice 行規則：拒 %j", (explanation) => {
+    expect(ok(PendingCandidateSchema, { ...P, ...TWO, explanation })).toBe(false);
+  });
+
+  it("未知鍵（含 candidate_id、expires_at、state、has_late、advice_status）即使帶合法建議欄仍整份拒絕", () => {
+    for (const extra of [
+      { candidate_id: "cand-1" }, { expires_at: T }, { state: "open" }, { has_late: false }, { advice_status: "ok" },
+    ]) {
+      expect(ok(PendingCandidateSchema, { ...P, ...THREE, ...extra }), JSON.stringify(extra)).toBe(false);
+    }
+  });
+});
+
 describe("黑名單已上榜列表與白名單 CRUD 本文", () => {
   const ENTRY = {
     entry_id: "22222222-2222-4222-8222-222222222222", ip: "198.51.100.1", source: "auto", confidence: 0.96, case_id: CASE,
