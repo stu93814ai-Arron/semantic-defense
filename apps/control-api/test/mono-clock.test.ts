@@ -47,4 +47,35 @@ describe("monoNow 單調鐘", () => {
     expect(src).not.toContain("toBeLessThan(900000)");
     expect(src).not.toContain("toBeLessThan(900_000)");
   });
+
+  it("case ③ 只假 Date 且牆鐘向前跳 90s", () => {
+    const src = readFileSync(new URL("./ci-lock-race.test.ts", import.meta.url), "utf8");
+    const from = src.indexOf('describe("③');
+    const to = src.indexOf('describe("④');
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    const block = src.slice(from, to);
+    expect(block).toContain('vi.useFakeTimers({ toFake: ["Date"] })');
+    expect(block).toContain("vi.setSystemTime(wall + 90_000)");
+  });
+
+  it("case ④ 只假 Date 且牆鐘向前跳 90s", () => {
+    const src = readFileSync(new URL("./ci-lock-race.test.ts", import.meta.url), "utf8");
+    const from = src.indexOf('describe("④');
+    const to = src.indexOf('describe("⑤');
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    const block = src.slice(from, to);
+    expect(block).toContain('vi.useFakeTimers({ toFake: ["Date"] })');
+    expect(block).toContain("vi.setSystemTime(wall + 90_000)");
+  });
+
+  it("expectWaitSurvivesWallJump 會把牆鐘向前跳", () => {
+    const src = readFileSync(new URL("./ci-lock-race.test.ts", import.meta.url), "utf8");
+    const start = src.indexOf("async function expectWaitSurvivesWallJump");
+    const end = src.indexOf('describe("牆鐘跳動不得把短耗時判成逾時"');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(src.slice(start, end)).toContain("vi.setSystemTime(");
+  });
 });

@@ -125,3 +125,28 @@ describe("parseCaseAdvice：建議作廢時仍保留合法 model", () => {
     expect(r).toEqual({ ruleScore: 0.87, status: "invalid" });
   });
 });
+
+describe("parseCaseAdvice：W1c 失敗本文與 ok 的 error_code", () => {
+  it.each(["timeout", "invalid", "unavailable"] as const)("%s 帶非 null model 整份作廢", (status) => {
+    const r = parseCaseAdvice({ ...nonOkFixture(status), model: MODEL_FIXTURE });
+    expect(r?.status).toBe("invalid");
+  });
+
+  it.each(["timeout", "invalid", "unavailable"] as const)("%s 的 error_code 與 status 不一致就作廢", (status) => {
+    const other = status === "timeout" ? "invalid" : "timeout";
+    const r = parseCaseAdvice({ ...nonOkFixture(status), error_code: other });
+    expect(r?.status).toBe("invalid");
+  });
+
+  it("ok 但 error_code 非 null 整份作廢且沒有 output", () => {
+    const r = parseCaseAdvice(responseFixture({ error_code: "timeout" }));
+    expect(r?.status).toBe("invalid");
+    expect(r?.output).toBeUndefined();
+  });
+
+  it("失敗狀態夾帶 model_score 作廢，合法 model 仍保留", () => {
+    const r = parseCaseAdvice({ ...nonOkFixture("timeout"), model: MODEL_FIXTURE, model_score: 0.5 });
+    expect(r?.status).toBe("invalid");
+    expect(r?.model).toEqual(MODEL_FIXTURE);
+  });
+});
