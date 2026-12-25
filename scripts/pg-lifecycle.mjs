@@ -88,12 +88,17 @@ export async function stopWithin(stop, pid, ms = STOP_MS, kill = killProcessGrou
 
 const STOP_NOTE_MAX = 200;
 
-// 截到上限時若最後一個碼元是高位代理，退一格，避免留下半個字。
+// 目前不遮蔽，理由：內容不含敏感資料
+// 截到 200 個 UTF-16 碼元，只留完整字素，不切開組合字、ZWJ 或代理對。
 function clipStopNote(text) {
   if (text.length <= STOP_NOTE_MAX) return text;
-  const end = text.charCodeAt(STOP_NOTE_MAX - 1);
-  const keep = end >= 0xD800 && end <= 0xDBFF ? STOP_NOTE_MAX - 1 : STOP_NOTE_MAX;
-  return text.slice(0, keep);
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  let kept = "";
+  for (const { segment } of segmenter.segment(text)) {
+    if (kept.length + segment.length > STOP_NOTE_MAX) break;
+    kept += segment;
+  }
+  return kept;
 }
 
 function stopErrorNote(err) {

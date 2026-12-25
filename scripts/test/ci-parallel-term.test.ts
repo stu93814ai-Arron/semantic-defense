@@ -96,10 +96,10 @@ async function runCiSignal(signal: "SIGTERM" | "SIGINT", code: number): Promise<
   }
 }
 
-it.fails("ci.sh 只收到 SIGTERM 時結束碼 143 且並行子行程都停", async () => {
+it("ci.sh 只收到 SIGTERM 時結束碼 143 且並行子行程都停", async () => {
   await runCiSignal("SIGTERM", 143);
 });
 
-it.fails("ci.sh 只收到 SIGINT 時結束碼 130 且並行子行程都停", async () => {
+it("ci.sh 只收到 SIGINT 時結束碼 130 且並行子行程都停", async () => {
   await runCiSignal("SIGINT", 130);
 });
