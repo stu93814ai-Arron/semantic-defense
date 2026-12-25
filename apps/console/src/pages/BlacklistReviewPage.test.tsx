@@ -18,6 +18,7 @@ vi.mock("../review/reviewSource", () => ({
 }));
 
 import { reviewSource } from "../review/reviewSource";
+import { formatShortId } from "../caseId/shortId";
 import { BlacklistReviewPage } from "./BlacklistReviewPage";
 
 const listPending = vi.mocked(reviewSource.listPending);
@@ -26,7 +27,7 @@ const reject = vi.mocked(reviewSource.reject);
 const isUnreachable = vi.mocked(reviewSource.isUnreachable);
 
 const CASE = "11111111-1111-4111-8111-111111111111";
-const about = (id: string, text: string) => `案件 ${id}：${text}`;
+const about = (id: string, text: string) => `案件 ${formatShortId(id)}：${text}`;
 
 function item(partial: Partial<PendingCandidate> = {}): PendingCandidate {
   return {
@@ -97,7 +98,7 @@ describe("BlacklistReviewPage 待審列", () => {
     listPending.mockResolvedValue({ ok: true, value: [item()] });
     await renderReview();
     const row = screen.getByTestId("blacklist-pending-list").textContent ?? "";
-    expect(row).toContain(CASE);
+    expect(row).toContain(formatShortId(CASE));
     expect(row).toContain("203.0.113.18");
     expect(row).toContain("0.87");
     expect(row).toContain("2026-11-16 14:51");

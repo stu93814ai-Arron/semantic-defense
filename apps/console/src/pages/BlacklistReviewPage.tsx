@@ -5,18 +5,22 @@ import { reviewSource } from "../review/reviewSource";
 import type { PendingCandidate } from "../review/types";
 import { DemoDataMarker } from "../review/DemoDataMarker";
 import type { AdminApiErr } from "../review/adminApi";
+import { resolveListShortIds, type ShortIdParts } from "../caseId/shortId";
+import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 
 const MESSAGE_MAX = 200;
 const UNREACHABLE_TEXT = "後端無法連線，請稍後再試";
 
 /** 動作結果標明案件；後端字串截斷 200 字，5xx／連不上一律固定前端文案。 */
-function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: string): string {
+type DecisionNotice = { caseId: string; text: string };
+
+function decisionMessage(caseId: string, r: { ok: true } | AdminApiErr, okText: string): DecisionNotice {
   const text = r.ok
     ? okText
     : r.code === "backend_unreachable"
       ? UNREACHABLE_TEXT
       : r.message.slice(0, MESSAGE_MAX);
-  return `案件 ${caseId}：${text}`;
+  return { caseId, text };
 }
 
 const TAIPEI_FMT = new Intl.DateTimeFormat("zh-TW", {
@@ -61,16 +65,22 @@ function TaipeiTime({ iso }: { iso: string }) {
 
 function PendingRow(props: {
   item: PendingCandidate;
+  shortParts?: ShortIdParts;
   now: string;
   busy: boolean;
   onApprove: (caseId: string) => void;
   onReject: (caseId: string) => void;
 }) {
-  const { item, now, busy, onApprove, onReject } = props;
+  const { item, shortParts, now, busy, onApprove, onReject } = props;
   const expired = isPendingExpired(item, now);
   return (
     <tr>
-      <td className="mono">{item.case_id}</td>
+      <td className="mono">
+        <span className="case-id-cell">
+          <ShortId id={item.case_id} parts={shortParts} />
+          <CopyCaseIdButton caseId={item.case_id} />
+        </span>
+      </td>
       <td className="mono"><TaipeiTime iso={item.created_at} /></td>
       <td>
         <span className="mono ip-nowrap" tabIndex={0}>{item.ip}</span>
@@ -119,7 +129,7 @@ function PendingRow(props: {
 export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
   const { user } = useAuth();
   const [tick, setTick] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<DecisionNotice | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [items, setItems] = useState<PendingCandidate[]>([]);
   // 逐列鎖定：每個進行中的案件各自鎖定，其他列仍可操作。
@@ -200,7 +210,7 @@ export function BlacklistReviewPage({ nowIso }: { nowIso?: string } = {}) {
 
 /** 動作結果（review-status）與清單載入／重整錯誤（review-list-error）分開顯示，互不覆蓋。 */
 function ReviewAlerts(props: {
-  message: string | null;
+  message: DecisionNotice | null;
   listError: string | null;
   unreachable: boolean;
   empty: boolean;
@@ -209,7 +219,7 @@ function ReviewAlerts(props: {
     <>
       {props.message ? (
         <p role="status" data-testid="review-status">
-          {props.message}
+          案件 <ShortId id={props.message.caseId} />：{props.message.text}
         </p>
       ) : null}
       {props.listError && !props.unreachable ? (
@@ -240,13 +250,14 @@ function PendingList(props: {
   onReject: (caseId: string) => void;
 }) {
   if (props.hidden || props.items.length === 0) return null;
+  const shortIds = resolveListShortIds(props.items.map((row) => row.case_id));
   return (
     <section className="card review-queue">
       <h2>待審佇列</h2>
       <div className="review-table-wrap">
         <table data-testid="blacklist-pending-list" className="review-table">
           <colgroup>
-            {["112px", "128px", "160px", undefined, undefined, "64px", "120px", "176px"].map((w, i) => (
+            {["144px", "128px", "160px", undefined, undefined, "64px", "120px", "176px"].map((w, i) => (
               <col key={i} style={w ? { width: w } : undefined} />
             ))}
           </colgroup>
@@ -267,6 +278,7 @@ function PendingList(props: {
               <PendingRow
                 key={row.case_id}
                 item={row}
+                shortParts={shortIds.get(row.case_id)}
                 now={props.now}
                 busy={props.busyIds.has(row.case_id)}
                 onApprove={props.onApprove}

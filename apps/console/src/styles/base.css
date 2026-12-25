@@ -1115,6 +1115,11 @@ main.login-page {
   outline-offset: 3px;
 }
 
+/* UI/UX 設計師 12/25 13:20：待審表格案件欄複製鈕不縮排，與縮寫同一行 */
+.case-id-cell .copy-id-wrap {
+  margin-inline-start: 0;
+}
+
 .copy-id-status {
   font-family: var(--font-sans);
   font-size: var(--text-eyebrow);
