@@ -55,6 +55,26 @@ describe("AdminUsersPage 載入與清單（W1d-2；總召 2026-12-14 13:31 Q4）
     expect(screen.getByRole("heading", { level: 1, name: titleFor("/admin/users") })).toBeTruthy();
   });
 
+  it("表頭 th 都標 scope=col", async () => {
+    ok(USERS);
+    render(<AdminUsersPage />);
+    const table = await screen.findByTestId("admin-users-list");
+    expect([...table.querySelectorAll("thead th")].map((th) => th.getAttribute("scope"))).toEqual([
+      "col", "col", "col",
+    ]);
+  });
+
+  it("username 以文字呈現，不當 HTML 插入", async () => {
+    const username = "<img src=x onerror=alert(1)>";
+    ok({ items: [{ id: 1, username, role: "operator" }] });
+    render(<AdminUsersPage />);
+    const table = await screen.findByTestId("admin-users-list");
+    const cell = table.querySelector("tbody tr td:nth-child(2)");
+    expect(cell?.textContent).toBe(username);
+    expect(table.querySelector("img")).toBeNull();
+    expect(table.innerHTML).toContain("&lt;img");
+  });
+
   it("成功但 items 為空：顯示「尚無人員資料」空態", async () => {
     ok({ items: [] });
     render(<AdminUsersPage />);
@@ -91,6 +111,19 @@ describe("AdminUsersPage 權限與 fail-closed", () => {
     fireEvent.click(screen.getByRole("button", { name: "重試" }));
     await screen.findByTestId("admin-users-list");
     expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+  });
+
+  it("按重試後回到載入中，第二次回應前不留重試鈕", async () => {
+    mockedGet.mockResolvedValueOnce({ status: 500, data: null });
+    render(<AdminUsersPage />);
+    expect(await screen.findByRole("button", { name: "重試" })).toBeTruthy();
+    let resolveGet: (v: Awaited<ReturnType<typeof apiGet>>) => void = () => {};
+    mockedGet.mockReturnValue(new Promise((resolve) => { resolveGet = resolve; }));
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    expect(screen.getByText("載入中…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+    resolveGet({ status: 200, data: USERS } as Awaited<ReturnType<typeof apiGet>>);
+    await screen.findByTestId("admin-users-list");
   });
 
   it("4xx、網路中斷與畸形回應皆 fail-closed 並可重試", async () => {
@@ -158,5 +191,31 @@ describe("AdminUsersPage 競態", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByText("late-user")).toBeTruthy();
     expect(screen.queryByText("stale-user")).toBeNull();
+  });
+
+  it("晚到的拒絕不得蓋掉較新的成功", async () => {
+    let rejectStale: (reason: Error) => void = () => {};
+    const stale = new Promise<Awaited<ReturnType<typeof apiGet>>>((_resolve, reject) => {
+      rejectStale = reject;
+    });
+    mockedGet
+      .mockReturnValueOnce(stale)
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { items: [{ id: 9, username: "late-user", role: "operator" }] },
+      } as Awaited<ReturnType<typeof apiGet>>);
+    render(
+      <StrictMode>
+        <AdminUsersPage />
+      </StrictMode>,
+    );
+    await screen.findByText("late-user");
+    expect(mockedGet.mock.calls.length).toBeGreaterThanOrEqual(2);
+    rejectStale(new Error("stale-fail"));
+    await stale.catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByText("late-user")).toBeTruthy();
+    expect(screen.queryByTestId("admin-users-error")).toBeNull();
+    expect(screen.queryByText("無法載入人員資料")).toBeNull();
   });
 });
