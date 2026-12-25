@@ -5,7 +5,7 @@ import * as main from "../src/index.js";
 
 /**
  * B4 判斷列表／判斷紀錄／AI 狀態契約（總召裁示 2026-12-26 01:39，ask-g7pcoc）。
- * 紅燈以 it.fails 釘住。不改 ADMIN_API_PATHS。缺席省略、拒 null。
+ * 實作後 it.fails 已改回 it()。不改 ADMIN_API_PATHS。缺席省略、拒 null。
  */
 
 const bag = (mod: object): Record<string, unknown> => mod as Record<string, unknown>;
@@ -31,7 +31,7 @@ function ok(name: string, value: unknown, mod: object = main): boolean {
 }
 
 describe("B4 判斷契約路徑與結果常數", () => {
-  it.fails("JUDGMENTS_PATHS 凍結且三條路徑固定；不併入 ADMIN_API_PATHS", () => {
+  it("JUDGMENTS_PATHS 凍結且三條路徑固定；不併入 ADMIN_API_PATHS", () => {
     expect(bag(main).JUDGMENTS_PATHS).toEqual({
       judgments: "/api/judgments",
       judgmentsHistory: "/api/judgments/history",
@@ -42,14 +42,14 @@ describe("B4 判斷契約路徑與結果常數", () => {
     expect(ADMIN_API_PATHS).not.toHaveProperty("judgments");
   });
 
-  it.fails("JUDGMENT_OUTCOMES 恰為 approved／rejected／expired／auto_listed", () => {
+  it("JUDGMENT_OUTCOMES 恰為 approved／rejected／expired／auto_listed", () => {
     expect(bag(main).JUDGMENT_OUTCOMES).toEqual(["approved", "rejected", "expired", "auto_listed"]);
     expect(bag(browser).JUDGMENT_OUTCOMES).toBe(bag(main).JUDGMENT_OUTCOMES);
   });
 });
 
 describe("B4 判斷列表契約", () => {
-  it.fails("JudgmentItemSchema 即 PendingCandidateSchema；列表為 {items}", () => {
+  it("JudgmentItemSchema 即 PendingCandidateSchema；列表為 {items}", () => {
     expect(bag(main).JudgmentItemSchema).toBe(PendingCandidateSchema);
     expect(bag(browser).JudgmentItemSchema).toBe(bag(main).JudgmentItemSchema);
     expect(ok("JudgmentItemSchema", P)).toBe(true);
@@ -59,7 +59,7 @@ describe("B4 判斷列表契約", () => {
     expect(bag(browser).JudgmentListSchema).toBe(bag(main).JudgmentListSchema);
   });
 
-  it.fails("判斷項目選填建議欄缺席省略、拒 null 與 advice_status", () => {
+  it("判斷項目選填建議欄缺席省略、拒 null 與 advice_status", () => {
     expect(ok("JudgmentItemSchema", { ...P, ...TWO })).toBe(true);
     expect(ok("JudgmentItemSchema", { ...P, intent_class: null })).toBe(false);
     expect(ok("JudgmentItemSchema", { ...P, model_score: null })).toBe(false);
@@ -69,7 +69,7 @@ describe("B4 判斷列表契約", () => {
 });
 
 describe("B4 判斷紀錄契約", () => {
-  it.fails("判斷紀錄必填 outcome／resolved_at；advice_status 可省略", () => {
+  it("判斷紀錄必填 outcome／resolved_at；advice_status 可省略", () => {
     expect(ok("JudgmentHistoryItemSchema", H)).toBe(true);
     expect(ok("JudgmentHistoryItemSchema", { ...H, ...THREE, advice_status: "ok" })).toBe(true);
     expect(ok("JudgmentHistoryItemSchema", { ...H, ...TWO, advice_status: "ok" })).toBe(true);
@@ -83,7 +83,7 @@ describe("B4 判斷紀錄契約", () => {
     expect(bag(browser).JudgmentHistoryListSchema).toBe(bag(main).JudgmentHistoryListSchema);
   });
 
-  it.fails("判斷紀錄拒未知結果、壞時間、null 建議欄與計畫外鍵", () => {
+  it("判斷紀錄拒未知結果、壞時間、null 建議欄與計畫外鍵", () => {
     expect(ok("JudgmentHistoryItemSchema", { ...H, outcome: "open" })).toBe(false);
     expect(ok("JudgmentHistoryItemSchema", { ...H, resolved_at: "yesterday" })).toBe(false);
     expect(ok("JudgmentHistoryItemSchema", { ...H, intent_class: null })).toBe(false);
@@ -101,7 +101,7 @@ describe("B4 判斷紀錄契約", () => {
 });
 
 describe("B4 AI 狀態契約", () => {
-  it.fails("IntentStatusSchema：enabled 必填；啟用可附 model；停用省略 model", () => {
+  it("IntentStatusSchema：enabled 必填；啟用可附 model；停用省略 model", () => {
     expect(ok("IntentStatusSchema", { enabled: false })).toBe(true);
     expect(ok("IntentStatusSchema", { enabled: true })).toBe(true);
     expect(ok("IntentStatusSchema", { enabled: true, model: MODEL })).toBe(true);
@@ -110,7 +110,7 @@ describe("B4 AI 狀態契約", () => {
     expect(bag(browser).IntentStatusSchema).toBe(bag(main).IntentStatusSchema);
   });
 
-  it.fails("IntentStatusSchema 拒 model:null、統計計數、壞身分與多餘鍵", () => {
+  it("IntentStatusSchema 拒 model:null、統計計數、壞身分與多餘鍵", () => {
     expect(ok("IntentStatusSchema", { enabled: false, model: null })).toBe(false);
     expect(ok("IntentStatusSchema", { enabled: true, model: null })).toBe(false);
     expect(ok("IntentStatusSchema", {})).toBe(false);

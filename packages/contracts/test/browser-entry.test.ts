@@ -50,6 +50,8 @@ describe("contracts ./browser 入口（瀏覽器安全）", () => {
     "CHAT_AUDIT_ACTIONS", "ChatAuditRequestSchema", "ChatAuditResponseSchema",
     "AdminUserListSchema", "AdminUserSchema",
     "CASE_SOURCE_PATH", "CASE_SOURCE_MAX_ITEMS", "CaseSourceResponseSchema",
+    "JUDGMENTS_PATHS", "JUDGMENT_OUTCOMES", "JudgmentItemSchema", "JudgmentListSchema",
+    "JudgmentHistoryItemSchema", "JudgmentHistoryListSchema", "IntentStatusSchema",
   ] as const;
 
   it("轉出的 API 只有 console 用到的這些", () => {
