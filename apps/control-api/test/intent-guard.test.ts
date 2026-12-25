@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseMonitorCaseSummary, type MonitorCaseSummary } from "@semantic-defense/contracts";
+import { freeCount } from "./helpers/intent-pool.js";
 
 /**
  * S4a 資安條件 A1、A2(a)、A3。實作後 it.fails 已改回 it()。
@@ -111,18 +112,6 @@ function takeChat(pool: Pool): Lease[] {
     held.push(got.lease);
   }
   return held;
-}
-
-function freeCount(pool: Pool, kind: Kind, limit: number): number {
-  const held: Lease[] = [];
-  for (let i = 0; i < limit; i += 1) {
-    const got = pool.acquire(kind);
-    if (!got.ok) break;
-    held.push(got.lease);
-  }
-  const n = held.length;
-  for (const lease of held) lease.release();
-  return n;
 }
 
 afterEach(() => { vi.useRealTimers(); });

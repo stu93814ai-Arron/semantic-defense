@@ -3,6 +3,19 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import type { FlowDb, FlowSession } from "../src/shared.js";
 import { runWithPoolSession } from "../src/write.js";
 
+/** 記錄 withSession 內送出的 SQL，query 仍走原 db。 */
+export function recordSessionSql(db: FlowDb, sqls: string[]): FlowDb {
+  return {
+    query: (sql, params) => db.query(sql, params),
+    withSession: (fn) => db.withSession(async (q) => fn({
+      query: async (sql, params) => {
+        sqls.push(sql);
+        return q.query(sql, params);
+      },
+    })),
+  };
+}
+
 export type SchemaDb = {
   db: FlowDb; exec(sql: string): Promise<unknown>; close(): Promise<void>;
   withClient<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T>;
