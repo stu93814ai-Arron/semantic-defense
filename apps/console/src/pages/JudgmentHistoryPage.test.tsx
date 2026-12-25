@@ -187,19 +187,37 @@ describe("JudgmentHistoryPage 空態、錯誤態與卸載防護", () => {
     expect(err.textContent).toContain("無法載入判斷紀錄");
   });
 
-  it("卸載後舊請求才 resolve 不寫入狀態（cancelled 競態防護）", async () => {
-    let resolveReq!: (v: JudgmentHistoryView) => void;
-    vi.mocked(fetchJudgmentHistory).mockReturnValueOnce(
-      new Promise<JudgmentHistoryView>((r) => {
-        resolveReq = r;
-      }),
+  it("已取消的舊請求晚到 resolve 不覆蓋新狀態（cancelled 競態防護）", async () => {
+    let resolveStale!: (v: JudgmentHistoryView) => void;
+    vi.mocked(fetchJudgmentHistory)
+      .mockReturnValueOnce(
+        new Promise<JudgmentHistoryView>((r) => {
+          resolveStale = r;
+        }),
+      )
+      .mockResolvedValueOnce({ kind: "ready", items: [] });
+
+    vi.mocked(useOptionalAuthUser).mockReturnValue(OPERATOR);
+    const view = render(
+      <MemoryRouter initialEntries={["/judgments/history"]}>
+        <JudgmentHistoryPage />
+      </MemoryRouter>,
     );
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { unmount } = renderPage(OPERATOR);
-    unmount();
-    resolveReq({ kind: "ready", items: [makeHistoryItem()] });
-    await Promise.resolve();
-    expect(errSpy).not.toHaveBeenCalled();
-    errSpy.mockRestore();
+    vi.mocked(useOptionalAuthUser).mockReturnValue(ADMIN);
+    view.rerender(
+      <MemoryRouter initialEntries={["/judgments/history"]}>
+        <JudgmentHistoryPage />
+      </MemoryRouter>,
+    );
+    vi.mocked(useOptionalAuthUser).mockReturnValue(OPERATOR);
+    view.rerender(
+      <MemoryRouter initialEntries={["/judgments/history"]}>
+        <JudgmentHistoryPage />
+      </MemoryRouter>,
+    );
+    await screen.findByTestId("empty-state");
+    resolveStale({ kind: "fail", text: "過期錯誤不應覆寫" });
+    await waitFor(() => expect(screen.getByTestId("empty-state")).toBeTruthy());
+    expect(screen.queryByTestId("history-error")).toBeNull();
   });
 });
