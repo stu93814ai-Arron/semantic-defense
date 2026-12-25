@@ -72,6 +72,7 @@ export const DEFAULT_THRESHOLDS: Readonly<Thresholds> = Object.freeze({ case: CA
  * 黑名單待審候選：以 case_id 為鍵；ip 只收 /32、/128。
  * confidence＝累加期間的最高分；hit_count＝累加次數（≥1）；last_hit_at＝最後一次命中的伺服器時間（A 組領航員裁定 Q10）。
  * 到期（created_at + 24h）、狀態等只在 DB，不進契約。
+ * B2（總召 2026-12-25 20:33／20:37）：選填 intent_class／model_score／explanation，界線重用 CaseAdviceSchema；缺席省略，不為 null。
  */
 export const PendingCandidateSchema = z.strictObject({
   ip: z.string().refine((s) => assertIpOrCidr(s) && isHostPrefix(s), { message: "host_prefix" }),
@@ -80,6 +81,9 @@ export const PendingCandidateSchema = z.strictObject({
   created_at: Rfc3339,
   hit_count: z.number().int().min(1),
   last_hit_at: Rfc3339,
+  intent_class: CaseAdviceSchema.shape.intent_class.unwrap().optional(),
+  model_score: CaseAdviceSchema.shape.model_score.unwrap().optional(),
+  explanation: CaseAdviceSchema.shape.explanation.unwrap().optional(),
 });
 export type PendingCandidate = z.infer<typeof PendingCandidateSchema>;
 export const PendingCandidateListSchema = z.strictObject({ items: z.array(PendingCandidateSchema) });
