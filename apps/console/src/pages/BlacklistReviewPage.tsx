@@ -56,6 +56,8 @@ function TaipeiParts({ iso }: { iso: string }) {
 
 /** L2a-5：顯示台北時間，dateTime 與 title 保留原始 UTC ISO。 */
 function TaipeiTime({ iso }: { iso: string }) {
+  // L3c 項目 1：非字串輸入不丟錯，顯示安全 fallback「—」，不帶 dateTime／title。
+  if (typeof iso !== "string") return <time>—</time>;
   return (
     <time dateTime={iso} title={iso}>
       <TaipeiParts iso={iso} />

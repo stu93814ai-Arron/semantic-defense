@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, vi } from "vitest";
 import { responseFixture } from "../../src/judgments/caseAdvice.fixture";
 import { parseCaseAdvice, type CaseAdvice } from "../../src/judgments/caseAdvice";
 import { AiCaseChat } from "../../src/judgments/AiCaseChat";
@@ -65,10 +65,23 @@ export async function flushChat(): Promise<void> {
   await act(async () => {});
 }
 
-/** 排空微任務後以 waitFor 收尾（F5-3a R7 的寫法）。 */
+/**
+ * L3c 項目 3：排空微任務後，等一個真正的 macrotask（MessageChannel）再收尾。
+ * 先前 waitFor 等的是 document.body.isConnected，一開始就成立，等於沒等。
+ * MessageChannel 不受 fake timers 影響，呼叫端用 fake timers 時也不會 hang。
+ */
 export async function settleChat(): Promise<void> {
   await act(async () => {});
-  await waitFor(() => expect(document.body.isConnected).toBe(true));
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  });
 }
 
 export function setupChatTestEnv(opts?: { fakeTimers?: boolean }): void {

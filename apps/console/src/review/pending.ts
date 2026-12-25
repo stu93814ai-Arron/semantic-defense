@@ -28,6 +28,8 @@ export type RejectResult = {
 
 function hoursLater(iso: string, hours: number): string {
   const ms = Date.parse(iso) + hours * 3_600_000;
+  // L3c 項目 1：NaN／±Infinity 或超出 Date 範圍時不丟 RangeError，回傳 epoch（fail-closed：視為已到期）。
+  if (!Number.isFinite(ms) || Math.abs(ms) > 8.64e15) return "1970-01-01T00:00:00Z";
   return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
@@ -51,6 +53,14 @@ export function approvePending(
       ok: false,
       code: "on_allowlist",
       message: "此 IP 在白名單內，無法核准列入黑名單",
+    };
+  }
+  // L3c 項目 1：核准時間 now 無法解析時不丟 RangeError，保守拒絕核准。
+  if (!Number.isFinite(Date.parse(ctx.now))) {
+    return {
+      ok: false,
+      code: "already_expired",
+      message: "此項目已到期，無法核准",
     };
   }
   const ttl = ctx.ttlHours ?? 24;

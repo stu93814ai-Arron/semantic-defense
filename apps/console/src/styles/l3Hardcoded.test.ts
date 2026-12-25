@@ -9,7 +9,7 @@ const NAMED =
 
 /** L3 範圍 3：L2b 的寫死值樣式，加上具名顏色與 oklch()／oklab()／lab()／lch()／hwb()／color()。 */
 const HARDCODED_L3 = new RegExp(
-  `#[0-9a-fA-F]{3,8}\\b|rgba?\\([^)]*\\)|hsla?\\([^)]*\\)|(?:oklch|oklab|lab|lch|hwb|color)\\([^)]*\\)|(?<![\\w-])(?:${NAMED})(?![\\w-])|border-radius:\\s*[\\d.][^;]*`,
+  `#[0-9a-fA-F]{3,8}\\b|(?<![\\w-])(?:rgba?|hsla?)\\([^)]*\\)|(?<![\\w-])(?:oklch|oklab|lab|lch|hwb|color)\\([^)]*\\)|(?<![\\w-])(?:${NAMED})(?![\\w-])|border-radius:\\s*[\\d.][^;]*`,
   "gi",
 );
 
@@ -58,6 +58,20 @@ describe("L3 範圍 3：寫死值掃描擴充", () => {
 
   it.each(["color: var(--color-text)", "background: transparent", "white-space: nowrap", "color: inherit", "font: inherit"])(
     "不誤判：%s",
+    (body) => {
+      expect([...body.matchAll(HARDCODED_L3)]).toEqual([]);
+    },
+  );
+
+  it.each(["color: rgb(1, 2, 3)", "background: rgba(1, 2, 3, 0.5)", "color: hsl(1 2% 3%)", "color: hsla(1, 2%, 3%, 0.5)", "border-color: var(--x) rgb(0 0 0)"])(
+    "L3c 項目 2：掃描器抓得到真正的色彩函式：%s",
+    (body) => {
+      expect([...body.matchAll(HARDCODED_L3)].length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(["background: my-rgb(1, 2, 3)", "color: my_rgba(0, 0, 0, 1)", "color: xhsl(1 2% 3%)", "color: foo-hsla(1, 2%, 3%, 1)", "color: brand-oklch(0.7 0.1 200)", "color: my-lab(50% 40 59)", "color: xcolor(display-p3 1 0 0)"])(
+    "L3c 項目 2：不誤判自訂函式名：%s",
     (body) => {
       expect([...body.matchAll(HARDCODED_L3)]).toEqual([]);
     },
