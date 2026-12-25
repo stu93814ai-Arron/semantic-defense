@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ADMIN_API_PATHS, AdminUserListSchema } from "@semantic-defense/contracts";
 import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
 
 /**
@@ -21,15 +23,17 @@ const ACCOUNTS = [
 let app: ControlApi;
 const lines: string[] = [];
 
-afterEach(async () => {
-  lines.length = 0;
-  if (app) await app.close();
-});
+closeAfterEach(() => app);
+afterEach(() => { lines.length = 0; });
 
 async function boot(captureLog = false): Promise<ControlApi> {
+  if (!captureLog) {
+    app = await bootWithPhase2(Date.now);
+    return app;
+  }
   app = await buildApp({
     idleTimeoutMs: 60_000,
-    ...(captureLog ? { logger: { level: "info" as const, stream: { write: (line: string) => { lines.push(line); } } } } : {}),
+    logger: { level: "info" as const, stream: { write: (line: string) => { lines.push(line); } } },
   });
   await seedPhase2Fixtures(app);
   return app;

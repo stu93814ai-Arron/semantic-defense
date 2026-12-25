@@ -1,19 +1,20 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { enqueueAlerts, type AlertKind } from "../src/alert-outbox.js";
 import { formatMail } from "../src/alert-smtp.js";
-import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { openDb } from "../src/db.js";
 import { installClientHook } from "./helpers/pg-client-hook.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 const NOW = Date.parse("2026-11-11T00:00:00Z");
 
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => NOW });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(() => NOW);
   return app;
 }
 

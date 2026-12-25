@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ADMIN_API_PATHS, BlocklistEntrySchema, BlocklistListSchema } from "@semantic-defense/contracts";
-import { buildApp, seedPhase2Fixtures, type ControlApi } from "./helpers/app.js";
+import { type ControlApi } from "./helpers/app.js";
+import { bootWithPhase2 } from "./helpers/boot-fixtures.js";
+import { closeAfterEach } from "./helpers/pending.js";
 import { cookieHeader, login } from "./helpers/session.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /** ③b 黑名單讀取／撤回：僅 operator（MONITOR §7a）；撤回與稽核同一 tx。 */
 let app: ControlApi;
-afterEach(async () => { if (app) await app.close(); });
+closeAfterEach(() => app);
 
 const CREATED = Date.parse("2026-11-09T00:00:00Z");
 const NOW = CREATED + 60_000;
 const revokeUrl = (id: string) => ADMIN_API_PATHS.blacklistRevoke.replace(":entryId", id);
 
 async function boot(): Promise<ControlApi> {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => NOW });
-  await seedPhase2Fixtures(app);
+  app = await bootWithPhase2(() => NOW);
   return app;
 }
 async function as(username: string, password: string): Promise<string> {
