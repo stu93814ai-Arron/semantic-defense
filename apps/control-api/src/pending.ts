@@ -1,17 +1,21 @@
 /**
  * 待審案件：列表、核准與退回。
  * 列表只回 open 且尚未到期；核准成功回應重用既有 BlocklistEntry。
+ * 列表併入各案最新 case_advice 的選填建議欄；缺席或畸形則省略，不為 null、不外洩建議文字。
  * 稽核只寫 case_id（核准另加 entry_id），不得含 IP 或退回理由。白名單以 SHARE 鎖重查必擋；冷卻期不擋人工核准。退回不收本文。
  */
 import { randomUUID } from "node:crypto";
-import type { FastifyInstance, FastifyReply } from "fastify";
-import { ADMIN_API_PATHS as P, type BlocklistEntry } from "@semantic-defense/contracts";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+  ADMIN_API_PATHS as P, CaseAdviceSchema, PendingCandidateListSchema, type BlocklistEntry,
+} from "@semantic-defense/contracts";
 import type { Db, Queryable } from "./db.js";
 import type { Role } from "./auth.js";
 import { writeAudit } from "./audit.js";
 import { AUTO_LIST_TTL_MS, loadAllowlist } from "./auto-blacklist.js";
 import { lockAllowlistShare } from "./auto-breaker.js";
 import { insertActiveBlocklistEntry } from "./blocklist-store.js";
+import { pathOnly, SERVER_ERROR_BODY } from "./errors.js";
 import {
   ApproveBlocked, assertApprovableScope, assertUnderApproveCap, maybeEnqueueApproveVolume, recordApproveBlocked, type ApproveGuardConfig,
 } from "./approve-guard.js";
@@ -28,7 +32,64 @@ type PendingRow = {
   hit_count: number;
   created_at: string;
   last_hit_at: string;
+  status: string | null;
+  intent_class: string | null;
+  model_score: number | null;
+  explanation: unknown;
 };
+
+const AdviceIntent = CaseAdviceSchema.shape.intent_class.unwrap();
+const AdviceScore = CaseAdviceSchema.shape.model_score.unwrap();
+const AdviceExplanation = CaseAdviceSchema.shape.explanation.unwrap();
+
+const PENDING_LIST_SQL = `SELECT c.case_id, c.ip, c.max_confidence, c.hit_count, c.created_at, c.last_hit_at,
+  a.status, a.intent_class, a.model_score, a.explanation
+  FROM blacklist_cases c
+  LEFT JOIN LATERAL (
+    SELECT status, intent_class, model_score, explanation
+    FROM case_advice
+    WHERE case_id = c.case_id
+    ORDER BY created_at DESC, window_start DESC
+    LIMIT 1
+  ) a ON TRUE
+  WHERE c.state = 'open' AND c.expires_at > $1
+  ORDER BY c.created_at, c.case_id`;
+
+type AdviceFields = { intent_class?: string; model_score?: number; explanation?: string[] };
+
+/** 最新建議列 → 選填三鍵。非 ok、界線不合或 explanation 畸形則整組省略；explanation 為 null 只省略該鍵。 */
+function pendingAdviceFields(row: PendingRow): AdviceFields {
+  if (row.status !== "ok") return {};
+  const intent = AdviceIntent.safeParse(row.intent_class);
+  const score = AdviceScore.safeParse(row.model_score);
+  if (!intent.success || !score.success) return {};
+  if (row.explanation === null) return { intent_class: intent.data, model_score: score.data };
+  const expl = AdviceExplanation.safeParse(row.explanation);
+  if (!expl.success) return {};
+  return { intent_class: intent.data, model_score: score.data, explanation: expl.data };
+}
+
+function pendingItem(row: PendingRow) {
+  return {
+    ip: row.ip,
+    confidence: row.max_confidence,
+    case_id: row.case_id,
+    created_at: iso(row.created_at),
+    hit_count: row.hit_count,
+    last_hit_at: iso(row.last_hit_at),
+    ...pendingAdviceFields(row),
+  };
+}
+
+async function listPending(db: Db, now: () => number, req: FastifyRequest, reply: FastifyReply) {
+  const r = await db.query<PendingRow>(PENDING_LIST_SQL, [now()]);
+  const parsed = PendingCandidateListSchema.safeParse({ items: r.rows.map(pendingItem) });
+  if (!parsed.success) {
+    req.log.error({ method: req.method, url: pathOnly(req.url) }, "待審列表回應未過契約");
+    return reply.code(500).send(SERVER_ERROR_BODY);
+  }
+  return parsed.data;
+}
 
 class PendingConflict extends Error {
   readonly error: string;
@@ -100,25 +161,7 @@ function postCaseAction<T>(
 
 export function registerPendingRoutes(app: FastifyInstance, db: Db, now: () => number, guard: ApproveGuardConfig): void {
   const routes: Routes = { app, db, now, guard };
-  app.get(P.blacklistPending, { config: { roles: OPERATOR } }, async () => {
-    const r = await db.query<PendingRow>(
-      `SELECT case_id, ip, max_confidence, hit_count, created_at, last_hit_at
-       FROM blacklist_cases
-       WHERE state = 'open' AND expires_at > $1
-       ORDER BY created_at, case_id`,
-      [now()],
-    );
-    return {
-      items: r.rows.map((row) => ({
-        ip: row.ip,
-        confidence: row.max_confidence,
-        case_id: row.case_id,
-        created_at: iso(row.created_at),
-        hit_count: row.hit_count,
-        last_hit_at: iso(row.last_hit_at),
-      })),
-    };
-  });
+  app.get(P.blacklistPending, { config: { roles: OPERATOR } }, (req, reply) => listPending(db, now, req, reply));
 
   postCaseAction<BlocklistEntry>(routes, P.blacklistPendingApprove, async (q, { id, at, actor }) => {
     // 先 SHARE 再改案件：與白名單寫入同一鎖順序，核准當下重查白名單。
