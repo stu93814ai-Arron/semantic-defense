@@ -1216,3 +1216,79 @@ main.login-page {
   font-size: var(--text-eyebrow);
   color: var(--color-text-muted);
 }
+
+/* B4：判斷紀錄狀態標籤與儀表板 AI 引擎狀態（嚴守既有 tokens，無寫死色碼與圓角） */
+.status-tag {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-neutral);
+  border-radius: var(--radius-control);
+  color: var(--color-neutral);
+  font-size: var(--text-eyebrow);
+  line-height: 1.4;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.status-tag[data-tone="success"] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.status-tag[data-tone="danger"] {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.status-tag[data-tone="warning"] {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+.status-tag[data-tone="info"] {
+  border-color: var(--color-info);
+  color: var(--color-info);
+}
+
+.status-tag[data-tone="neutral"] {
+  border-color: var(--color-neutral);
+  color: var(--color-neutral);
+}
+
+.history-created-at {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-eyebrow);
+}
+
+.dashboard-ai-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.dashboard-ai-model {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dashboard-ai-model-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.dashboard-ai-model-row dt {
+  font-size: var(--text-eyebrow);
+  white-space: nowrap;
+}
+
+.dashboard-ai-model-row dd {
+  margin: 0;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
