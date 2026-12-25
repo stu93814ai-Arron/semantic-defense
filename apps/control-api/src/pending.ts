@@ -1,6 +1,6 @@
 /**
- * 待審案件：列表、核准與退回。
- * 列表只回 open 且尚未到期；核准成功回應重用既有 BlocklistEntry。
+ * 待審案件：核准與退回。
+ * 核准成功回應重用既有 BlocklistEntry。
  * 稽核只寫 case_id（核准另加 entry_id），不得含 IP 或退回理由。白名單以 SHARE 鎖重查必擋；冷卻期不擋人工核准。退回不收本文。
  */
 import { randomUUID } from "node:crypto";
@@ -19,16 +19,6 @@ import {
 const OPERATOR: Role[] = ["operator"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MISSING = "查無待審案件";
-const iso = (ms: string | number): string => new Date(Number(ms)).toISOString();
-
-type PendingRow = {
-  case_id: string;
-  ip: string;
-  max_confidence: number;
-  hit_count: number;
-  created_at: string;
-  last_hit_at: string;
-};
 
 class PendingConflict extends Error {
   readonly error: string;
@@ -100,26 +90,6 @@ function postCaseAction<T>(
 
 export function registerPendingRoutes(app: FastifyInstance, db: Db, now: () => number, guard: ApproveGuardConfig): void {
   const routes: Routes = { app, db, now, guard };
-  app.get(P.blacklistPending, { config: { roles: OPERATOR } }, async () => {
-    const r = await db.query<PendingRow>(
-      `SELECT case_id, ip, max_confidence, hit_count, created_at, last_hit_at
-       FROM blacklist_cases
-       WHERE state = 'open' AND expires_at > $1
-       ORDER BY created_at, case_id`,
-      [now()],
-    );
-    return {
-      items: r.rows.map((row) => ({
-        ip: row.ip,
-        confidence: row.max_confidence,
-        case_id: row.case_id,
-        created_at: iso(row.created_at),
-        hit_count: row.hit_count,
-        last_hit_at: iso(row.last_hit_at),
-      })),
-    };
-  });
-
   postCaseAction<BlocklistEntry>(routes, P.blacklistPendingApprove, async (q, { id, at, actor }) => {
     // 先 SHARE 再改案件：與白名單寫入同一鎖順序，核准當下重查白名單。
     await lockAllowlistShare(q);

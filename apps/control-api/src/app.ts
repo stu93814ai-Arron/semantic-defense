@@ -20,6 +20,7 @@ import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
 import { registerBlacklistRoutes } from "./blacklist.js";
 import { registerPendingRoutes } from "./pending.js";
+import { registerPendingListRoute } from "./pending-list.js";
 import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { registerCaseSourceRoutes } from "./case-source-route.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
@@ -399,6 +400,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerAutoListSettingRoutes(app, db, now, opts.autoListHandshakeReady);
     registerWhitelistRoutes(app, db, now);
     registerBlacklistRoutes(app, db, now);
+    registerPendingListRoute(app, db, now);
     registerPendingRoutes(app, db, now, guard);
     registerCaseAdviceRoutes(app, db);
     registerCaseSourceRoutes(app, db);

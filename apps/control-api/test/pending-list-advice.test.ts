@@ -82,7 +82,7 @@ function expectNoSecrets(raw: string): void {
 }
 
 describe("待審列表帶出有效建議", () => {
-  it.fails("status=ok 且 explanation 有效：回傳 intent_class、model_score、explanation", async () => {
+  it("status=ok 且 explanation 有效：回傳 intent_class、model_score、explanation", async () => {
     await boot();
     const id = await ops.seedCase({ ip: "64.0.113.21/32" });
     await putAdvice(id, { explanation: [LINE] });
@@ -94,7 +94,7 @@ describe("待審列表帶出有效建議", () => {
     expectNoSecrets(r.body);
   });
 
-  it.fails("status=ok 且 explanation 為 NULL：只帶 intent_class 與 model_score", async () => {
+  it("status=ok 且 explanation 為 NULL：只帶 intent_class 與 model_score", async () => {
     await boot();
     const id = await ops.seedCase({ ip: "64.0.113.22/32" });
     await putAdvice(id, { explanation: null, modelScore: 0.4, intentClass: "unknown" });
@@ -107,7 +107,7 @@ describe("待審列表帶出有效建議", () => {
     expectNoSecrets(r.body);
   });
 
-  it.fails("多窗取 created_at 最新；時間相同取較大 window_start", async () => {
+  it("多窗取 created_at 最新；時間相同取較大 window_start", async () => {
     await boot();
     const newer = await ops.seedCase({ ip: "64.0.113.23/32" });
     await putAdvice(newer, { windowStart: 9, createdAt: PENDING_NOW, modelScore: 0.11, explanation: ["舊窗建議說明不含網址"] });
@@ -122,7 +122,7 @@ describe("待審列表帶出有效建議", () => {
     expect(r.body).not.toContain("舊窗建議說明不含網址");
   });
 
-  it.fails("列表以單次查詢帶出建議，SQL 不含 summary_sha256／model_id／flow_events", async () => {
+  it("列表以單次查詢帶出建議，SQL 不含 summary_sha256／model_id／flow_events", async () => {
     await boot();
     const id = await ops.seedCase({ ip: "64.0.113.25/32" });
     await putAdvice(id);
