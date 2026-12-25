@@ -1,10 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createFlowTables } from "@semantic-defense/flow-store/testing";
-import { IntentChannelPool } from "../src/intent/channels.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { adviceIp, OK_OUTPUT, openFlow, pinCaseId, resetAdviceRows } from "./helpers/advice-seed.js";
-import { T0 } from "./helpers/judge.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
+import { describe, expect, it } from "vitest";
+import { type ControlApi } from "./helpers/app.js";
+import { runAdviceStep, useAdviceApp } from "./helpers/advice-app.js";
+import { adviceIp, openFlow, pinCaseId } from "./helpers/advice-seed.js";
 
 /**
  * M2：一個案件寫入失敗不得中斷本輪，下輪也不先重打它。實作後 it.fails 已改回 it()。
@@ -12,33 +9,14 @@ import { requireDatabaseUrl } from "./helpers/pg.js";
 
 const FAIL = "00000000-0000-4000-8000-000000000001";
 
-type Log = { warn(obj: object, msg?: string): void; error(obj: object, msg?: string): void };
-type Step = {
-  runCaseAdviceStep: (db: ControlApi["db"], opts: {
-    model: { advise: () => Promise<unknown> };
-    pool: IntentChannelPool; now: () => number; log: Log;
-  }) => Promise<void>;
-};
-
-let app: ControlApi;
+const app: ControlApi = useAdviceApp();
 
 function cid(n: number): string {
   return `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 }
 
-async function load(): Promise<Step> {
-  const href = new URL("../src/case-advice.js", import.meta.url).href;
-  return await import(href) as Step;
-}
-
 async function run(): Promise<void> {
-  const step = await load();
-  await step.runCaseAdviceStep(app.db, {
-    model: { advise: () => Promise.resolve(OK_OUTPUT) },
-    pool: new IntentChannelPool({ total: 8, chat: 2, analysis: 6 }),
-    now: () => T0,
-    log: { warn() {}, error() {} },
-  });
+  await runAdviceStep(app);
 }
 
 async function advised(): Promise<string[]> {
@@ -56,13 +34,6 @@ async function firstCandidate(): Promise<string> {
   );
   return rows.rows[0]!.case_id;
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { await resetAdviceRows(app); });
 
 describe("單一案件失敗", () => {
   it("後面的案件同一輪仍會寫入，下一輪不會先重打失敗的那筆", async () => {

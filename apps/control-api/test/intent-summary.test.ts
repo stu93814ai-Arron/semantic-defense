@@ -2,13 +2,13 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FLOW_WINDOW_MS, judgeFlows, parseMonitorCaseSummary, type FlowMetadataEvent, type MonitorCaseSummary } from "@semantic-defense/contracts";
 import { createFlowTables, insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import type { Queryable } from "../src/db.js";
 import { CASE_TTL_MS, accumulateCase, upsertCaseHit } from "../src/cases.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
+import { type ControlApi } from "./helpers/app.js";
+import { useAdviceApp } from "./helpers/advice-app.js";
 
 /**
  * S3 摘要建構器。實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
@@ -56,7 +56,7 @@ type FlowIn = {
   cert?: string;
 };
 
-let app: ControlApi;
+const app: ControlApi = useAdviceApp({ now: () => T0, reset: () => resetDb() });
 let loaded: Promise<Api> | undefined;
 
 function api(): Promise<Api> {
@@ -187,13 +187,6 @@ async function seedRich(): Promise<string> {
   await putFlows([...richRows(), ...noiseRows()]);
   return id;
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { await resetDb(); });
 
 describe("選窗與命中歸屬", () => {
   it("多窗取信心最高，同分取較晚；同窗取最大 confidence，不用 ontime", async () => {

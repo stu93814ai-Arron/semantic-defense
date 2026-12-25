@@ -1,13 +1,14 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- 測試讀 channels 原始碼 */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import pg from "pg";
 import { CaseAdviceSchema } from "@semantic-defense/contracts";
 import { createFlowTables } from "@semantic-defense/flow-store/testing";
 import { IntentChannelPool } from "../src/intent/channels.js";
 import { JUDGE_LOCK } from "../src/judge.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
+import { type ControlApi } from "./helpers/app.js";
+import { loadAdviceStep, runAdviceStep, useAdviceApp } from "./helpers/advice-app.js";
 import { adviceIp, OK_OUTPUT, openBare, openFlow, pinCaseId, resetAdviceRows } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
@@ -26,8 +27,8 @@ type Step = {
   }) => Promise<void>;
 };
 
-let app: ControlApi;
 const calls = { n: 0 };
+const app: ControlApi = useAdviceApp({ onBeforeEach: () => { calls.n = 0; } });
 const LAST_CASE = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 function lowCase(n: number): string {
@@ -35,8 +36,7 @@ function lowCase(n: number): string {
 }
 
 async function load(): Promise<Step> {
-  const href = new URL("../src/case-advice.js", import.meta.url).href;
-  return await import(href) as Step;
+  return loadAdviceStep<Step>();
 }
 
 function pool(): IntentChannelPool {
@@ -89,8 +89,7 @@ async function timeOutOnFakeClock(): Promise<{ settledAt3999: boolean; elapsed: 
 }
 
 async function run(model: Model, log?: Partial<Log>, slots: IntentChannelPool = pool()): Promise<void> {
-  const step = await load();
-  await step.runCaseAdviceStep(app.db, {
+  await runAdviceStep(app, {
     model, pool: slots, now: () => T0,
     log: { warn() {}, error() {}, ...log },
   });
@@ -106,13 +105,6 @@ async function auditCount(): Promise<number> {
   const r = await app.db.query<{ n: string }>("SELECT count(*) AS n FROM audit_events WHERE action = 'intent.advice'");
   return Number(r.rows[0]?.n ?? 0);
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { calls.n = 0; await resetAdviceRows(app); });
 
 describe("建議步驟", () => {
   it("通道原始碼不提 case_advice 或錯誤碼常數", () => {

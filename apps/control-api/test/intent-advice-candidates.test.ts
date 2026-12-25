@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FLOW_WINDOW_MS, type FlowMetadataEvent } from "@semantic-defense/contracts";
-import { createFlowTables, insertFlowEvents } from "@semantic-defense/flow-store/testing";
+import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import { upsertCaseHit } from "../src/cases.js";
 import { buildMonitorCaseSummary } from "../src/intent/summary.js";
-import { IntentChannelPool } from "../src/intent/channels.js";
-import { buildApp, type ControlApi } from "./helpers/app.js";
-import { adviceIp, OK_OUTPUT, openBare, openFlow, resetAdviceRows } from "./helpers/advice-seed.js";
+import { type ControlApi } from "./helpers/app.js";
+import { countAdviceFor, runAdviceStep, useAdviceApp } from "./helpers/advice-app.js";
+import { adviceIp, openBare, openFlow } from "./helpers/advice-seed.js";
 import { T0 } from "./helpers/judge.js";
-import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
  * 候選 SQL 的選窗與摘要 pickWindow 一致。已結案案件不進候選。
@@ -19,29 +18,11 @@ const SENSOR = "sensor-1";
 const APP = "app-1";
 const SHA = "a".repeat(64);
 
-type Step = {
-  runCaseAdviceStep: (db: ControlApi["db"], opts: {
-    model: { advise: () => Promise<unknown> }; pool: IntentChannelPool; now: () => number;
-    log: { warn(): void; error(): void };
-  }) => Promise<void>;
-};
-
-let app: ControlApi;
 let calls = 0;
-
-async function load(): Promise<Step> {
-  const href = new URL("../src/case-advice.js", import.meta.url).href;
-  return await import(href) as Step;
-}
+const app: ControlApi = useAdviceApp({ onBeforeEach: () => { calls = 0; } });
 
 async function run(): Promise<void> {
-  const step = await load();
-  await step.runCaseAdviceStep(app.db, {
-    model: { advise: () => { calls += 1; return Promise.resolve(OK_OUTPUT); } },
-    pool: new IntentChannelPool({ total: 8, chat: 2, analysis: 6 }),
-    now: () => T0,
-    log: { warn() {}, error() {} },
-  });
+  await runAdviceStep(app, { onAdvise: () => { calls += 1; } });
 }
 
 async function summaryChoice(caseId: string): Promise<number | "no_window"> {
@@ -110,19 +91,8 @@ async function probe(caseId: string, windowStart: number): Promise<"excluded" | 
 }
 
 async function adviceFor(caseId: string): Promise<number> {
-  const found = await app.db.query<{ n: string }>(
-    "SELECT count(*) AS n FROM case_advice WHERE case_id = $1",
-    [caseId],
-  );
-  return Number(found.rows[0]?.n ?? 0);
+  return countAdviceFor(app, caseId);
 }
-
-beforeAll(async () => {
-  app = await buildApp({ idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0 });
-  await createFlowTables(app.db);
-});
-afterAll(async () => { if (app) await app.close(); });
-beforeEach(async () => { calls = 0; await resetAdviceRows(app); });
 
 describe("候選窗與摘要一致", () => {
   it("同分取較晚的窗", async () => {
