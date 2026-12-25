@@ -591,6 +591,13 @@ describe("JudgmentDetailPage W1c：契約路由與 404 區分（總召裁示 202
     expect(screen.queryByRole("button", { name: /核准|駁回/ })).toBeNull();
   });
 
+  it("404 advice_not_ready 的 AI 區塊 data-state 為 not-ready", async () => {
+    stub(404, "advice_not_ready");
+    renderPage();
+    await waitFor(() => expect(screen.queryByText("載入中…")).toBeNull());
+    expect(screen.getByTestId("case-ai").getAttribute("data-state")).toBe("not-ready");
+  });
+
   it("404 case_not_found 維持尚無此案件資料", async () => {
     stub(404, "case_not_found");
     renderPage();
