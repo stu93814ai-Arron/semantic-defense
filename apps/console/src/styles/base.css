@@ -1292,3 +1292,60 @@ main.login-page {
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
 }
+
+/* 案件頁「連線事實」卡片（UI/UX 設計師核定規格；只用既有 tokens） */
+.case-detail__facts .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.case-facts__muted {
+  color: var(--color-text-muted);
+}
+
+.case-facts__ip {
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+.case-facts__dst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.case-facts__group-label {
+  font-size: var(--text-eyebrow);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.case-facts__chips-scroll {
+  max-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.case-facts__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.case-facts__chip {
+  font-size: var(--text-eyebrow);
+  padding: 1px var(--space-2);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+.case-facts__trunc {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-eyebrow);
+  color: var(--color-text-muted);
+}
