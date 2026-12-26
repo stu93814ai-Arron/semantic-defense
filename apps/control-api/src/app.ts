@@ -13,6 +13,7 @@ import { registerSensorTokenRoutes } from "./sensor-tokens.js";
 import { registerAuditRoute } from "./audit.js";
 import { registerChatAuditRoutes, type ChatAuditGate } from "./chat-audit.js";
 import type { IntentModel } from "./intent/model.js";
+import { loadIntentModel } from "./intent-adapters/load.js";
 import { IntentChannelPool, parseIntentChannels, type IntentChannelCounts } from "./intent/channels.js";
 import { runCaseAdviceStep } from "./case-advice.js";
 import { registerThresholdRoutes } from "./thresholds.js";
@@ -276,6 +277,12 @@ function assertTestOnlyIntentModel(opts: BuildAppOptions): void {
   }
 }
 
+/** 測試注入優先；否則依控制程序環境變數。未設或 off 為 null。非法設定在開庫前拒絕。 */
+function resolveIntentModel(opts: BuildAppOptions): IntentModel | null {
+  if (opts.intentModel !== undefined) return opts.intentModel;
+  return loadIntentModel(process.env);
+}
+
 const ADVICE_SKIP_LOG = "意圖建議步驟仍在進行";
 
 function beginAdvice(
@@ -360,6 +367,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
   assertTestOnlyAutoListOverrides(opts);
   assertChatAuditGate(opts);
   assertTestOnlyIntentModel(opts);
+  const intentModel = resolveIntentModel(opts);
   const guard: ApproveGuardConfig = {
     perHour: resolveApprovePerHour(process.env, opts.approvePerHour),
     internalScope: resolveApproveInternalScope(process.env, opts.approveInternalScope),
@@ -383,7 +391,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     installErrorHandler(app);
     allowEmptyJson(app);
     app.decorate("db", db);
-    app.decorate("intentModel", opts.intentModel ?? null);
+    app.decorate("intentModel", intentModel);
     app.decorate("adviceSkipped", 0);
     installRouteAudit(app);
     hookTimers(app, db, now, opts, judgeAlerts, intentChannels);
