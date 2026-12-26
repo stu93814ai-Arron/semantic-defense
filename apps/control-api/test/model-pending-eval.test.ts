@@ -17,7 +17,7 @@ import { MIN, T0 } from "./helpers/judge.js";
 
 /**
  * S6 評估、fail-closed、去重、待審開案（軟體大總召 2026-12-26 12:35／16:52）。
- * 實作前以 it.fails 釘住。只走分析 semaphore；模型決定前不寫 case_hits。
+ * 實作後 it.fails 已改回 it()。只走分析 semaphore；模型決定前不寫 case_hits。
  */
 
 const SENSOR = "s-1";
@@ -76,7 +76,7 @@ async function count(sql: string): Promise<number> {
 }
 
 describe("S6 評估與 fail-closed", () => {
-  it.fails("分析通道評估，每輪最多 20 次，聊天通道仍可取得", async () => {
+  it("分析通道評估，每輪最多 20 次，聊天通道仍可取得", async () => {
     for (let n = 1; n <= 21; n += 1) await putBand(ipOf(n));
     const pool = new IntentChannelPool({ total: 8, chat: 2, analysis: 6 });
     await run(modelOf(() => Promise.resolve(output(0.2, "benign"))), pool);
@@ -87,7 +87,7 @@ describe("S6 評估與 fail-closed", () => {
     expect(calls).toBe(1);
   });
 
-  it.fails("忙碌、逾時以外的失敗、低分與 benign 都不開案，同一窗不重評", async () => {
+  it("忙碌、逾時以外的失敗、低分與 benign 都不開案，同一窗不重評", async () => {
     await putBand(ipOf(30));
     const busy = new IntentChannelPool({ total: 8, chat: 2, analysis: 6 });
     for (let n = 0; n < 6; n += 1) expect(busy.acquire("analysis").ok).toBe(true);
@@ -118,7 +118,8 @@ describe("S6 評估與 fail-closed", () => {
 });
 
 describe("S6 待審開案", () => {
-  it.fails("模型達標只開 pending，max_confidence 存規則分數，並寫 hits／advice／稽核", async () => {
+  it("模型達標只開 pending，max_confidence 存規則分數，並寫 hits／advice／稽核", async () => {
+    await seedPhase2Fixtures(app);
     await putBand(ipOf(40));
     let hitsDuring = -1;
     await run(modelOf(async () => {
@@ -139,7 +140,6 @@ describe("S6 待審開案", () => {
     const audits = JSON.stringify((await app.db.query("SELECT action, detail FROM audit_events")).rows);
     expect(audits.includes("64.0.113")).toBe(false);
     expect(audits.includes("RAW")).toBe(false);
-    await seedPhase2Fixtures(app);
     const cookie = cookieHeader(await asOperator(app));
     const adviceRes = await app.inject({
       method: "GET", url: ADMIN_API_PATHS.caseAdvice.replace(":caseId", row!.case_id), headers: cookie,
@@ -151,7 +151,7 @@ describe("S6 待審開案", () => {
     expect(factsRes.statusCode).toBe(200);
   });
 
-  it.fails("規則其後跨過成案門檻仍能開案；駁回後同一窗不再重開", async () => {
+  it("規則其後跨過成案門檻仍能開案；駁回後同一窗不再重開", async () => {
     await putBand(ipOf(50));
     await run(modelOf(() => Promise.resolve(output(0.1, "benign"))));
     expect(await count("SELECT count(*) AS n FROM case_hits")).toBe(0);
@@ -179,7 +179,7 @@ describe("S6 待審開案", () => {
     expect(await count("SELECT count(*) AS n FROM blacklist_cases WHERE state = 'open'")).toBe(0);
   });
 
-  it.fails("S6 原始碼碰不到自動上榜路徑", () => {
+  it("S6 原始碼碰不到自動上榜路徑", () => {
     const names = readdirSync(SRC).filter((name) => name.startsWith("model-pending") && name.endsWith(".ts"));
     expect(names.length).toBeGreaterThan(0);
     const blob = names.map((name) => readFileSync(join(SRC, name), "utf8")).join("\n");

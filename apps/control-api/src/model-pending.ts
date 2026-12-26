@@ -42,6 +42,9 @@ const BLOCK_SQL = `SELECT 1 FROM blocklist_entries
 const OPEN_SQL = "SELECT 1 FROM blacklist_cases WHERE ip = $1 AND state = 'open' LIMIT 1";
 const EVAL_SQL = `SELECT 1 FROM audit_events WHERE action = 'intent.model_eval'
   AND detail->>'window_start' = $1 AND detail->>'summary_sha256' = $2 LIMIT 1`;
+const OPENED_SQL = `SELECT 1 FROM audit_events a
+  JOIN blacklist_cases c ON c.case_id = (a.detail->>'case_id')::uuid
+  WHERE a.action = 'blacklist.model_open' AND c.ip = $1 AND a.detail->>'window_start' = $2 LIMIT 1`;
 
 /** 無案件列時摘要用的決定性 case_id。不含明文以外的額外欄位。 */
 export function pendingSummaryId(sensorId: string, appId: string, srcIp: string, windowStart: number): string {
@@ -82,10 +85,11 @@ async function seen(db: Db, sql: string, params: unknown[]): Promise<boolean> {
   return (await db.query(sql, params)).rows.length > 0;
 }
 
-async function blockedOut(db: Db, hostIp: string, now: number): Promise<boolean> {
+async function blockedOut(db: Db, hostIp: string, windowStart: number, now: number): Promise<boolean> {
   if (await seen(db, ALLOW_SQL, [now, addressOf(hostIp)])) return true;
   if (await seen(db, BLOCK_SQL, [hostIp, now])) return true;
-  return seen(db, OPEN_SQL, [hostIp]);
+  if (await seen(db, OPEN_SQL, [hostIp])) return true;
+  return seen(db, OPENED_SQL, [hostIp, new Date(windowStart).toISOString()]);
 }
 
 async function recentKeys(db: Db, now: number): Promise<GroupKey[]> {
@@ -131,11 +135,13 @@ function byScore(left: ModelPendingCandidate, right: ModelPendingCandidate): num
 
 async function consider(db: Db, key: GroupKey, now: number, thresholds: { case: number; auto: number }): Promise<ModelPendingCandidate | null> {
   const hostIp = hostKey(key.srcIp);
-  if (hostIp === null || await blockedOut(db, hostIp, now)) return null;
+  if (hostIp === null || await blockedOut(db, hostIp, key.windowStart, now)) return null;
   const ruleScore = await scoreGroup(db, key, thresholds);
   if (ruleScore === null) return null;
   return summarize(db, key, hostIp, ruleScore);
 }
+
+export { runModelPendingStep } from "./model-pending-run.js";
 
 /** 近 30 分鐘、分數在評估帶內、尚未排除的窗。高分在前，最多 20 筆。不寫 case_hits。 */
 export async function listModelPendingCandidates(db: Db, now: number): Promise<ModelPendingCandidate[]> {
