@@ -7,7 +7,8 @@ import * as main from "../src/index.js";
 
 /**
  * 連線事實契約（軟體大總召 2026-12-26 12:35，ask-jntz3a）。
- * 實作前以 it.fails 釘住。可省略欄沒有資料時鍵不出現（不回 null）。陣列 1–50 筆。
+ * 實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
+ * 可省略欄沒有資料時鍵不出現（不回 null）。陣列 1–50 筆。
  * 不得出現 tls_sni／tls_server_cert_sha256／resolved_by。
  */
 const bag = (mod: object): Record<string, unknown> => mod as Record<string, unknown>;
@@ -45,7 +46,7 @@ const TWO = {
 };
 
 describe("連線事實契約", () => {
-  it.fails("路徑、上限與 schema 由主入口和 browser 轉出同一個", () => {
+  it("路徑、上限與 schema 由主入口和 browser 轉出同一個", () => {
     expect(bag(main).CASE_FACTS_PATH).toBe("/api/cases/:caseId/facts");
     expect(bag(main).CASE_FACTS_MAX_ITEMS).toBe(50);
     expect(bag(browser).CASE_FACTS_PATH).toBe(bag(main).CASE_FACTS_PATH);
@@ -53,7 +54,7 @@ describe("連線事實契約", () => {
     expect(bag(browser).CaseFactsResponseSchema).toBe(bag(main).CaseFactsResponseSchema);
   });
 
-  it.fails("合法本文：只有 case_id+src_ip、單一流省略間隔、兩流含間隔都收下", () => {
+  it("合法本文：只有 case_id+src_ip、單一流省略間隔、兩流含間隔都收下", () => {
     const s = schema();
     expect(s.safeParse(BASE).success).toBe(true);
     expect(s.safeParse(ONE).success).toBe(true);
@@ -61,7 +62,7 @@ describe("連線事實契約", () => {
     expect(s.safeParse({ ...TWO, dst_ips: ips(50), dst_ports: ports(50), distinct_dst_ips: 51, distinct_dst_ports: 51 }).success).toBe(true);
   });
 
-  it.fails("拒絕 null、未知鍵、TLS 欄、resolved_by、超過 50、壞 IP、缺鍵、半套可省略欄", () => {
+  it("拒絕 null、未知鍵、TLS 欄、resolved_by、超過 50、壞 IP、缺鍵、半套可省略欄", () => {
     const s = schema();
     const bad: unknown[] = [
       { ...TWO, window_start: null }, { ...TWO, dst_ips: null }, { ...TWO, interval_median_ms: null },
@@ -78,7 +79,7 @@ describe("連線事實契約", () => {
     for (const value of bad) expect(s.safeParse(value).success, JSON.stringify(value)).toBe(false);
   });
 
-  it.fails("browser 入口與 case-facts 原始碼不含 node: 模組", () => {
+  it("browser 入口與 case-facts 原始碼不含 node: 模組", () => {
     const browserSrc = readFileSync(resolve(SRC, "browser.ts"), "utf8");
     const factsSrc = readFileSync(resolve(SRC, "case-facts.ts"), "utf8");
     expect(browserSrc).not.toMatch(/from\s+['"]node:/);

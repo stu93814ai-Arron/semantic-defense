@@ -180,6 +180,7 @@ export * from "./judgments.js";
 export * from "./intent-advice.js";
 export * from "./case-advice-fixtures.js";
 export * from "./case-source.js";
+export * from "./case-facts.js";
 
 export {
   MonitorCaseSummarySchema,

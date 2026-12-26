@@ -28,6 +28,8 @@ export type { ChatAuditRequest, ChatAuditResponse } from "./admin-api.js";
 export { CASE_ADVICE_FIXTURES } from "./case-advice-fixtures.js";
 export { CASE_SOURCE_PATH, CASE_SOURCE_MAX_ITEMS, CaseSourceResponseSchema } from "./case-source.js";
 export type { CaseSourceResponse } from "./case-source.js";
+export { CASE_FACTS_PATH, CASE_FACTS_MAX_ITEMS, CaseFactsResponseSchema } from "./case-facts.js";
+export type { CaseFactsResponse } from "./case-facts.js";
 export {
   JUDGMENTS_PATHS, JUDGMENT_OUTCOMES, JudgmentItemSchema, JudgmentListSchema,
   JudgmentHistoryItemSchema, JudgmentHistoryListSchema, IntentStatusSchema,
