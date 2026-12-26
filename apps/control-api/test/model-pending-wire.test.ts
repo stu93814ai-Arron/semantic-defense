@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { insertFlowEvents } from "@semantic-defense/flow-store/testing";
 import { OK_OUTPUT } from "./helpers/advice-seed.js";
 import { buildApp, type ControlApi } from "./helpers/app.js";
-import { advanceInterval, restoreClock, useIntervalClock } from "./helpers/fake-interval.js";
+import { advanceInterval, restoreClock, useIntervalClock, waitFor } from "./helpers/fake-interval.js";
 import { DAY, MIN, T0, bootJudgeApp } from "./helpers/judge.js";
 import { requireDatabaseUrl } from "./helpers/pg.js";
 
 /**
- * S6 接在建議步驟之後的同一條單飛鏈。實作前以 it.fails 釘住。
+ * S6 接在建議步驟之後的同一條單飛鏈。實作後 it.fails 已改回 it()。
  * 沒有模型或計時器關閉時不跑 S6。規則 1.0 的既有判定測試不在評估帶內。
  */
 
@@ -69,7 +69,7 @@ describe("S6 接在建議步驟之後", () => {
     expect(await evalsOf(app)).toBe(0);
   });
 
-  it.fails("有模型時同一條鏈在建議之後開出待審，且不寫入黑名單", async () => {
+  it("有模型時同一條鏈在建議之後開出待審，且不寫入黑名單", async (ctx) => {
     const seeder = await bootJudgeApp({ judgeIntervalMs: 0 });
     try { await seedBand(seeder); } finally { await seeder.close(); }
     useIntervalClock();
@@ -77,9 +77,11 @@ describe("S6 接在建議步驟之後", () => {
       idleTimeoutMs: 60_000, databaseUrl: requireDatabaseUrl(), now: () => T0, judgeIntervalMs: 200,
       intentModel: { advise: () => Promise.resolve(OK_OUTPUT) },
     });
-    await advanceInterval(800);
-    expect(await casesOf(app)).toBeGreaterThanOrEqual(1);
-    expect(await evalsOf(app)).toBeGreaterThanOrEqual(1);
+    expect(await waitFor(async () => {
+      const opened = await casesOf(app!);
+      const evals = await evalsOf(app!);
+      return { ok: opened >= 1 && evals >= 1, state: `cases=${opened} evals=${evals}` };
+    }, ctx.signal)).toBe(true);
     const row = (await app.db.query<{ state: string; max_confidence: number }>(
       "SELECT state, max_confidence FROM blacklist_cases",
     )).rows[0];

@@ -16,6 +16,7 @@ import type { IntentModel } from "./intent/model.js";
 import { loadIntentModel } from "./intent-adapters/load.js";
 import { IntentChannelPool, parseIntentChannels, type IntentChannelCounts } from "./intent/channels.js";
 import { runCaseAdviceStep } from "./case-advice.js";
+import { runModelPendingStep } from "./model-pending.js";
 import { registerThresholdRoutes } from "./thresholds.js";
 import { registerAutoListSettingRoutes } from "./auto-list-settings.js";
 import { registerWhitelistRoutes } from "./whitelist.js";
@@ -298,6 +299,7 @@ function beginAdvice(
   }
   const model = app.intentModel;
   advising.current = runCaseAdviceStep(db, { model, pool, now, log: app.log })
+    .then(() => runModelPendingStep(db, { model, pool, now, log: app.log }))
     .catch(() => { app.log.error({}, "意圖建議步驟失敗"); })
     .finally(() => { advising.current = undefined; });
 }
