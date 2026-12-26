@@ -10,6 +10,7 @@ import { isJudgmentCaseId } from "../routing/safeSegment";
 import { CopyCaseIdButton, ShortId } from "../caseId/ShortId";
 import { truncateMessageSafe, UNREACHABLE_MESSAGE } from "../truncateMessage";
 import { useOptionalAuthUser } from "../auth";
+import { CaseFactsCard } from "../judgments/CaseFactsCard";
 import { CaseSourceCard } from "../judgments/CaseSourceCard";
 
 const EMPTY_HINT = "尚無此案件資料";
@@ -72,7 +73,11 @@ function StatusBanner({ view, onRetry }: { view: View; onRetry: () => void }) {
   return null;
 }
 
-function FactsCard() {
+function FactsCard({ caseId }: { caseId: string | undefined }) {
+  const isOperator = useOptionalRole() === "operator";
+  if (isOperator && caseId && isJudgmentCaseId(caseId)) {
+    return <CaseFactsCard caseId={caseId} />;
+  }
   return (
     <section className="card case-detail__facts" data-testid="case-facts">
       <h2>連線事實</h2>
@@ -226,7 +231,7 @@ export function JudgmentDetailPage() {
       {advice?.model?.kind === "fake" ? <FakeModelBanner /> : null}
       <StatusBanner view={view} onRetry={() => setAttempt((n) => n + 1)} />
       <div className="case-detail__row">
-        <FactsCard />
+        <FactsCard caseId={caseId} />
         <AiPanel advice={advice} caseId={caseId ?? ""} notReady={view.kind === "not_ready"} />
         {/* O5c：來源資訊僅 operator 可見；非 operator 不掛載、不發 /source 請求。 */}
         <OperatorCaseSource caseId={caseId} />
