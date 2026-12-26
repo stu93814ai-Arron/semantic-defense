@@ -57,7 +57,10 @@ async function listen(handler: (req: IncomingMessage, res: ServerResponse, body:
   await new Promise<void>((ok) => { server.listen(0, "127.0.0.1", ok); });
   const addr = server.address();
   const port = typeof addr === "object" && addr ? addr.port : 0;
-  return { port, hits, bodies, close: () => new Promise((ok) => server.close(() => ok())) };
+  return {
+    port, hits, bodies,
+    close: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()); }),
+  };
 }
 
 function openaiOk(content: string): string {
@@ -75,7 +78,7 @@ function envFor(port: number): Record<string, string> {
 }
 
 describe("本地意圖模型配接器", () => {
-  it.fails("POST /v1/chat/completions：固定前言、摘要 JSON、stream false，並解析建議", async () => {
+  it("POST /v1/chat/completions：固定前言、摘要 JSON、stream false，並解析建議", async () => {
     const stub = await listen((_q, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(openaiOk(JSON.stringify(ADVICE))); });
     closes.push(stub.close);
     const { createLocalIntentModel } = await loadLocal();
@@ -93,7 +96,7 @@ describe("本地意圖模型配接器", () => {
     expect(payload.messages?.[1]).toEqual({ role: "user", content: JSON.stringify(summary()) });
   });
 
-  it.fails("3xx、非 2xx、畸形 JSON 與超大回應都丟出，不回模型原文", async () => {
+  it("3xx、非 2xx、畸形 JSON 與超大回應都丟出，不回模型原文", async () => {
     const { createLocalIntentModel } = await loadLocal();
     const cases: Array<(res: ServerResponse) => void> = [
       (res) => { res.writeHead(302, { location: "/x" }).end(); },
@@ -110,8 +113,8 @@ describe("本地意圖模型配接器", () => {
     }
   });
 
-  it.fails("AbortSignal 中止進行中的請求", async () => {
-    const stub = await listen(() => { /* hang until abort */ });
+  it("AbortSignal 中止進行中的請求", async () => {
+    const stub = await listen((req, res) => { req.on("close", () => { if (!res.writableEnded) res.end(); }); });
     closes.push(stub.close);
     const { createLocalIntentModel } = await loadLocal();
     const model = createLocalIntentModel(envFor(stub.port));
@@ -121,7 +124,7 @@ describe("本地意圖模型配接器", () => {
     await expect(pending).rejects.toThrow();
   });
 
-  it.fails("缺 URL 或名稱時啟動失敗，訊息不含原值", async () => {
+  it("缺 URL 或名稱時啟動失敗，訊息不含原值", async () => {
     const { createLocalIntentModel } = await loadLocal();
     expect(() => createLocalIntentModel({ INTENT_MODEL_NAME: "gemma-2" })).toThrow("INTENT_MODEL_URL is invalid");
     expect(() => createLocalIntentModel({ INTENT_MODEL_URL: "http://127.0.0.1:9" })).toThrow("INTENT_MODEL_NAME is invalid");
