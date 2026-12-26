@@ -25,6 +25,7 @@ import { registerPendingListRoute } from "./pending-list.js";
 import { registerJudgmentsRoutes } from "./judgments-list.js";
 import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { registerCaseSourceRoutes } from "./case-source-route.js";
+import { registerCaseFactsRoutes } from "./case-facts-route.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
 import { badJsonError, installErrorHandler, pathOnly, safeErr, SERVER_ERROR_BODY, withSafeReqLog } from "./errors.js";
 import { type TickOpts } from "./judge.js";
@@ -412,6 +413,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerPendingRoutes(app, db, now, guard);
     registerCaseAdviceRoutes(app, db);
     registerCaseSourceRoutes(app, db);
+    registerCaseFactsRoutes(app, db);
     app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not Found" }));
     await readyOrListen(app, opts);
     return app;

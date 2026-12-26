@@ -13,7 +13,8 @@ import { cookieHeader, login } from "./helpers/session.js";
 
 /**
  * GET /api/cases/:caseId/facts（軟體大總召 2026-12-26 12:35，ask-jntz3a）。
- * 實作前以 it.fails 釘住。operator 200；app_owner／platform_admin 403；未登入 401；
+ * 實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
+ * operator 200；app_owner／platform_admin 403；未登入 401；
  * 查無案件 404；非小寫 UUID 400。沒有窗或流時只回 case_id 與 src_ip。不外洩 TLS 欄。
  */
 
@@ -114,7 +115,7 @@ async function auditCount(): Promise<number> {
 }
 
 describe("GET /api/cases/:caseId/facts 成功與省略鍵", () => {
-  it.fails("operator 讀到窗內加總、目的端與間隔，src_ip 去掉前綴，且不寫稽核", async () => {
+  it("operator 讀到窗內加總、目的端與間隔，src_ip 去掉前綴，且不寫稽核", async () => {
     await boot();
     const ip = "64.0.113.31";
     const id = await seed(ip, [
@@ -136,7 +137,7 @@ describe("GET /api/cases/:caseId/facts 成功與省略鍵", () => {
     expect(await auditCount()).toBe(before);
   });
 
-  it.fails("單一流省略間隔；沒有命中、沒有流、或沒有 flow_events 表時只回 case_id 與 src_ip", async () => {
+  it("單一流省略間隔；沒有命中、沒有流、或沒有 flow_events 表時只回 case_id 與 src_ip", async () => {
     await boot();
     const cookie = await operator();
     const oneIp = "64.0.113.32";
@@ -167,7 +168,7 @@ describe("GET /api/cases/:caseId/facts 成功與省略鍵", () => {
 });
 
 describe("GET /api/cases/:caseId/facts 權限與不外洩", () => {
-  it.fails("未登入 401；app_owner 與 platform_admin 403；本文不含 TLS 或 resolved_by", async () => {
+  it("未登入 401；app_owner 與 platform_admin 403；本文不含 TLS 或 resolved_by", async () => {
     await boot();
     const ip = "64.0.113.34";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
@@ -182,7 +183,7 @@ describe("GET /api/cases/:caseId/facts 權限與不外洩", () => {
     leak(admin.body);
   });
 
-  it.fails("查無案件 404；大寫 UUID 與非 UUID 400；本文不含輸入", async () => {
+  it("查無案件 404；大寫 UUID 與非 UUID 400；本文不含輸入", async () => {
     await boot();
     const cookie = await operator();
     const missing = await get(MISSING, cookie);
@@ -201,7 +202,7 @@ describe("GET /api/cases/:caseId/facts 權限與不外洩", () => {
 });
 
 describe("GET /api/cases/:caseId/facts 範圍、上限與已結案", () => {
-  it.fails("已結案仍可查；只計入選定窗、案件 IP 與命中鍵上的流", async () => {
+  it("已結案仍可查；只計入選定窗、案件 IP 與命中鍵上的流", async () => {
     await boot();
     const ip = "64.0.113.35";
     const other = "64.0.113.36";
@@ -227,7 +228,7 @@ describe("GET /api/cases/:caseId/facts 範圍、上限與已結案", () => {
     leak(closed.body);
   });
 
-  it.fails("信心同分取較晚窗；超過 50 筆目的端截成排序後前 50，distinct 仍為真值", async () => {
+  it("信心同分取較晚窗；超過 50 筆目的端截成排序後前 50，distinct 仍為真值", async () => {
     await boot();
     const ip = "64.0.113.37";
     const later = T0 + WIN;
@@ -259,7 +260,7 @@ describe("GET /api/cases/:caseId/facts 範圍、上限與已結案", () => {
 });
 
 describe("GET /api/cases/:caseId/facts 失敗關閉", () => {
-  it.fails("庫內目的 IP 不合契約回固定 500，回應與 log 不含原文", async () => {
+  it("庫內目的 IP 不合契約回固定 500，回應與 log 不含原文", async () => {
     await boot(true);
     const ip = "64.0.113.39";
     const id = await seed(ip, [{ ip, at: T0, dst: "9.9.9.9", sni: SNI, cert: FP }]);
@@ -275,7 +276,7 @@ describe("GET /api/cases/:caseId/facts 失敗關閉", () => {
     expect(joined).not.toContain(FP);
   });
 
-  it.fails("偶數間隔四捨五入；成功查詢的 log 不含 canary", async () => {
+  it("偶數間隔四捨五入；成功查詢的 log 不含 canary", async () => {
     await boot(true);
     const ip = "64.0.113.40";
     const id = await seed(ip, [

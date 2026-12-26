@@ -1,4 +1,7 @@
 import { CASE_SOURCE_MAX_ITEMS, FLOW_WINDOW_MS, type CaseSourceResponse } from "@semantic-defense/contracts";
+import {
+  chosenWindow, hostOf, keysOf, loadCase, loadHits, pairKey, tableReady,
+} from "./case-window.js";
 import type { Queryable } from "./db.js";
 
 /**
@@ -12,52 +15,7 @@ import type { Queryable } from "./db.js";
 const SNI_COL = "tls_sni";
 const CERT_COL = "tls_server_cert_sha256";
 
-type CaseRow = {
-  case_id: string; ip: string; created_at: string | number;
-  expires_at: string | number; resolved_at: string | number | null;
-};
-type HitRow = { sensor_id: string; app_id: string; window_start: string | number; confidence: number | string };
 type TlsRow = { sensor_id: string; app_id: string; host?: string | null; fp?: string | null };
-
-function pairKey(sensorId: string, appId: string): string {
-  return JSON.stringify([sensorId, appId]);
-}
-
-function hostOf(ip: string): string {
-  const cut = ip.indexOf("/");
-  return cut === -1 ? ip : ip.slice(0, cut);
-}
-
-function until(row: CaseRow): number {
-  return Number(row.resolved_at === null ? row.expires_at : row.resolved_at);
-}
-
-function chosenWindow(hits: HitRow[]): number | null {
-  const best = new Map<number, number>();
-  for (const hit of hits) {
-    const start = Number(hit.window_start);
-    const score = Number(hit.confidence);
-    const prev = best.get(start);
-    if (prev === undefined || score > prev) best.set(start, score);
-  }
-  let start: number | null = null;
-  let score = Number.NEGATIVE_INFINITY;
-  for (const [win, confidence] of best) {
-    if (start === null || confidence > score || (confidence === score && win > start)) {
-      start = win;
-      score = confidence;
-    }
-  }
-  return start;
-}
-
-function keysOf(hits: HitRow[], windowStart: number): Set<string> {
-  const keys = new Set<string>();
-  for (const hit of hits) {
-    if (Number(hit.window_start) === windowStart) keys.add(pairKey(hit.sensor_id, hit.app_id));
-  }
-  return keys;
-}
 
 function take(values: Iterable<string>): string[] | undefined {
   const sorted = [...new Set(values)].sort();
@@ -86,33 +44,11 @@ async function columnsReady(q: Queryable): Promise<boolean> {
   return Number(found.rows[0]?.n ?? 0) === 2;
 }
 
-async function tableReady(q: Queryable): Promise<boolean> {
-  const found = await q.query<{ ok: boolean }>("SELECT to_regclass('flow_events') IS NOT NULL AS ok");
-  return found.rows[0]?.ok === true;
-}
-
 function windowSql(withTls: boolean): string {
   const tls = withTls ? `, ${SNI_COL} AS host, ${CERT_COL} AS fp` : "";
   return `SELECT sensor_id, app_id${tls}
     FROM flow_events WHERE ts_ms >= $1 AND ts_ms < $2
       AND sd_flow_src_inet(src_ip) = sd_flow_src_inet($3)`;
-}
-
-async function loadCase(q: Queryable, caseId: string): Promise<CaseRow | null> {
-  const found = await q.query<CaseRow>(
-    "SELECT case_id, ip, created_at, expires_at, resolved_at FROM blacklist_cases WHERE case_id = $1",
-    [caseId],
-  );
-  return found.rows[0] ?? null;
-}
-
-async function loadHits(q: Queryable, row: CaseRow): Promise<HitRow[]> {
-  const found = await q.query<HitRow>(
-    `SELECT sensor_id, app_id, window_start, confidence FROM case_hits
-     WHERE src_ip = $1 AND first_seen_at >= $2 AND first_seen_at < $3`,
-    [row.ip, Number(row.created_at), until(row)],
-  );
-  return found.rows;
 }
 
 function bodyOf(caseId: string, hosts: string[], certs: string[]): CaseSourceResponse {
