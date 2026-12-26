@@ -41,6 +41,7 @@ describe("formatIntervalMs 與 formatIntervals", () => {
   it("flow_count >= 2 且有值回傳中位／最短／最長；單筆連線回傳 null", () => {
     expect(formatIntervals(fullCaseFacts())).toBe("中位 420 ms · 最短 15 ms · 最長 1.3 s");
     expect(formatIntervals(singleFlowCaseFacts())).toBeNull();
+    expect(formatIntervals({ ...fullCaseFacts(), flow_count: 1 })).toBeNull();
   });
 });
 

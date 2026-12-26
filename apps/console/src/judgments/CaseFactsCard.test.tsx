@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   CASE_FACTS_ID,
   fullCaseFacts,
@@ -140,8 +140,11 @@ describe("CaseFactsCard 錯誤、重試與競態防護", () => {
     rerender(<CaseFactsCard caseId={id2} />);
 
     await waitFor(() => expect(screen.getByTestId("case-facts").textContent).toContain("198.51.100.2"));
-    resolveFirst({ status: 200, data: fullCaseFacts({ src_ip: "203.0.113.42" }) });
-    await Promise.resolve();
+    await act(async () => {
+      resolveFirst({ status: 200, data: fullCaseFacts({ src_ip: "203.0.113.42" }) });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(screen.getByTestId("case-facts").textContent).toContain("198.51.100.2");
     expect(screen.getByTestId("case-facts").textContent).not.toContain("203.0.113.42");
   });
