@@ -60,7 +60,7 @@ const BAD = [
 ];
 
 describe("本地意圖模型端點政策", () => {
-  it.fails("loopback 與 localhost 的 http／https 通過，預設埠依 scheme", async () => {
+  it("loopback 與 localhost 的 http／https 通過，預設埠依 scheme", async () => {
     const { parseLocalEndpoint } = await loadPolicy();
     expect(parseLocalEndpoint("http://127.0.0.1:11434")).toMatchObject({
       protocol: "http:", hostname: "127.0.0.1", port: 11434, tls: false,
@@ -72,13 +72,13 @@ describe("本地意圖模型端點政策", () => {
     expect(parseLocalEndpoint("http://127.0.0.2:9")).toMatchObject({ hostname: "127.0.0.2" });
   });
 
-  it.fails("userinfo、query、fragment、非 loopback、映射位址與中國 API 主機皆拒絕", async () => {
+  it("userinfo、query、fragment、非 loopback、映射位址與中國 API 主機皆拒絕", async () => {
     const { parseLocalEndpoint } = await loadPolicy();
     refuseUrl(parseLocalEndpoint, undefined);
     for (const raw of BAD) refuseUrl(parseLocalEndpoint, raw);
   });
 
-  it.fails("isLoopbackAddress 只接受 127/8 與 ::1", async () => {
+  it("isLoopbackAddress 只接受 127/8 與 ::1", async () => {
     const { isLoopbackAddress } = await loadPolicy();
     expect(isLoopbackAddress("127.0.0.1")).toBe(true);
     expect(isLoopbackAddress("127.1.2.3")).toBe(true);
@@ -88,13 +88,13 @@ describe("本地意圖模型端點政策", () => {
     expect(isLoopbackAddress("8.8.8.8")).toBe(false);
   });
 
-  it.fails("localhost 解析結果必須全部是 loopback，並釘住第一個位址", async () => {
+  it("localhost 解析結果必須全部是 loopback，並釘住第一個位址", async () => {
     const { pinLoopback } = await loadPolicy();
     const ok = await pinLoopback("localhost", async () => [{ address: "127.0.0.1", family: 4 }]);
     expect(ok).toEqual({ address: "127.0.0.1", family: 4 });
     await expect(pinLoopback("localhost", async () => [
       { address: "127.0.0.1", family: 4 }, { address: "8.8.8.8", family: 4 },
-    ])).rejects.toThrow(/loopback|INTENT_MODEL_URL|ssrf/i);
+    ])).rejects.toThrow("INTENT_MODEL_URL is invalid");
     await expect(pinLoopback("127.0.0.1", async () => [])).resolves.toEqual({ address: "127.0.0.1", family: 4 });
   });
 });
