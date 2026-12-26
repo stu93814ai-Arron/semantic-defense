@@ -251,3 +251,19 @@ export async function buildMonitorCaseSummary(q: Queryable, caseId: string): Pro
   const loaded = await loadFacts(q, found.ip, windowStart, hits);
   return accepted(assemble(found.case_id, windowStart, loaded.facts, scopeOf(found.ip), loaded.tallies));
 }
+
+export type WindowSummaryInput = {
+  caseId: string; ip: string; windowStart: number; sensorId: string; appId: string;
+};
+
+/** 尚無案件列時，依指定窗與 (sensor, app) 組摘要。失敗形狀與案件摘要相同，不附原始資料。 */
+export async function buildMonitorWindowSummary(q: Queryable, input: WindowSummaryInput): Promise<SummaryResult> {
+  if (!(await flowsReady(q))) return SCHEMA_MISMATCH;
+  const keys = new Set([pairKey(input.sensorId, input.appId)]);
+  const loaded = await readCaseWindow(
+    q, addressOf(input.ip), input.windowStart, input.windowStart + FLOW_WINDOW_MS, keys,
+  );
+  const facts = loaded.rows.map(toFact);
+  if (facts.length === 0) return NO_WINDOW;
+  return accepted(assemble(input.caseId, input.windowStart, facts, scopeOf(input.ip), loaded.tallies));
+}

@@ -11,7 +11,7 @@ import { MIN, T0 } from "./helpers/judge.js";
 
 /**
  * S6 候選窗與無案摘要（軟體大總召 2026-12-26 12:35 ask-jntz3a、16:52 ask-mb4vnt）。
- * 實作前以 it.fails 釘住。規則分數只收 [0.30, 成案門檻)；摘要不含 IP／SNI／指紋。
+ * 實作後 it.fails 已改回 it()。規則分數只收 [0.30, 成案門檻)；摘要不含 IP／SNI／指紋。
  */
 
 const SENSOR = "s-1";
@@ -64,7 +64,7 @@ async function listed(now = T0): Promise<Cand[]> {
 }
 
 describe("S6 候選帶與無案摘要", () => {
-  it.fails("每輪上限 20，且只收 [0.30, 0.50) 的規則分數", async () => {
+  it("每輪上限 20，且只收 [0.30, 0.50) 的規則分數", async () => {
     const scan = await loadScan();
     expect(scan.MODEL_PENDING_PER_TICK).toBe(20);
     expect(judgeFlows(bandFlows(ipOf(1), 20, 20))[0]?.confidence).toBe(0.383333333);
@@ -79,7 +79,7 @@ describe("S6 候選帶與無案摘要", () => {
     expect(rows[0]?.windowStart).toBe(T0);
   });
 
-  it.fails("只掃近 30 分鐘收到的流，分數高的排前面，超過 20 筆截斷", async () => {
+  it("只掃近 30 分鐘收到的流，分數高的排前面，超過 20 筆截斷", async () => {
     await put(ipOf(1), 20, 20, T0 - LOOKBACK - 1);
     await put(ipOf(2), 25, 25, T0);
     await put(ipOf(3), 20, 20, T0);
@@ -90,7 +90,7 @@ describe("S6 候選帶與無案摘要", () => {
     expect(await listed()).toHaveLength(20);
   });
 
-  it.fails("白名單、生效黑名單、已開案與已評估窗都不進候選", async () => {
+  it("白名單、生效黑名單、已開案與已評估窗都不進候選", async () => {
     await put(ipOf(10), 20, 20, T0);
     await put(ipOf(11), 20, 20, T0);
     await put(ipOf(12), 20, 20, T0);
@@ -116,7 +116,7 @@ describe("S6 候選帶與無案摘要", () => {
     await app.db.exec("DELETE FROM allowlist_entries WHERE cidr = '64.0.113.10/32'");
   });
 
-  it.fails("無案件列也能組出通過契約的摘要，且既有案件摘要仍可用", async () => {
+  it("無案件列也能組出通過契約的摘要，且既有案件摘要仍可用", async () => {
     await put(ipOf(20), 20, 20, T0);
     const built = await (await loadSummary()).buildMonitorWindowSummary(app.db, {
       caseId: "pending-window-1", ip: ipOf(20), windowStart: T0, sensorId: SENSOR, appId: APP_ID,
