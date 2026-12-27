@@ -8,6 +8,11 @@ export type Role = "operator" | "app_owner" | "platform_admin";
 export type SessionUser = { id: number; username: string; role: Role };
 export type Clock = () => number;
 
+/** 值勤作業：值班與平台管理員。應用負責人維持不可用。 */
+export const DUTY_ROLES: Role[] = ["operator", "platform_admin"];
+/** 應用頁：應用負責人與平台管理員。平台管理員可讀任一已存在應用。 */
+export const OWNER_OR_ADMIN_ROLES: Role[] = ["app_owner", "platform_admin"];
+
 export const COOKIE = "sd_session";
 export const LOGIN_ERROR = "帳號或密碼錯誤";
 

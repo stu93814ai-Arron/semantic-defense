@@ -48,12 +48,11 @@ describe("GET /api/blacklist/pending", () => {
     });
   });
 
-  it("platform_admin、app_owner 403；匿名 401", async () => {
+  it("app_owner 403；匿名 401；platform_admin 可讀", async () => {
     await boot();
     await seedCase();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await get(await as(u, p))).statusCode, u).toBe(403);
-    }
+    expect((await get(await as("owner1", "pass-owner-1"))).statusCode).toBe(403);
     expect((await get()).statusCode).toBe(401);
+    expect((await get(await as("admin1", "pass-admin-1"))).statusCode).toBe(200);
   });
 });

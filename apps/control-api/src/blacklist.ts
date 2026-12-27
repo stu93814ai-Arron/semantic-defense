@@ -2,17 +2,17 @@ import type { FastifyInstance } from "fastify";
 import { ADMIN_API_PATHS, type BlocklistEntry } from "@semantic-defense/contracts";
 import type { Db } from "./db.js";
 import { writeAudit } from "./audit.js";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 
 /**
- * ③b 已上榜黑名單：讀取與撤回（MONITOR §7a：僅 operator）。
+ * ③b 已上榜黑名單：讀取與撤回（值班與平台管理員）。
  * - 時間以 epoch ms 存；回應轉 RFC3339，形狀＝contracts 黑名單項目。
  * - 撤回：revoked_at IS NULL 才更新（條件式 UPDATE 序列化並行；兩人同時只一個成功），與 blacklist.revoke 稽核同一 Db.tx。
  *   已撤回 → 409、不存在 → 404，皆不寫稽核。撤回同時設 ended_at（已 sweep 者保留原值），之後同 IP 可再上榜。
  * - 時鐘（資安殘留 5）：撤回時間取 buildApp 注入的 now()，與 auto 寫入同一個 clock（auto 由呼叫端傳入 app 的 now()）。
  *   撤回時間早於 created_at → 409 {error:"clock_skew"}，不寫稽核、不改列（否則會撞 revoked_at／ended_at 的 CHECK 變 500）。
  */
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const BLOCKLIST_COLS =
   "entry_id, ip, source, confidence, case_id, created_at, expires_at, approved_by, approved_at, revoked_at";

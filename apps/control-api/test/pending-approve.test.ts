@@ -64,16 +64,21 @@ describe("POST /api/blacklist/pending/:caseId/approve（正向與權限）", () 
     expect(JSON.stringify(logs)).not.toMatch(PENDING_IP_RE);
   });
 
-  it("platform_admin、app_owner 403；匿名 401；案件不變、不寫稽核", async () => {
+  it("app_owner 403；匿名 401；案件不變、不寫稽核", async () => {
     app = await bootPending({}, logs);
     const id = await seedCase();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await approve(await as(u, p), id)).statusCode, u).toBe(403);
-    }
+    expect((await approve(await as("owner1", "pass-owner-1"), id)).statusCode).toBe(403);
     expect((await approve(undefined, id)).statusCode).toBe(401);
     expect(await caseRow(id)).toMatchObject({ state: "open", resolved_at: null });
     expect(await audits()).toEqual([]);
     expect(JSON.stringify(Object.values(cookieHeader("x")))).not.toMatch(PENDING_IP_RE);
     expect(logs.join("\n")).not.toMatch(PENDING_IP_RE);
+  });
+
+  it("platform_admin 可核准待審", async () => {
+    app = await bootPending({}, logs);
+    const id = await seedCase();
+    expect((await approve(await as("admin1", "pass-admin-1"), id)).statusCode).toBe(200);
+    expect(await caseRow(id)).toMatchObject({ state: "approved" });
   });
 });

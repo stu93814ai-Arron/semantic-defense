@@ -89,16 +89,15 @@ describe("黑名單讀取／撤回（operator）", () => {
     expect(await audits()).toEqual([]);
   });
 
-  it("platform_admin、app_owner 讀與撤回皆 403；匿名 401；項目不變", async () => {
+  it("app_owner 讀與撤回皆 403；匿名 401；platform_admin 可讀；項目不變", async () => {
     await boot();
     const id = await seedEntry();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      const c = await as(u, p);
-      expect((await get(c)).statusCode, u).toBe(403);
-      expect((await revoke(c, id)).statusCode, u).toBe(403);
-    }
+    const owner = await as("owner1", "pass-owner-1");
+    expect((await get(owner)).statusCode).toBe(403);
+    expect((await revoke(owner, id)).statusCode).toBe(403);
     expect((await get()).statusCode).toBe(401);
     expect((await revoke(undefined, id)).statusCode).toBe(401);
+    expect((await get(await as("admin1", "pass-admin-1"))).statusCode).toBe(200);
     const row = (await app.db.query<{ revoked_at: string | null }>("SELECT revoked_at FROM blocklist_entries WHERE entry_id = $1", [id])).rows[0]!;
     expect(row.revoked_at).toBeNull();
     expect(await audits()).toEqual([]);

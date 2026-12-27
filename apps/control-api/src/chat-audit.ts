@@ -2,7 +2,7 @@ import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from
 import { ADMIN_API_PATHS, ChatAuditRequestSchema, type ChatAuditRequest } from "@semantic-defense/contracts";
 import type { Db, Queryable } from "./db.js";
 import { writeAudit } from "./audit.js";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import { sameOriginRequest } from "./same-origin.js";
 
 /**
@@ -11,7 +11,7 @@ import { sameOriginRequest } from "./same-origin.js";
  * 速率：每 actor 每分鐘 60、每對話每小時 600。每個時間窗只有第一筆 429 寫稽核（總召 12/2 14:02）。
  * 狀態從既有稽核推導。同一交易先鎖 actor、再鎖 conversation，然後才檢查與 INSERT。
  */
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const MISMATCH = { error: "重複的請求內容不一致" };
 const CONFLICT = { error: "對話狀態不允許此動作" };
 const RATE = { error: "請求過於頻繁，請稍後再試" };

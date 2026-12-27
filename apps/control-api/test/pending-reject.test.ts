@@ -48,16 +48,21 @@ describe("POST /api/blacklist/pending/:caseId/reject（正向與權限）", () =
     await expectNoIp();
   });
 
-  it("platform_admin、app_owner 403；匿名 401；案件不變", async () => {
+  it("app_owner 403；匿名 401；案件不變", async () => {
     app = await bootPending({}, logs);
     const id = await seedCase();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await reject(await as(u, p), id)).statusCode, u).toBe(403);
-    }
+    expect((await reject(await as("owner1", "pass-owner-1"), id)).statusCode).toBe(403);
     expect((await reject(undefined, id)).statusCode).toBe(401);
     expect(await caseRow(id)).toMatchObject({ state: "open", resolved_at: null });
     expect(await audits()).toEqual([]);
     await expectNoIp();
+  });
+
+  it("platform_admin 可退回待審", async () => {
+    app = await bootPending({}, logs);
+    const id = await seedCase();
+    expect((await reject(await as("admin1", "pass-admin-1"), id)).statusCode).toBe(204);
+    expect(await caseRow(id)).toMatchObject({ state: "rejected" });
   });
 });
 

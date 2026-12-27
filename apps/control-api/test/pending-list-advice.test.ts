@@ -192,17 +192,16 @@ describe("待審列表省略無效建議與權限", () => {
     expectNoSecrets(r.body);
   });
 
-  it("非 operator 讀待審列表：platform_admin／app_owner 403，匿名 401，且不回建議文字", async () => {
+  it("app_owner 讀待審列表 403，匿名 401，且不回建議文字；platform_admin 可讀", async () => {
     await boot();
     const id = await ops.seedCase({ ip: "64.0.113.30/32" });
     await putAdvice(id, { explanation: [LINE] });
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      const denied = await get(await ops.as(u, p));
-      expect(denied.statusCode, u).toBe(403);
-      expect(denied.body).not.toContain(LINE);
-    }
+    const denied = await get(await ops.as("owner1", "pass-owner-1"));
+    expect(denied.statusCode).toBe(403);
+    expect(denied.body).not.toContain(LINE);
     const anon = await get();
     expect(anon.statusCode).toBe(401);
     expect(anon.body).not.toContain(LINE);
+    expect((await get(await ops.as("admin1", "pass-admin-1"))).statusCode).toBe(200);
   });
 });

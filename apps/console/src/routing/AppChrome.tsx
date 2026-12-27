@@ -14,6 +14,7 @@ import {
 } from "./nav";
 
 function HeaderBar({ user }: { user: SessionUser | null }) {
+  const { logout } = useAuth();
   return (
     <header className="app-header">
       <div className="app-brand">應用語意防禦</div>
@@ -22,7 +23,19 @@ function HeaderBar({ user }: { user: SessionUser | null }) {
         <div data-testid="theme-slot-topbar">
           <ThemeSwitch />
         </div>
-        {user ? <span>{user.username}</span> : null}
+        {user ? <span data-testid="header-username">{user.username}</span> : null}
+        {user ? (
+          <button
+            type="button"
+            className="btn app-header__logout"
+            data-testid="logout"
+            onClick={() => {
+              void logout();
+            }}
+          >
+            登出
+          </button>
+        ) : null}
       </div>
     </header>
   );

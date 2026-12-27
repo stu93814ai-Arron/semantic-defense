@@ -207,7 +207,7 @@ describe("聊天稽核：寫入內容", () => {
 });
 
 describe("聊天稽核：角色、來源、格式、案件", () => {
-  it("匿名 401、其餘角色 403；來源不符先於格式；格式先於查無案件；都不寫稽核", async () => {
+  it("匿名 401、app_owner 403；platform_admin 通過角色檢查；來源不符先於格式；格式先於查無案件；都不寫稽核", async () => {
     app = await boot();
     const anon = await send(undefined, body(uid(), "chat.opened", uid()));
     expect([anon.statusCode, anon.json()]).toEqual([401, { error: "未登入" }]);
@@ -215,9 +215,9 @@ describe("聊天稽核：角色、來源、格式、案件", () => {
     const admin = await requireLoginCookie(app, "admin1", "pass-admin-1");
     const op = await requireLoginCookie(app, "operator1", "pass-operator-1");
     const ownerRes = await send(owner, { nope: 1 }, { host: HOST, origin: "https://evil.example" });
-    const adminRes = await send(admin, body(uid(), "chat.opened", uid()));
+    const adminRes = await send(admin, body(uid(), "chat.opened", uid(), uid()));
     expect([ownerRes.statusCode, ownerRes.json()]).toEqual([403, { error: "權限不足" }]);
-    expect([adminRes.statusCode, adminRes.json()]).toEqual([403, { error: "權限不足" }]);
+    expect([adminRes.statusCode, adminRes.json()]).toEqual([404, MISSING]);
     const extras: Array<Record<string, string>> = [
       { origin: "https://evil.example", host: HOST },
       { "sec-fetch-site": "cross-site", host: HOST },

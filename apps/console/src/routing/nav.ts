@@ -1,6 +1,6 @@
 import { accessFor, titleFor, type SessionUser } from "../roles";
 
-/** 頂部頁籤。項目來自既有靜態路由；儀表板僅值班可見。 */
+/** 頂部頁籤。項目來自既有靜態路由；可見項目依角色過濾。 */
 export type NavTab = {
   id: string;
   label: string;

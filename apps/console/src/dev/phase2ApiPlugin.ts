@@ -263,12 +263,20 @@ function requireRole(session: Session, role: Role, res: ServerResponse): boolean
   return false;
 }
 
+function requireAnyRole(session: Session, roles: readonly Role[], res: ServerResponse): boolean {
+  if (roles.includes(session.role)) return true;
+  deny403(res);
+  return false;
+}
+
 function handleOperatorGet(url: string, session: Session, res: ServerResponse): boolean {
   const lists = url === "/api/judgments" || url === "/api/judgments/history" || url === "/api/constraints";
   const caseGet = /^\/api\/cases\/[^/]+\/advice$/.test(url);
-  if (!lists && !caseGet) return false;
-  if (!requireRole(session, "operator", res)) return true;
+  const flowSummary = url === "/api/flows/summary";
+  if (!lists && !caseGet && !flowSummary) return false;
+  if (!requireAnyRole(session, ["operator", "platform_admin"], res)) return true;
   if (lists) emptyItems(res);
+  else if (flowSummary) json(res, 200, { received: 0, last_received_at: null });
   else json(res, 404, { error: "case_not_found" });
   return true;
 }
@@ -289,9 +297,9 @@ function handleAdminGet(url: string, session: Session, res: ServerResponse): boo
 function handleOwnerGet(url: string, session: Session, res: ServerResponse): boolean {
   const appMatch = /^\/api\/apps\/([^/]+)(\/map)?$/.exec(url);
   if (!appMatch) return false;
-  if (!requireRole(session, "app_owner", res)) return true;
+  if (!requireAnyRole(session, ["app_owner", "platform_admin"], res)) return true;
   const appId = appMatch[1]!;
-  if (!session.appIds.includes(appId)) {
+  if (session.role !== "platform_admin" && !session.appIds.includes(appId)) {
     json(res, 404, { error: "查無應用" });
     return true;
   }

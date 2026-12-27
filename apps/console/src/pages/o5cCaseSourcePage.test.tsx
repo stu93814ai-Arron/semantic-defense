@@ -54,7 +54,14 @@ describe("JudgmentDetailPage O5c 來源資訊掛載與權限", () => {
     expect(screen.getByTestId("case-facts").compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it.each(["app_owner", "platform_admin", null] as const)("%s：不掛載卡片、不發任何 /source 請求", async (role) => {
+  it("platform_admin：掛載「來源資訊」卡片並請求 /source", async () => {
+    setup("platform_admin");
+    const card = await screen.findByTestId("case-source");
+    await waitFor(() => expect(card.textContent).toContain("a.example.com"));
+    expect(sourceCalls().map(([u]) => u)).toEqual([SRC]);
+  });
+
+  it.each(["app_owner", null] as const)("%s：不掛載卡片、不發任何 /source 請求", async (role) => {
     setup(role);
     await waitFor(() => expect(mockedGet).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));

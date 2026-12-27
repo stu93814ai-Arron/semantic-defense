@@ -276,7 +276,7 @@ describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
     expect(res.json()).toEqual({ error: "advice_not_ready" });
   });
 
-  it("未登入 401；app_owner 與 platform_admin 403", async () => {
+  it("未登入 401；app_owner 403；platform_admin 可讀", async () => {
     await boot();
     const id = await openBare(app, adviceIp(7));
     await insertAdvice(id, { windowStart: 1, createdAt: T0, status: "ok" });
@@ -285,7 +285,7 @@ describe("GET /api/cases/:caseId/advice 找不到與權限", () => {
     const owner = await get(id, await as("owner1", "pass-owner-1"));
     expect(owner.statusCode, owner.body).toBe(403);
     const admin = await get(id, await as("admin1", "pass-admin-1"));
-    expect(admin.statusCode, admin.body).toBe(403);
+    expect(admin.statusCode, admin.body).toBe(200);
   });
 
   it("契約驗不過回固定 500，回應與 log 不含列內容", async () => {

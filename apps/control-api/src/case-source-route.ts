@@ -1,16 +1,16 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { CASE_SOURCE_PATH, CaseSourceResponseSchema } from "@semantic-defense/contracts";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import { readCaseSource } from "./case-source.js";
 import type { Db } from "./db.js";
 import { pathOnly, SERVER_ERROR_BODY } from "./errors.js";
 
 /**
- * GET /api/cases/:caseId/source（operator，只讀，不寫稽核）。
+ * GET /api/cases/:caseId/source（值班與平台管理員，只讀，不寫稽核）。
  * 非小寫 UUID：400 請求格式錯誤，不查庫、不回顯。查無案件：404 case_not_found。
  * 已結案仍可查。送出前驗證契約，不過就固定 500。log 只記 method 與 path。
  */
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CASE_NOT_FOUND = Object.freeze({ error: "case_not_found" });
 const BAD_REQUEST = Object.freeze({ error: "請求格式錯誤" });

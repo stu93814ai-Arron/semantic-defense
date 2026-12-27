@@ -39,23 +39,21 @@ test.describe("準則1／5：角色頁面隔離與無權限", () => {
       await page.goto(path);
       await expect(page.getByTestId("no-permission")).toBeVisible();
     }
-    // console v2 roles.ts @7d0739a：非 operator 直接進入 /dashboard 為無權限
+    // 應用負責人仍不可進入儀表板
     await page.goto(DASHBOARD_ROUTE);
     await expect(page.getByTestId("no-permission")).toBeVisible();
   });
 
-  test("platform_admin 可見管理頁，越權為無權限", async ({ page }) => {
+  test("platform_admin 可見管理頁、值勤頁與應用頁", async ({ page }) => {
     await loginAs(page, "admin1", "pass-admin-1");
-    for (const path of ADMIN_ROUTES) {
+    for (const path of [...ADMIN_ROUTES, ...OPERATOR_ROUTES, ...OWNER_ROUTES]) {
       await page.goto(path);
       await expect(page.getByTestId("no-permission")).toHaveCount(0);
+      await expect(page.locator("body")).not.toBeEmpty();
     }
-    for (const path of [...OPERATOR_ROUTES, ...OWNER_ROUTES]) {
-      await page.goto(path);
-      await expect(page.getByTestId("no-permission")).toBeVisible();
-    }
-    // console v2 roles.ts @7d0739a：非 operator 直接進入 /dashboard 為無權限
     await page.goto(DASHBOARD_ROUTE);
-    await expect(page.getByTestId("no-permission")).toBeVisible();
+    await expect(page.getByTestId("no-permission")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "儀表板" })).toBeVisible();
+    await expect(page.getByTestId("logout")).toBeVisible();
   });
 });

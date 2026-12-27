@@ -73,16 +73,14 @@ describe("準則1：角色 API 隔離", () => {
     }
   });
 
-  it("platform_admin 可讀管理 API，打值勤／應用 API 為 403", async () => {
+  it("platform_admin 可讀管理、值勤與應用 API", async () => {
     await boot();
     const c = await cookieFor("admin1", "pass-admin-1");
-    for (const url of ADMIN_GET) {
+    for (const url of [...ADMIN_GET, ...OPERATOR_GET, ...OWNER_GET, "/api/flows/summary"]) {
       const res = await app.inject({ method: "GET", url, headers: cookieHeader(c) });
-      expect(res.statusCode).toBe(200);
-    }
-    for (const url of [...OPERATOR_GET, ...OWNER_GET]) {
-      const res = await app.inject({ method: "GET", url, headers: cookieHeader(c) });
-      expect(res.statusCode).toBe(403);
+      expect([200, 404].includes(res.statusCode), url).toBe(true);
+      expect(res.statusCode).not.toBe(401);
+      expect(res.statusCode).not.toBe(403);
     }
   });
 });
