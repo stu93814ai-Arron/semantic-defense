@@ -14,7 +14,7 @@ import { cookieHeader, login } from "./helpers/session.js";
 /**
  * GET /api/cases/:caseId/facts（軟體大總召 2026-12-26 12:35，ask-jntz3a）。
  * 實作後 it.fails 已改回 it()。不使用 TEST_ONLY_RED_OK。
- * operator 200；app_owner／platform_admin 403；未登入 401；
+ * operator／platform_admin 200；app_owner 403；未登入 401；
  * 查無案件 404；非小寫 UUID 400。沒有窗或流時只回 case_id 與 src_ip。不外洩 TLS 欄。
  */
 
@@ -168,7 +168,7 @@ describe("GET /api/cases/:caseId/facts 成功與省略鍵", () => {
 });
 
 describe("GET /api/cases/:caseId/facts 權限與不外洩", () => {
-  it("未登入 401；app_owner 與 platform_admin 403；本文不含 TLS 或 resolved_by", async () => {
+  it("未登入 401；app_owner 403；platform_admin 200；拒絕本文不含 TLS 或 resolved_by", async () => {
     await boot();
     const ip = "64.0.113.34";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
@@ -179,7 +179,7 @@ describe("GET /api/cases/:caseId/facts 權限與不外洩", () => {
     expect(owner.statusCode, owner.body).toBe(403);
     leak(owner.body);
     const admin = await get(id, await as("admin1", "pass-admin-1"));
-    expect(admin.statusCode, admin.body).toBe(403);
+    expect(admin.statusCode, admin.body).toBe(200);
     leak(admin.body);
   });
 

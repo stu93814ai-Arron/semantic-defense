@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   IntentStatusSchema, JUDGMENTS_PATHS, JudgmentHistoryListSchema, JudgmentListSchema,
 } from "@semantic-defense/contracts";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import type { Db } from "./db.js";
 import { pathOnly, SERVER_ERROR_BODY } from "./errors.js";
 import type { IntentModel } from "./intent/model.js";
@@ -15,7 +15,7 @@ import {
   iso, pendingAdviceFields, pendingItem, PENDING_LIST_SQL, type PendingRow,
 } from "./pending-list.js";
 
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 1000;
 const FAKE_IDENTITY = { id: "fake-intent", version: "1", kind: "fake" as const };

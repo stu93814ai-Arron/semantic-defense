@@ -13,7 +13,7 @@ import { cookieHeader, login } from "./helpers/session.js";
 
 /**
  * GET /api/cases/:caseId/source（總召 2026-12-25 15:15／15:16 裁示）。
- * 實作後 it.fails 已改回 it()。operator 200；app_owner／platform_admin 403；未登入 401；
+ * 實作後 it.fails 已改回 it()。operator／platform_admin 200；app_owner 403；未登入 401；
  * 查無案件 404；非小寫 UUID 400。沒有資料時鍵省略。不外洩 tls_sni／tls_server_cert_sha256。
  */
 
@@ -180,7 +180,7 @@ describe("GET /api/cases/:caseId/source 成功與省略鍵", () => {
 });
 
 describe("GET /api/cases/:caseId/source 權限與不外洩", () => {
-  it("未登入 401；app_owner 與 platform_admin 403；本文不含原文、指紋或欄名", async () => {
+  it("未登入 401；app_owner 403 且本文不含原文；platform_admin 可讀來源資訊", async () => {
     await boot();
     const ip = "64.0.113.16";
     const id = await seed(ip, [{ ip, at: T0, sni: SNI, cert: FP }]);
@@ -191,8 +191,8 @@ describe("GET /api/cases/:caseId/source 權限與不外洩", () => {
     expect(owner.statusCode, owner.body).toBe(403);
     leak(owner.body);
     const admin = await get(id, await as("admin1", "pass-admin-1"));
-    expect(admin.statusCode, admin.body).toBe(403);
-    leak(admin.body);
+    expect(admin.statusCode, admin.body).toBe(200);
+    expect(admin.body).toContain(SNI);
   });
 
   it("查無案件 404；大寫 UUID 與非 UUID 400；本文不含 TLS 值", async () => {

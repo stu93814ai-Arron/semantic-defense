@@ -12,9 +12,9 @@ import {
   type JudgmentHistoryView,
 } from "../judgments/historyApi";
 import { AiReasonCell, ConfidenceCell, TaipeiTime } from "../review/judgmentCells";
-import { titleFor } from "../roles";
+import { canUseDutyPages, titleFor } from "../roles";
 
-function useOptionalRole(): string | null {
+function useOptionalRole(): "operator" | "app_owner" | "platform_admin" | null {
   try {
     return useOptionalAuthUser()?.role ?? null;
   } catch {
@@ -171,12 +171,12 @@ function HistoryBody({
 
 export function JudgmentHistoryPage() {
   const role = useOptionalRole();
-  const isOperator = role === "operator";
+  const isDuty = canUseDutyPages(role);
   const [tick, setTick] = useState(0);
   const [view, setView] = useState<JudgmentHistoryView>({ kind: "loading" });
 
   useEffect(() => {
-    if (!isOperator) return;
+    if (!isDuty) return;
     let cancelled = false;
     setView({ kind: "loading" });
     void fetchJudgmentHistory()
@@ -189,9 +189,9 @@ export function JudgmentHistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [isOperator, tick]);
+  }, [isDuty, tick]);
 
-  const effectiveView: JudgmentHistoryView = isOperator
+  const effectiveView: JudgmentHistoryView = isDuty
     ? view
     : { kind: "auth", text: role === null ? "未登入" : "權限不足" };
 

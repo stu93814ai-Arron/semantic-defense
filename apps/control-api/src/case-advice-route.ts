@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ADMIN_API_PATHS, CaseAdviceResponseSchema, type Thresholds } from "@semantic-defense/contracts";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import type { Db } from "./db.js";
 import { pathOnly, SERVER_ERROR_BODY } from "./errors.js";
 import { loadThresholds } from "./thresholds.js";
@@ -10,7 +10,7 @@ import { loadThresholds } from "./thresholds.js";
  * 沒有這個案件：case_not_found。案件在但還沒有建議：advice_not_ready。
  * 多個窗取 created_at 最新，相同則 window_start 較大。送出前驗證契約，不過就固定 500，不回列內容。
  */
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CASE_NOT_FOUND = Object.freeze({ error: "case_not_found" });
 const ADVICE_NOT_READY = Object.freeze({ error: "advice_not_ready" });

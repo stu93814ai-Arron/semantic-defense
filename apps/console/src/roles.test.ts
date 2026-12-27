@@ -45,16 +45,20 @@ describe("accessFor", () => {
     expect(accessFor("/admin/users", owner)).toBe("deny");
   });
 
-  it("platform_admin 僅管理頁", () => {
+  it("platform_admin 可進管理頁、值勤頁與應用頁", () => {
     expect(accessFor("/admin/users", admin)).toBe("ok");
     expect(accessFor("/audit", admin)).toBe("ok");
     expect(accessFor("/versions", admin)).toBe("ok");
     expect(accessFor("/health", admin)).toBe("ok");
     expect(accessFor("/whitelist", admin)).toBe("ok");
-    expect(accessFor("/blacklist", admin)).toBe("deny");
-    expect(accessFor("/dashboard", admin)).toBe("deny");
-    expect(accessFor("/judgments", admin)).toBe("deny");
-    expect(accessFor("/apps/new", admin)).toBe("deny");
+    expect(accessFor("/blacklist", admin)).toBe("ok");
+    expect(accessFor("/blacklist/review", admin)).toBe("ok");
+    expect(accessFor("/dashboard", admin)).toBe("ok");
+    expect(accessFor("/judgments", admin)).toBe("ok");
+    expect(accessFor("/judgments/history", admin)).toBe("ok");
+    expect(accessFor("/constraints", admin)).toBe("ok");
+    expect(accessFor("/apps/new", admin)).toBe("ok");
+    expect(accessFor("/apps/app-alpha/map", admin)).toBe("ok");
   });
 
   it("未知路徑 deny", () => {
@@ -63,10 +67,10 @@ describe("accessFor", () => {
   });
 });
 
-describe("儀表板僅值班可見", () => {
-  it("operator 可進；platform_admin 與 app_owner 為 deny", () => {
+describe("儀表板可見性", () => {
+  it("operator 與 platform_admin 可進；app_owner 為 deny", () => {
     expect(accessFor("/dashboard", op)).toBe("ok");
-    expect(accessFor("/dashboard", admin)).toBe("deny");
+    expect(accessFor("/dashboard", admin)).toBe("ok");
     expect(accessFor("/dashboard", owner)).toBe("deny");
     expect(titleFor("/dashboard")).toBe("儀表板");
   });

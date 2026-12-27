@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiGet } from "../api";
-import { titleFor } from "../roles";
+import { canUseDutyPages, titleFor, type Role } from "../roles";
 import { AiCaseChat } from "../judgments/AiCaseChat";
 import { CaseDecision } from "../judgments/CaseDecision";
 import { FakeModelBadge, FakeModelBanner } from "../judgments/FakeModelMark";
@@ -74,8 +74,8 @@ function StatusBanner({ view, onRetry }: { view: View; onRetry: () => void }) {
 }
 
 function FactsCard({ caseId }: { caseId: string | undefined }) {
-  const isOperator = useOptionalRole() === "operator";
-  if (isOperator && caseId && isJudgmentCaseId(caseId)) {
+  const canDuty = canUseDutyPages(useOptionalRole());
+  if (canDuty && caseId && isJudgmentCaseId(caseId)) {
     return <CaseFactsCard caseId={caseId} />;
   }
   return (
@@ -184,8 +184,8 @@ function Eyebrow({ caseId, advice }: { caseId: string | undefined; advice: CaseA
   );
 }
 
-/** 讀取登入角色；既有測試若以不完整的 auth mock 取代模組，視為非 operator（不掛載來源資訊）。 */
-function useOptionalRole(): string | null {
+/** 讀取登入角色；既有測試若以不完整的 auth mock 取代模組，視為未登入（不掛載來源資訊）。 */
+function useOptionalRole(): Role | null {
   try {
     return useOptionalAuthUser()?.role ?? null;
   } catch {
@@ -193,9 +193,9 @@ function useOptionalRole(): string | null {
   }
 }
 
-function OperatorCaseSource({ caseId }: { caseId: string | undefined }) {
-  const isOperator = useOptionalRole() === "operator";
-  if (!isOperator || !caseId || !isJudgmentCaseId(caseId)) return null;
+function DutyCaseSource({ caseId }: { caseId: string | undefined }) {
+  const canDuty = canUseDutyPages(useOptionalRole());
+  if (!canDuty || !caseId || !isJudgmentCaseId(caseId)) return null;
   return <CaseSourceCard caseId={caseId} />;
 }
 
@@ -233,8 +233,8 @@ export function JudgmentDetailPage() {
       <div className="case-detail__row">
         <FactsCard caseId={caseId} />
         <AiPanel advice={advice} caseId={caseId ?? ""} notReady={view.kind === "not_ready"} />
-        {/* O5c：來源資訊僅 operator 可見；非 operator 不掛載、不發 /source 請求。 */}
-        <OperatorCaseSource caseId={caseId} />
+        {/* 來源資訊給值班與平台管理員；應用負責人與未登入不掛載、不發 /source 請求。 */}
+        <DutyCaseSource caseId={caseId} />
         {advice ? <AiCaseChat caseId={caseId ?? null} advice={advice} /> : null}
       </div>
     </main>

@@ -75,10 +75,12 @@ describe("AppChrome 儀表板可見性", () => {
     expect(within(tree()).queryByRole("link", { name: "威脅紀錄" })).toBeNull();
   });
 
-  it("platform_admin 與 app_owner 看不見儀表板頁籤，直接進入為無權限", async () => {
+  it("platform_admin 可見儀表板；app_owner 看不見且直接進入為無權限", async () => {
     await renderApp("/dashboard", admin);
-    expect(within(tabs()).queryByRole("link", { name: "儀表板" })).toBeNull();
-    expect(await screen.findByTestId("no-permission")).toBeTruthy();
+    expect(within(tabs()).getByRole("link", { name: "儀表板" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.queryByTestId("no-permission")).toBeNull();
     cleanup();
     await renderApp("/dashboard", owner);
     expect(within(tabs()).queryByRole("link", { name: "儀表板" })).toBeNull();
@@ -105,18 +107,18 @@ describe("AppChrome 頁籤與側欄來自路由", () => {
   });
 
 
-  it("platform_admin 在健康頁只見管理面；app_owner 只見應用", async () => {
+  it("platform_admin 在健康頁可見全部頁籤；app_owner 只見應用", async () => {
     await renderApp("/health", admin);
     expect(within(tabs()).getByRole("link", { name: "告警與健康" }).getAttribute("aria-current")).toBe(
       "page",
     );
     expect(within(tabs()).getByRole("link", { name: "封鎖與審核" })).toBeTruthy();
-    expect(within(tabs()).queryByRole("link", { name: "判斷紀錄" })).toBeNull();
-    expect(within(tabs()).queryByRole("link", { name: "儀表板" })).toBeNull();
+    expect(within(tabs()).getByRole("link", { name: "判斷紀錄" })).toBeTruthy();
+    expect(within(tabs()).getByRole("link", { name: "儀表板" })).toBeTruthy();
+    expect(within(tabs()).getByRole("link", { name: "應用" })).toBeTruthy();
     expect(
       within(tree()).getByRole("link", { name: titleFor("/health") }).getAttribute("aria-current"),
     ).toBe("page");
-    expect(within(tree()).queryByRole("link", { name: titleFor("/judgments") })).toBeNull();
     cleanup();
     await renderApp("/apps/new", owner);
     expect(within(tabs()).getByRole("link", { name: "應用" }).getAttribute("aria-current")).toBe(
@@ -139,13 +141,22 @@ describe("AppChrome 頁籤與側欄來自路由", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("頂欄模式為尚未接線占位，只顯示使用者名稱", async () => {
+  it("頂欄模式為尚未接線占位，顯示使用者名稱與登出", async () => {
     await renderApp("/judgments", op);
     expect(screen.getByText("模式：尚未接線")).toBeTruthy();
     expect(screen.queryByText("只接收鏡像流量")).toBeNull();
     expect(screen.queryByRole("button", { name: "模式：尚未接線" })).toBeNull();
     expect(screen.queryByRole("link", { name: "模式：尚未接線" })).toBeNull();
     expect(screen.getByText("operator1")).toBeTruthy();
+    expect(screen.getByTestId("logout").textContent).toBe("登出");
     expect(screen.queryByText(/值勤中/)).toBeNull();
+  });
+
+  it("按登出後回到登入頁", async () => {
+    vi.spyOn(api, "logoutRequest").mockResolvedValue();
+    await renderApp("/judgments", op);
+    await userEvent.click(screen.getByTestId("logout"));
+    expect(await screen.findByRole("heading", { name: "值勤登入" })).toBeTruthy();
+    expect(api.logoutRequest).toHaveBeenCalled();
   });
 });

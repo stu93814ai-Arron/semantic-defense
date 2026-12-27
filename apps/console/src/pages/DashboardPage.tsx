@@ -6,10 +6,15 @@ import { fetchIntentStatus, INTENT_STATUS_ERROR } from "../judgments/intentStatu
 import type { AdminApiResult } from "../review/adminApi";
 import { reviewSource } from "../review/reviewSource";
 import type { ListedEntry, PendingCandidate } from "../review/types";
-import { titleFor } from "../roles";
+import { canUseDutyPages, titleFor, type Role } from "../roles";
 import { summarizeListed } from "./dashboardStats";
 import { DemoDataMarker } from "../review/DemoDataMarker";
 import { UNREACHABLE_MESSAGE } from "../truncateMessage";
+import {
+  FLOW_SUMMARY_ERROR,
+  fetchFlowSummary,
+  type FlowSummary,
+} from "./flowSummaryApi";
 
 type LoadState<T> =
   | { status: "loading" }
@@ -57,7 +62,7 @@ function ListedWidget(props: { state: LoadState<ListedEntry[]>; now: string }) {
   );
 }
 
-function UnwiredWidgets() {
+function UnwiredWidgets({ showMirror }: { showMirror: boolean }) {
   return (
     <section className="card" data-testid="dashboard-unwired">
       <h2>尚未接線</h2>
@@ -65,19 +70,36 @@ function UnwiredWidgets() {
         <li>自動上榜：尚未接線</li>
         <li>未成案：尚未接線</li>
         <li>白名單略過：尚未接線</li>
-        <li>鏡像流量：尚未接線</li>
+        {showMirror ? <li>鏡像流量：尚未接線</li> : null}
         <li>系統健康：尚未接線</li>
       </ul>
     </section>
   );
 }
 
-function useOptionalRole(): string | null {
+function useOptionalRole(): Role | null {
   try {
     return useOptionalAuthUser()?.role ?? null;
   } catch {
     return null;
   }
+}
+
+function flowSummaryText(summary: FlowSummary): string {
+  if (summary.received <= 0) return "尚未收到鏡像流量";
+  const when = summary.last_received_at ? `，最近一筆 ${summary.last_received_at}` : "";
+  return `已收到 ${summary.received} 筆鏡像流量${when}`;
+}
+
+function FlowWidget({ state }: { state: LoadState<FlowSummary> }) {
+  return (
+    <section className="card" data-testid="dashboard-flows">
+      <h2>鏡像流量</h2>
+      {bodyOf(state, (summary) => (
+        <p data-testid="dashboard-flows-text">{flowSummaryText(summary)}</p>
+      ))}
+    </section>
+  );
 }
 
 function IntentStatusBody({ status }: { status: IntentStatus }) {
@@ -123,13 +145,13 @@ function IntentStatusBody({ status }: { status: IntentStatus }) {
 }
 
 function AiEngineWidget({
-  isOperator,
+  canDuty,
   state,
 }: {
-  isOperator: boolean;
+  canDuty: boolean;
   state: LoadState<IntentStatus>;
 }) {
-  if (!isOperator) {
+  if (!canDuty) {
     return (
       <section className="card" data-testid="dashboard-ai">
         <h2>AI 尚未啟用</h2>
@@ -149,9 +171,10 @@ function AiEngineWidget({
 export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
   const now = nowIso ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const [pending, setPending] = useState<LoadState<PendingCandidate[]>>({ status: "loading" });
-  const isOperator = useOptionalRole() === "operator";
+  const canDuty = canUseDutyPages(useOptionalRole());
   const [listed, setListed] = useState<LoadState<ListedEntry[]>>({ status: "loading" });
   const [intentStatus, setIntentStatus] = useState<LoadState<IntentStatus>>({ status: "loading" });
+  const [flows, setFlows] = useState<LoadState<FlowSummary>>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
@@ -173,7 +196,7 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
   }, []);
 
   useEffect(() => {
-    if (!isOperator) return;
+    if (!canDuty) return;
     let cancelled = false;
     setIntentStatus({ status: "loading" });
     void fetchIntentStatus().then(
@@ -184,10 +207,20 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
         if (!cancelled) setIntentStatus({ status: "err", message: INTENT_STATUS_ERROR });
       },
     );
+    setFlows({ status: "loading" });
+    void fetchFlowSummary().then(
+      (res) => {
+        if (cancelled) return;
+        setFlows(res.status === "ok" ? { status: "ok", value: res.value } : { status: "err", message: res.message });
+      },
+      () => {
+        if (!cancelled) setFlows({ status: "err", message: FLOW_SUMMARY_ERROR });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [isOperator]);
+  }, [canDuty]);
 
   return (
     <main data-testid="dashboard">
@@ -201,8 +234,9 @@ export function DashboardPage({ nowIso }: { nowIso?: string } = {}) {
       <div className="dashboard-grid">
         <PendingWidget state={pending} />
         <ListedWidget state={listed} now={now} />
-        <UnwiredWidgets />
-        <AiEngineWidget isOperator={isOperator} state={intentStatus} />
+        {canDuty ? <FlowWidget state={flows} /> : null}
+        <UnwiredWidgets showMirror={!canDuty} />
+        <AiEngineWidget canDuty={canDuty} state={intentStatus} />
       </div>
     </main>
   );

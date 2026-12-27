@@ -102,8 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await logoutRequest();
-    setUser(null);
-  }, []);
+    clearToLogin();
+  }, [clearToLogin]);
 
   const refresh = useCallback(async () => {
     const me = await fetchMe();

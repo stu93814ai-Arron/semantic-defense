@@ -5,6 +5,11 @@ export type SessionUser = {
   role: Role;
 };
 
+/** 值勤畫面：值班與平台管理員。 */
+export function canUseDutyPages(role: Role | null | undefined): boolean {
+  return role === "operator" || role === "platform_admin";
+}
+
 function isOperatorPath(path: string): boolean {
   return (
     path.startsWith("/judgments") ||
@@ -30,16 +35,20 @@ function isOwnerPath(path: string): boolean {
   return path === "/apps/new" || /^\/apps\/[^/]+\/map$/.test(path);
 }
 
+function roleAllows(path: string, role: Role): boolean {
+  if (role === "platform_admin") return isOperatorPath(path) || isOwnerPath(path) || isAdminPath(path);
+  if (isOperatorPath(path)) return role === "operator";
+  if (isOwnerPath(path)) return role === "app_owner";
+  return false;
+}
+
 /**
  * 角色層閘門。應用地圖的「是否己應用」改由 API 404/403 決定，不在此用 appIds。
  */
 export function accessFor(path: string, user: SessionUser | null): "ok" | "login" | "deny" {
   if (path === "/login" || path.startsWith("/login?")) return "ok";
   if (!user) return "login";
-  if (isOperatorPath(path)) return user.role === "operator" ? "ok" : "deny";
-  if (isOwnerPath(path)) return user.role === "app_owner" ? "ok" : "deny";
-  if (isAdminPath(path)) return user.role === "platform_admin" ? "ok" : "deny";
-  return "deny";
+  return roleAllows(path, user.role) ? "ok" : "deny";
 }
 
 const TITLES: Record<string, string> = {

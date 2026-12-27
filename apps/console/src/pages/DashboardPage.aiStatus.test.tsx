@@ -15,6 +15,10 @@ vi.mock("../auth", () => ({
   useOptionalAuthUser: vi.fn(),
 }));
 
+vi.mock("../api", () => ({
+  apiGet: vi.fn(async () => ({ status: 200, data: { received: 0, last_received_at: null } })),
+}));
+
 vi.mock("../review/reviewSource", () => ({
   reviewSource: {
     isDemo: () => false,
@@ -51,13 +55,22 @@ afterEach(() => {
 describe("DashboardPage dashboard-ai 角色守門", () => {
   it.each([
     ["未登入", null],
-    ["platform_admin", ADMIN],
     ["app_owner", OWNER],
-  ])("非 operator（%s）不呼叫 fetchIntentStatus，維持原「AI 尚未啟用」標題", async (_label, user) => {
+  ])("非值勤角色（%s）不呼叫 fetchIntentStatus，維持原「AI 尚未啟用」標題", async (_label, user) => {
     renderDashAs(user);
     await waitFor(() => expect(screen.getByTestId("dashboard-pending").textContent).toMatch(/\b0\b/));
     expect(fetchIntentStatus).not.toHaveBeenCalled();
     expect(screen.getByTestId("dashboard-ai").textContent).toBe("AI 尚未啟用");
+  });
+
+  it("platform_admin 會讀取 AI 引擎狀態", async () => {
+    vi.mocked(fetchIntentStatus).mockResolvedValue({
+      status: "ok",
+      value: makeDisabledIntentStatus(),
+    });
+    renderDashAs(ADMIN);
+    await screen.findByTestId("dashboard-ai-tag");
+    expect(fetchIntentStatus).toHaveBeenCalledTimes(1);
   });
 });
 

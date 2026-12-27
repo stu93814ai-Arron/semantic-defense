@@ -5,7 +5,7 @@ import argon2 from "argon2";
 import { ADMIN_API_PATHS, AdminUserListSchema } from "@semantic-defense/contracts";
 import { openDb, resolveDatabaseUrl, type Db } from "./db.js";
 import {
-  LOGIN_ERROR, LoginLimiter, getDummyHash, newSessionId, readCookie, sessionCookie,
+  DUTY_ROLES, LOGIN_ERROR, LoginLimiter, OWNER_OR_ADMIN_ROLES, getDummyHash, newSessionId, readCookie, sessionCookie,
   type Role,
 } from "./auth.js";
 import { createAuthPreHandler } from "./authz.js";
@@ -27,6 +27,7 @@ import { registerJudgmentsRoutes } from "./judgments-list.js";
 import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { registerCaseSourceRoutes } from "./case-source-route.js";
 import { registerCaseFactsRoutes } from "./case-facts-route.js";
+import { registerFlowSummaryRoute } from "./flow-summary.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
 import { badJsonError, installErrorHandler, pathOnly, safeErr, SERVER_ERROR_BODY, withSafeReqLog } from "./errors.js";
 import { type TickOpts } from "./judge.js";
@@ -174,9 +175,8 @@ function registerSessionRoutes(app: ControlApi, db: Db): void {
 
 function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
   const empty = async () => ({ items: [] });
-  const op: Role[] = ["operator"];
   const admin: Role[] = ["platform_admin"];
-  app.get("/api/constraints", { config: { roles: op } }, empty);
+  app.get("/api/constraints", { config: { roles: DUTY_ROLES } }, empty);
   app.get("/api/versions", { config: { roles: admin } }, empty);
   app.get(ADMIN_API_PATHS.adminUsers, { config: { roles: admin } }, async (req, reply) => {
     const found = await db.query<{ id: number; username: string; role: string }>(
@@ -192,20 +192,26 @@ function registerRoleRoutes(app: ControlApi, db: Db, now: Clock): void {
   app.get("/api/health", { config: { roles: admin } }, async () => ({ status: "ok", alerts: await alertHealthCounts(db, now()), judge: await judgeHealthCounts(db) }));
 }
 
+async function findVisibleApp(
+  db: Db, appId: string, user: { id: number; role: Role },
+): Promise<{ id: string } | undefined> {
+  if (user.role === "platform_admin") {
+    return (await db.query<{ id: string }>("SELECT id FROM apps WHERE id = $1", [appId])).rows[0];
+  }
+  return (await db.query<{ id: string }>(
+    "SELECT id FROM apps WHERE id = $1 AND owner_id = $2", [appId, user.id],
+  )).rows[0];
+}
+
 function registerOwnerRoutes(app: ControlApi, db: Db): void {
-  const ownApp = async (appId: string, userId: number) =>
-    (await db.query<{ id: string }>(
-      "SELECT id FROM apps WHERE id = $1 AND owner_id = $2", [appId, userId],
-    )).rows[0];
-  const owner: Role[] = ["app_owner"];
-  app.get<{ Params: { appId: string } }>("/api/apps/:appId", { config: { roles: owner } },
+  app.get<{ Params: { appId: string } }>("/api/apps/:appId", { config: { roles: OWNER_OR_ADMIN_ROLES } },
     async (req, reply) => {
-      const a = await ownApp(req.params.appId, req.user!.id);
+      const a = await findVisibleApp(db, req.params.appId, req.user!);
       return a ? { id: a.id } : reply.code(404).send({ error: "查無應用" });
     });
-  app.get<{ Params: { appId: string } }>("/api/apps/:appId/map", { config: { roles: owner } },
+  app.get<{ Params: { appId: string } }>("/api/apps/:appId/map", { config: { roles: OWNER_OR_ADMIN_ROLES } },
     async (req, reply) => {
-      const a = await ownApp(req.params.appId, req.user!.id);
+      const a = await findVisibleApp(db, req.params.appId, req.user!);
       return a ? { appId: a.id, items: [] } : reply.code(404).send({ error: "查無應用" });
     });
 }
@@ -416,6 +422,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerCaseAdviceRoutes(app, db);
     registerCaseSourceRoutes(app, db);
     registerCaseFactsRoutes(app, db);
+    registerFlowSummaryRoute(app, db);
     app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not Found" }));
     await readyOrListen(app, opts);
     return app;

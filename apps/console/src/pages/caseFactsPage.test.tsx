@@ -53,7 +53,15 @@ describe("JudgmentDetailPage 連線事實卡接線與權限守門", () => {
     expect(card.querySelectorAll("[title]").length).toBe(0);
   });
 
-  it.each(["app_owner", "platform_admin", null] as const)(
+  it("platform_admin 且合法 caseId：請求 /facts 並呈現連線事實", async () => {
+    setup("platform_admin");
+    const card = await screen.findByTestId("case-facts");
+    await waitFor(() => expect(card.getAttribute("data-state")).toBe("ok"));
+    expect(factsCalls().map(([u]) => u)).toEqual([FACTS_URL]);
+    expect(card.textContent).toContain("203.0.113.42");
+  });
+
+  it.each(["app_owner", null] as const)(
     "%s：不發 /facts 請求，維持既有 7 列「尚未接線」",
     async (role) => {
       setup(role);

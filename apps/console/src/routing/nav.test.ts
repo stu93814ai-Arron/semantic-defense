@@ -65,9 +65,9 @@ describe("matchNavItem／activeTabId", () => {
 
   it("越權或未知路徑不亮頁籤", () => {
     expect(activeTabId("/health", op)).toBeUndefined();
-    expect(activeTabId("/dashboard", admin)).toBeUndefined();
+    expect(activeTabId("/dashboard", admin)).toBe("dashboard");
     expect(activeTabId("/dashboard", owner)).toBeUndefined();
-    expect(activeTabId("/judgments", admin)).toBeUndefined();
+    expect(activeTabId("/judgments", admin)).toBe("judgments");
     expect(activeTabId("/login", op)).toBeUndefined();
     expect(matchNavItem("/no-such")).toBeUndefined();
   });
@@ -90,21 +90,34 @@ describe("依角色過濾可見項目（前端顯示，非授權）", () => {
     expect(tabHref("judgments", op)).toBe("/judgments");
   });
 
-  it("platform_admin 只見管理面，app_owner 只見應用", () => {
+  it("platform_admin 見全部頁面，app_owner 只見應用", () => {
     const adminPaths = visibleItemsFor(admin).map((i) => i.path);
     expect(adminPaths).toEqual([
+      "/dashboard",
+      "/blacklist/review",
+      "/blacklist",
       "/whitelist",
+      "/judgments",
+      "/judgments/history",
+      "/constraints",
       "/health",
       "/versions",
       "/audit",
       "/admin/users",
+      "/apps/new",
     ]);
-    expect(visibleTabsFor(admin).map((t) => t.id)).toEqual(["review", "health"]);
-    expect(visibleItemsFor(admin).some((i) => i.path === "/dashboard")).toBe(false);
+    expect(visibleTabsFor(admin).map((t) => t.id)).toEqual([
+      "dashboard",
+      "review",
+      "health",
+      "judgments",
+      "apps",
+    ]);
     expect(visibleItemsFor(owner).map((i) => i.path)).toEqual(["/apps/new"]);
     expect(visibleTabsFor(owner).map((t) => t.id)).toEqual(["apps"]);
     expect(visibleItemsFor(owner).some((i) => i.path === "/dashboard")).toBe(false);
     expect(tabHref("apps", owner)).toBe("/apps/new");
+    expect(tabHref("apps", admin)).toBe("/apps/new");
   });
 
   it("未登入不列出任何項目；側欄只含當前頁籤可見組", () => {
@@ -118,8 +131,12 @@ describe("依角色過濾可見項目（前端顯示，非授權）", () => {
     ]);
     expect(groups[0]?.items[0]?.label).toBe(titleFor("/blacklist/review"));
     const adminReview = visibleGroupsFor("review", admin);
-    expect(adminReview.map((g) => g.label)).toEqual(["存取例外"]);
-    expect(adminReview[0]?.items.map((i) => i.path)).toEqual(["/whitelist"]);
+    expect(adminReview.map((g) => g.label)).toEqual(["封鎖", "存取例外"]);
+    expect(adminReview[0]?.items.map((i) => i.path)).toEqual([
+      "/blacklist/review",
+      "/blacklist",
+    ]);
+    expect(adminReview[1]?.items.map((i) => i.path)).toEqual(["/whitelist"]);
   });
 
   it("可見項目皆通過 accessFor，越權路徑不會出現", () => {

@@ -273,6 +273,12 @@ label {
   font-size: 13px;
 }
 
+.app-header__logout {
+  background: transparent;
+  color: var(--color-on-wood);
+  border: 1px solid var(--color-on-wood);
+}
+
 [data-testid="theme-slot-topbar"] {
   display: none;
 }

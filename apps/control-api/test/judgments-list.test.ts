@@ -114,12 +114,11 @@ describe("GET /api/judgments", () => {
     expectNoLeak(r.body);
   });
 
-  it("platform_admin、app_owner 403；匿名 401", async () => {
+  it("app_owner 403；匿名 401；platform_admin 可讀", async () => {
     await boot();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await get(JUDGMENTS_PATHS.judgments, await ops.as(u, p))).statusCode, u).toBe(403);
-    }
+    expect((await get(JUDGMENTS_PATHS.judgments, await ops.as("owner1", "pass-owner-1"))).statusCode).toBe(403);
     expect((await get(JUDGMENTS_PATHS.judgments)).statusCode).toBe(401);
+    expect((await get(JUDGMENTS_PATHS.judgments, await ops.as("admin1", "pass-admin-1"))).statusCode).toBe(200);
   });
 });
 
@@ -143,12 +142,11 @@ describe("GET /api/judgments/history 案件", () => {
     expectNoLeak(r.body);
   });
 
-  it("history：platform_admin、app_owner 403；匿名 401", async () => {
+  it("history：app_owner 403；匿名 401；platform_admin 可讀", async () => {
     await boot();
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await get(JUDGMENTS_PATHS.judgmentsHistory, await ops.as(u, p))).statusCode, u).toBe(403);
-    }
+    expect((await get(JUDGMENTS_PATHS.judgmentsHistory, await ops.as("owner1", "pass-owner-1"))).statusCode).toBe(403);
     expect((await get(JUDGMENTS_PATHS.judgmentsHistory)).statusCode).toBe(401);
+    expect((await get(JUDGMENTS_PATHS.judgmentsHistory, await ops.as("admin1", "pass-admin-1"))).statusCode).toBe(200);
   });
 });
 
@@ -256,14 +254,13 @@ describe("GET /api/intent/status", () => {
     expect(denied.json()).not.toHaveProperty("model");
   });
 
-  it("FakeIntentModel 回報其 identity；非 operator 403／401", async () => {
+  it("FakeIntentModel 回報其 identity；app_owner 403、匿名 401、platform_admin 可讀", async () => {
     await boot({ intentModel: new FakeIntentModel() });
     const r = await opGet(JUDGMENTS_PATHS.intentStatus);
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toEqual({ enabled: true, model: { id: "fake-intent", version: "1", kind: "fake" } });
-    for (const [u, p] of [["admin1", "pass-admin-1"], ["owner1", "pass-owner-1"]] as const) {
-      expect((await get(JUDGMENTS_PATHS.intentStatus, await ops.as(u, p))).statusCode, u).toBe(403);
-    }
+    expect((await get(JUDGMENTS_PATHS.intentStatus, await ops.as("owner1", "pass-owner-1"))).statusCode).toBe(403);
+    expect((await get(JUDGMENTS_PATHS.intentStatus, await ops.as("admin1", "pass-admin-1"))).statusCode).toBe(200);
     expect((await get(JUDGMENTS_PATHS.intentStatus)).statusCode).toBe(401);
   });
 });

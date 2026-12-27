@@ -84,14 +84,20 @@ afterEach(() => {
 describe("JudgmentHistoryPage 角色守門", () => {
   it.each([
     ["未登入", null, "未登入"],
-    ["platform_admin", ADMIN, "權限不足"],
     ["app_owner", OWNER, "權限不足"],
-  ])("非 operator（%s）絕不呼叫 fetchJudgmentHistory", (_label, user, expectedText) => {
+  ])("非值勤角色（%s）絕不呼叫 fetchJudgmentHistory", (_label, user, expectedText) => {
     renderPage(user);
     expect(fetchJudgmentHistory).not.toHaveBeenCalled();
     const err = screen.getByTestId("history-auth-error");
     expect(err.getAttribute("role")).toBe("alert");
     expect(err.textContent).toContain(expectedText);
+  });
+
+  it("platform_admin 會載入判斷紀錄", async () => {
+    vi.mocked(fetchJudgmentHistory).mockResolvedValue({ kind: "ready", items: [] });
+    renderPage(ADMIN);
+    await waitFor(() => expect(fetchJudgmentHistory).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("history-auth-error")).toBeNull();
   });
 });
 
@@ -203,7 +209,7 @@ describe("JudgmentHistoryPage 空態、錯誤態與卸載防護", () => {
         <JudgmentHistoryPage />
       </MemoryRouter>,
     );
-    vi.mocked(useOptionalAuthUser).mockReturnValue(ADMIN);
+    vi.mocked(useOptionalAuthUser).mockReturnValue(OWNER);
     view.rerender(
       <MemoryRouter initialEntries={["/judgments/history"]}>
         <JudgmentHistoryPage />

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { ADMIN_API_PATHS as P, type BlocklistEntry } from "@semantic-defense/contracts";
 import type { Db, Queryable } from "./db.js";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import { writeAudit } from "./audit.js";
 import { AUTO_LIST_TTL_MS, loadAllowlist } from "./auto-blacklist.js";
 import { lockAllowlistShare } from "./auto-breaker.js";
@@ -16,7 +16,7 @@ import {
   ApproveBlocked, assertApprovableScope, assertUnderApproveCap, maybeEnqueueApproveVolume, recordApproveBlocked, type ApproveGuardConfig,
 } from "./approve-guard.js";
 
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MISSING = "查無待審案件";
 

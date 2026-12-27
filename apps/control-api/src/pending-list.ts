@@ -6,11 +6,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   ADMIN_API_PATHS, CaseAdviceSchema, PendingCandidateListSchema,
 } from "@semantic-defense/contracts";
-import type { Role } from "./auth.js";
+import { DUTY_ROLES, type Role } from "./auth.js";
 import type { Db } from "./db.js";
 import { pathOnly, SERVER_ERROR_BODY } from "./errors.js";
 
-const OPERATOR: Role[] = ["operator"];
+const OPERATOR: Role[] = DUTY_ROLES;
 export const iso = (ms: string | number): string => new Date(Number(ms)).toISOString();
 
 export type PendingRow = {
