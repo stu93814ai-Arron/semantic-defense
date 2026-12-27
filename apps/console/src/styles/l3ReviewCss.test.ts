@@ -9,7 +9,7 @@ const TRUNCATE =
 
 describe("L3 資安 #174 Low：待審表格儲存格不得截斷", () => {
   it("x5／L5：任何指向 .review-table 儲存格（td、tbody、tr、td 內元素）的規則都沒有截斷寫法；允許的例外只有時間片段與期間欄的 .nowrap、來源欄 .ip-nowrap、動作按鈕 .row-actions .btn（按鈕文字不換行）", () => {
-    const allowed = [".nowrap", ".review-table .ip-nowrap", ".review-table .row-actions .btn"];
+    const allowed = [".nowrap", ".review-table .ip-nowrap", ".review-table .row-actions .btn", ".review-table .confidence-cell"];
     const hits: string[] = [];
     for (const r of rules()) {
       for (const sel of r.selectors) {

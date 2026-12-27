@@ -94,22 +94,27 @@ export type ConfidenceItem = {
   model_score?: unknown;
 };
 
+/** 畫面分數統一到小數點後 2 位。 */
+export function formatScore(score: number): string {
+  return Number.isFinite(score) ? score.toFixed(2) : "—";
+}
+
 /** 待審與判斷紀錄共用之規則／模型雙分數儲存格（上下並列，不合併）。 */
 export function ConfidenceCell({ item }: { item: ConfidenceItem }) {
   const modelScore = validModelScore(item.model_score);
   if (modelScore === undefined) {
-    return <td className="mono">{item.confidence}</td>;
+    return <td className="mono confidence-cell">{formatScore(item.confidence)}</td>;
   }
   return (
-    <td data-testid={`confidence-${item.case_id}`}>
+    <td className="confidence-cell" data-testid={`confidence-${item.case_id}`}>
       <div className="confidence-stack">
         <div className="confidence-pair" data-testid={`rule-score-${item.case_id}`}>
           <span className="confidence-label">規則</span>
-          <span className="mono nowrap">{item.confidence}</span>
+          <span className="mono nowrap">{formatScore(item.confidence)}</span>
         </div>
         <div className="confidence-pair" data-testid={`model-score-${item.case_id}`}>
           <span className="confidence-label">模型</span>
-          <span className="mono nowrap">{modelScore}</span>
+          <span className="mono nowrap">{formatScore(modelScore)}</span>
         </div>
       </div>
     </td>

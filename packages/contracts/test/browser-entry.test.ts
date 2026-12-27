@@ -48,7 +48,7 @@ describe("contracts ./browser 入口（瀏覽器安全）", () => {
     "PendingCandidateSchema", "THRESHOLD_BOUNDS", "ThresholdsSchema", "assertAllowlistCidr", "assertIpOrCidr",
     "isHostPrefix", "parseCidr", "thresholdsViolation",
     "CHAT_AUDIT_ACTIONS", "ChatAuditRequestSchema", "ChatAuditResponseSchema",
-    "AdminUserListSchema", "AdminUserSchema",
+    "AdminUserListSchema", "AdminUserSchema", "AdminUserCreateSchema",
     "CASE_SOURCE_PATH", "CASE_SOURCE_MAX_ITEMS", "CaseSourceResponseSchema",
     "JUDGMENTS_PATHS", "JUDGMENT_OUTCOMES", "JudgmentItemSchema", "JudgmentListSchema",
     "JudgmentHistoryItemSchema", "JudgmentHistoryListSchema", "IntentStatusSchema",

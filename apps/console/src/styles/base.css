@@ -525,6 +525,11 @@ label {
   flex-shrink: 0;
 }
 
+/* 信心欄分數不換行；欄寬仍由 colgroup 的 64px 決定 */
+.review-table .confidence-cell {
+  white-space: nowrap;
+}
+
 /* 設計師 cfead66 審查：來源欄 IP 不換行 */
 .review-table .ip-nowrap {
   white-space: nowrap;

@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ADMIN_API_PATHS,
   AdminUserListSchema,
+  AdminUserSchema,
   type AdminUser,
+  type AdminUserCreate,
 } from "@semantic-defense/contracts/browser";
-import { apiGet } from "../api";
+import { apiGet, apiPost } from "../api";
 import { titleFor } from "../roles";
 
 const LOAD_ERROR = "無法載入人員資料";
 const FORMAT_ERROR = "回應格式不符契約";
+const CREATE_ERROR = "無法新建帳號";
 
 type UsersView =
   | { kind: "loading" }
@@ -86,6 +89,70 @@ function UsersBody(props: { view: UsersView; onRetry: () => void }) {
   return <UsersTable items={view.items} />;
 }
 
+function createErrorText(status: number, error: string | undefined): string {
+  if (status === 409) return error ?? "帳號已存在";
+  if (status === 400) return error ?? "請求格式錯誤";
+  if (status === 403) return "權限不足";
+  return CREATE_ERROR;
+}
+
+function CreateUserForm(props: { onCreated: () => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AdminUserCreate["role"] | "">("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!username.trim() || !password || !role) {
+      setError("請填帳號、密碼與角色");
+      return;
+    }
+    try {
+      const r = await apiPost<unknown>(ADMIN_API_PATHS.adminUsers, { username, password, role });
+      if (r.status !== 201 || !AdminUserSchema.safeParse(r.data).success) {
+        setError(createErrorText(r.status, r.error));
+        return;
+      }
+    } catch {
+      setError(CREATE_ERROR);
+      return;
+    }
+    setUsername("");
+    setPassword("");
+    setRole("");
+    setError(null);
+    props.onCreated();
+  }
+
+  return (
+    <form className="card form-narrow" noValidate data-testid="admin-user-create" onSubmit={(e) => void onSubmit(e)}>
+      <h2>新建帳號</h2>
+      <label>
+        帳號
+        <input data-testid="admin-user-username" value={username} onChange={(ev) => setUsername(ev.target.value)} autoComplete="off" />
+      </label>
+      <label>
+        密碼
+        <input data-testid="admin-user-password" type="password" value={password} onChange={(ev) => setPassword(ev.target.value)} autoComplete="new-password" />
+      </label>
+      <label>
+        角色
+        <select data-testid="admin-user-role" value={role} onChange={(ev) => setRole(ev.target.value as AdminUserCreate["role"] | "")}>
+          <option value="">請選擇角色</option>
+          <option value="operator">值班</option>
+          <option value="app_owner">應用負責人</option>
+          <option value="platform_admin">平台管理員</option>
+        </select>
+      </label>
+      <button className="btn btn-primary" type="submit" data-testid="admin-user-submit">
+        新建
+      </button>
+      {error ? <p data-testid="admin-user-create-error">{error}</p> : null}
+    </form>
+  );
+}
+
 export function AdminUsersPage() {
   const [tick, setTick] = useState(0);
   const [view, setView] = useState<UsersView>({ kind: "loading" });
@@ -105,10 +172,13 @@ export function AdminUsersPage() {
     };
   }, [tick]);
 
+  const canCreate = view.kind === "ready";
+
   return (
     <main>
       <p className="eyebrow">紀錄 / 人員</p>
       <h1>{titleFor("/admin/users")}</h1>
+      {canCreate ? <CreateUserForm onCreated={() => setTick((n) => n + 1)} /> : null}
       <UsersBody view={view} onRetry={() => setTick((n) => n + 1)} />
     </main>
   );

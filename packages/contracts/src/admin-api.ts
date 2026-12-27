@@ -164,3 +164,11 @@ export const AdminUserSchema = z.strictObject({
 export type AdminUser = z.infer<typeof AdminUserSchema>;
 export const AdminUserListSchema = z.strictObject({ items: z.array(AdminUserSchema) });
 export type AdminUserList = z.infer<typeof AdminUserListSchema>;
+
+/** 新建帳號（POST adminUsers）。密碼只在請求出現，回應不含密碼或雜湊。 */
+export const AdminUserCreateSchema = z.strictObject({
+  username: z.string().min(1),
+  password: z.string().min(1),
+  role: z.enum(["operator", "app_owner", "platform_admin"]),
+});
+export type AdminUserCreate = z.infer<typeof AdminUserCreateSchema>;

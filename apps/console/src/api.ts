@@ -40,6 +40,14 @@ function truncatedError(raw: string | undefined, fallback?: string): string | un
   return text === undefined ? undefined : truncateBackendMessage(text);
 }
 
+async function readOkJson<T>(res: Response): Promise<ApiGetResult<T>> {
+  try {
+    return { status: res.status, data: (await res.json()) as T };
+  } catch {
+    return { status: res.status, data: null };
+  }
+}
+
 export async function apiGet<T>(url: string): Promise<ApiGetResult<T>> {
   const res = await fetch(url, { credentials: "include" });
   if (res.status === 401) {
@@ -56,11 +64,24 @@ export async function apiGet<T>(url: string): Promise<ApiGetResult<T>> {
   if (!res.ok) {
     return { status: res.status, data: null, error: truncatedError(await readError(res)) };
   }
-  try {
-    return { status: res.status, data: (await res.json()) as T };
-  } catch {
-    return { status: res.status, data: null };
+  return readOkJson<T>(res);
+}
+
+export async function apiPost<T>(url: string, body: unknown): Promise<ApiGetResult<T>> {
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) {
+    onUnauthorized?.();
+    return { status: 401, data: null };
   }
+  if (!res.ok) {
+    return { status: res.status, data: null, error: truncatedError(await readError(res)) };
+  }
+  return readOkJson<T>(res);
 }
 
 export type FetchMeOptions = { quiet?: boolean };
