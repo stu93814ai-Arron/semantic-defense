@@ -145,7 +145,7 @@ function CreateUserForm(props: { onCreated: () => void }) {
           <option value="platform_admin">平台管理員</option>
         </select>
       </label>
-      <button className="btn btn-primary" type="submit" data-testid="admin-user-submit">
+      <button className="btn btn-primary" type="submit" data-testid="admin-user-submit" style={{ whiteSpace: "nowrap", width: "max-content" }}>
         新建
       </button>
       {error ? <p data-testid="admin-user-create-error">{error}</p> : null}
