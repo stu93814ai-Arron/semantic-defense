@@ -10,11 +10,11 @@ export {
   ADMIN_API_PATHS, THRESHOLD_BOUNDS, ThresholdsSchema, thresholdsViolation,
   AutoListSettingSchema, PendingCandidateSchema, PendingCandidateListSchema, BlocklistListSchema,
   AllowlistCreateSchema, AllowlistUpdateSchema, AllowlistListSchema,
-  AdminUserSchema, AdminUserListSchema,
+  AdminUserSchema, AdminUserListSchema, AdminUserCreateSchema,
 } from "./admin-api.js";
 export type {
   Thresholds, ThresholdsViolation, AutoListSetting, PendingCandidate, AllowlistCreate, AllowlistUpdate,
-  AdminUser, AdminUserList,
+  AdminUser, AdminUserList, AdminUserCreate,
 } from "./admin-api.js";
 export { BlocklistEntrySchema } from "./blocklist-entry.js";
 export type { BlocklistEntry } from "./blocklist-entry.js";

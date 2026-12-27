@@ -28,6 +28,7 @@ import { registerCaseAdviceRoutes } from "./case-advice-route.js";
 import { registerCaseSourceRoutes } from "./case-source-route.js";
 import { registerCaseFactsRoutes } from "./case-facts-route.js";
 import { registerFlowSummaryRoute } from "./flow-summary.js";
+import { registerAdminUserCreateRoute } from "./admin-users-create.js";
 import { hasUsernameCharset, normalizeUsername } from "./users.js";
 import { badJsonError, installErrorHandler, pathOnly, safeErr, SERVER_ERROR_BODY, withSafeReqLog } from "./errors.js";
 import { type TickOpts } from "./judge.js";
@@ -423,6 +424,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<ControlApi> 
     registerCaseSourceRoutes(app, db);
     registerCaseFactsRoutes(app, db);
     registerFlowSummaryRoute(app, db);
+    registerAdminUserCreateRoute(app, db, now);
     app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not Found" }));
     await readyOrListen(app, opts);
     return app;

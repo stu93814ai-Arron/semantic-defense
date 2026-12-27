@@ -101,6 +101,7 @@ describe("BlacklistReviewPage 待審列", () => {
     expect(row).toContain(formatShortId(CASE));
     expect(row).toContain("203.0.113.18");
     expect(row).toContain("0.87");
+    expect(screen.getByTestId("blacklist-pending-list").querySelector(".confidence-cell")?.textContent).toBe("0.87");
     expect(row).toContain("2026-11-16 14:51");
     expect(screen.getByTestId(`hits-${CASE}`).textContent).toMatch(/命中 3 次/);
     expect(screen.getAllByText("AI 尚未啟用").length).toBeGreaterThan(0);
@@ -114,6 +115,15 @@ describe("BlacklistReviewPage 待審列", () => {
     expect(screen.getByTestId(`approve-${CASE}`).textContent).toMatch(/核准/);
     expect(screen.getByTestId(`reject-${CASE}`).textContent).toMatch(/駁回/);
     expect(screen.getByText(/1 件待審/)).toBeTruthy();
+  });
+
+  it("未滿兩位的長小數分數顯示到小數點後 2 位，信心儲存格不換行", async () => {
+    listPending.mockResolvedValue({ ok: true, value: [item({ confidence: 0.766666667 })] });
+    await renderReview();
+    const cell = screen.getByTestId("blacklist-pending-list").querySelector(".confidence-cell");
+    expect(cell?.textContent).toBe("0.77");
+    expect(cell?.className).toMatch(/confidence-cell/);
+    expect(screen.getByTestId("blacklist-pending-list").textContent).not.toContain("6666");
   });
 });
 

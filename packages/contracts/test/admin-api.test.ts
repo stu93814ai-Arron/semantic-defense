@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ADMIN_API_PATHS, AdminUserListSchema, AdminUserSchema, AllowlistCreateSchema, AllowlistListSchema, AllowlistUpdateSchema,
+  ADMIN_API_PATHS, AdminUserCreateSchema, AdminUserListSchema, AdminUserSchema, AllowlistCreateSchema, AllowlistListSchema, AllowlistUpdateSchema,
   AutoListSettingSchema, BlocklistListSchema, DEFAULT_THRESHOLDS, PendingCandidateListSchema, PendingCandidateSchema,
   THRESHOLD_BOUNDS, ThresholdsSchema, ThresholdsShapeSchema, thresholdsViolation,
 } from "../src/admin-api.js";
@@ -252,6 +252,15 @@ describe("人員清單（GET /api/admin/users）", () => {
     expect(ok(AdminUserSchema, { ...user, password_hash: "h" })).toBe(false);
     expect(ok(AdminUserListSchema, { items: [{ ...user, password_hash: "h" }] })).toBe(false);
     expect(ok(AdminUserListSchema, { items: [user], password_hash: "h" })).toBe(false);
+  });
+
+  it("新建帳號只收 username、password、role，多餘欄位拒絕", () => {
+    const body = { username: "ops2", password: "secret-pass", role: "operator" as const };
+    expect(AdminUserCreateSchema.parse(body)).toEqual(body);
+    expect(ok(AdminUserCreateSchema, { ...body, password_hash: "h" })).toBe(false);
+    expect(ok(AdminUserCreateSchema, { username: "ops2", role: "operator" })).toBe(false);
+    expect(ok(AdminUserCreateSchema, { ...body, role: "admin" })).toBe(false);
+    expect(main.AdminUserCreateSchema).toBe(AdminUserCreateSchema);
   });
 
   it("壞 role 與非正整數 id 拒絕", () => {

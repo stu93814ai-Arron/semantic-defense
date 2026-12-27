@@ -6,6 +6,7 @@ import { fetchIntentStatus, INTENT_STATUS_ERROR } from "../judgments/intentStatu
 import type { AdminApiResult } from "../review/adminApi";
 import { reviewSource } from "../review/reviewSource";
 import type { ListedEntry, PendingCandidate } from "../review/types";
+import { formatTaipei } from "../review/judgmentCells";
 import { canUseDutyPages, titleFor, type Role } from "../roles";
 import { summarizeListed } from "./dashboardStats";
 import { DemoDataMarker } from "../review/DemoDataMarker";
@@ -85,10 +86,18 @@ function useOptionalRole(): Role | null {
   }
 }
 
-function flowSummaryText(summary: FlowSummary): string {
-  if (summary.received <= 0) return "尚未收到鏡像流量";
-  const when = summary.last_received_at ? `，最近一筆 ${summary.last_received_at}` : "";
-  return `已收到 ${summary.received} 筆鏡像流量${when}`;
+function FlowSummaryLine({ summary }: { summary: FlowSummary }) {
+  if (summary.received <= 0) return <>尚未收到鏡像流量</>;
+  return (
+    <>
+      已收到 {summary.received} 筆鏡像流量
+      {summary.last_received_at ? (
+        <>
+          ，最近一筆 <span className="nowrap">{formatTaipei(summary.last_received_at)}</span>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 function FlowWidget({ state }: { state: LoadState<FlowSummary> }) {
@@ -96,7 +105,9 @@ function FlowWidget({ state }: { state: LoadState<FlowSummary> }) {
     <section className="card" data-testid="dashboard-flows">
       <h2>鏡像流量</h2>
       {bodyOf(state, (summary) => (
-        <p data-testid="dashboard-flows-text">{flowSummaryText(summary)}</p>
+        <p data-testid="dashboard-flows-text">
+          <FlowSummaryLine summary={summary} />
+        </p>
       ))}
     </section>
   );

@@ -28,6 +28,7 @@ function renderLogin(opts: { state?: { expired?: boolean }; outcome?: LoginOutco
         <Route path="/judgments" element={<div data-testid="landed">/judgments</div>} />
         <Route path="/apps/new" element={<div data-testid="landed">/apps/new</div>} />
         <Route path="/admin/users" element={<div data-testid="landed">/admin/users</div>} />
+        <Route path="/dashboard" element={<div data-testid="landed">/dashboard</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -59,6 +60,16 @@ describe("LoginPage 既有流程與欄位", () => {
     submit("operator1", "pass-operator-1");
     expect(login).toHaveBeenCalledWith("operator1", "pass-operator-1");
     expect(screen.getByTestId("landed").textContent).toBe("/judgments");
+  });
+
+  it("平台管理員登入後進入儀表板；應用負責人仍進入應用接入", () => {
+    renderLogin({ outcome: { ok: true, role: "platform_admin" } });
+    submit("admin1", "pass-admin-1");
+    expect(screen.getByTestId("landed").textContent).toBe("/dashboard");
+    cleanup();
+    renderLogin({ outcome: { ok: true, role: "app_owner" } });
+    submit("owner1", "pass-owner-1");
+    expect(screen.getByTestId("landed").textContent).toBe("/apps/new");
   });
 
   it("401 顯示既有錯誤訊息；不出現後端堆疊", () => {

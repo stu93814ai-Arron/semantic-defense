@@ -5,11 +5,12 @@ import { ADMIN_API_PATHS } from "@semantic-defense/contracts/browser";
 import { titleFor } from "../roles";
 import { AdminUsersPage } from "./AdminUsersPage";
 
-vi.mock("../api", () => ({ apiGet: vi.fn() }));
+vi.mock("../api", () => ({ apiGet: vi.fn(), apiPost: vi.fn() }));
 
-import { apiGet } from "../api";
+import { apiGet, apiPost } from "../api";
 
 const mockedGet = vi.mocked(apiGet);
+const mockedPost = vi.mocked(apiPost);
 
 const USERS = {
   items: [
@@ -144,6 +145,54 @@ describe("AdminUsersPage 權限與 fail-closed", () => {
     expect(await screen.findByRole("button", { name: "重試" })).toBeTruthy();
     expect(screen.queryByTestId("admin-users-list")).toBeNull();
     expect(document.body.textContent).not.toMatch(/password_hash/);
+  });
+});
+
+describe("AdminUsersPage 新建帳號", () => {
+  it("清單載入後顯示帳號、密碼與角色欄，角色含值班、應用負責人、平台管理員", async () => {
+    ok(USERS);
+    render(<AdminUsersPage />);
+    const form = await screen.findByTestId("admin-user-create");
+    expect(form.querySelector("[data-testid=admin-user-password]")?.getAttribute("type")).toBe("password");
+    expect([...form.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+      "請選擇角色", "值班", "應用負責人", "平台管理員",
+    ]);
+  });
+
+  it("送出後 POST 帳號、密碼與角色，成功則重載清單且畫面不含密碼", async () => {
+    ok(USERS);
+    mockedPost.mockResolvedValue({
+      status: 201,
+      data: { id: 9, username: "ops2", role: "operator" },
+    } as Awaited<ReturnType<typeof apiPost>>);
+    render(<AdminUsersPage />);
+    await screen.findByTestId("admin-users-list");
+    fireEvent.change(screen.getByTestId("admin-user-username"), { target: { value: "ops2" } });
+    fireEvent.change(screen.getByTestId("admin-user-password"), { target: { value: "secret-pass" } });
+    fireEvent.change(screen.getByTestId("admin-user-role"), { target: { value: "operator" } });
+    mockedGet.mockResolvedValue({
+      status: 200,
+      data: { items: [...USERS.items, { id: 9, username: "ops2", role: "operator" }] },
+    } as Awaited<ReturnType<typeof apiGet>>);
+    fireEvent.click(screen.getByTestId("admin-user-submit"));
+    await screen.findByText("ops2");
+    expect(mockedPost).toHaveBeenCalledWith(ADMIN_API_PATHS.adminUsers, {
+      username: "ops2", password: "secret-pass", role: "operator",
+    });
+    expect(document.body.textContent).not.toContain("secret-pass");
+  });
+
+  it("重複帳號顯示後端錯誤，不把密碼留在錯誤訊息", async () => {
+    ok(USERS);
+    mockedPost.mockResolvedValue({ status: 409, data: null, error: "帳號已存在" });
+    render(<AdminUsersPage />);
+    await screen.findByTestId("admin-user-create");
+    fireEvent.change(screen.getByTestId("admin-user-username"), { target: { value: "operator1" } });
+    fireEvent.change(screen.getByTestId("admin-user-password"), { target: { value: "secret-pass" } });
+    fireEvent.change(screen.getByTestId("admin-user-role"), { target: { value: "operator" } });
+    fireEvent.click(screen.getByTestId("admin-user-submit"));
+    expect(await screen.findByTestId("admin-user-create-error")).toHaveProperty("textContent", "帳號已存在");
+    expect(screen.getByTestId("admin-user-create-error").textContent).not.toContain("secret-pass");
   });
 });
 

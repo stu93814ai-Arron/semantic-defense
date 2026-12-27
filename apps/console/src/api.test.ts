@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiGet,
+  apiPost,
   fetchMe,
   loginRequestSync,
   logoutRequest,
@@ -34,6 +35,19 @@ describe("apiGet / fetchMe / logout", () => {
     });
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(404, { error: "x" }));
     await expect(apiGet("/api/x")).resolves.toEqual({ status: 404, data: null, error: "x" });
+  });
+
+  it("apiPost 送 JSON 並回傳 201 本文；409 帶 error", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(201, { id: 9, username: "ops2", role: "operator" }));
+    await expect(apiPost("/api/admin/users", { username: "ops2", password: "x", role: "operator" })).resolves.toEqual({
+      status: 201,
+      data: { id: 9, username: "ops2", role: "operator" },
+    });
+    expect(vi.mocked(fetch).mock.calls[0]?.[1]).toMatchObject({ method: "POST", credentials: "include" });
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(409, { error: "帳號已存在" }));
+    await expect(apiPost("/api/admin/users", { username: "ops2" })).resolves.toEqual({
+      status: 409, data: null, error: "帳號已存在",
+    });
   });
 
   it("apiGet 401 觸發 unauthorized handler", async () => {

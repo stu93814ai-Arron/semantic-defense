@@ -19,6 +19,8 @@ vi.mock("../api", () => ({
   apiGet: vi.fn(async () => ({ status: 200, data: { received: 0, last_received_at: null } })),
 }));
 
+import { apiGet } from "../api";
+
 vi.mock("../review/reviewSource", () => ({
   reviewSource: {
     isDemo: () => false,
@@ -50,6 +52,10 @@ function renderDashAs(user: SessionUser | null) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.mocked(apiGet).mockResolvedValue({
+    status: 200,
+    data: { received: 0, last_received_at: null },
+  });
 });
 
 describe("DashboardPage dashboard-ai 角色守門", () => {
@@ -170,5 +176,24 @@ describe("DashboardPage dashboard-ai 載入、錯誤與卸載防護", () => {
     await Promise.resolve();
     expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+});
+
+describe("DashboardPage 鏡像流量時間", () => {
+  it("最近一筆改顯示台北時間 YYYY-MM-DD HH:mm，並保留已收到筆數", async () => {
+    vi.mocked(fetchIntentStatus).mockResolvedValue({
+      status: "ok",
+      value: makeDisabledIntentStatus(),
+    });
+    vi.mocked(apiGet).mockResolvedValue({
+      status: 200,
+      data: { received: 44, last_received_at: "2026-12-27T07:16:41.130Z" },
+    });
+    renderDashAs(OPERATOR);
+    expect(await screen.findByTestId("dashboard-flows-text")).toHaveProperty(
+      "textContent",
+      "已收到 44 筆鏡像流量，最近一筆 2026-12-27 15:16",
+    );
+    expect(screen.getByTestId("dashboard-flows-text").textContent).not.toContain("T07:16:41");
   });
 });

@@ -6,7 +6,7 @@ import type { Role } from "../roles";
 function homeFor(role: Role): string {
   if (role === "operator") return "/judgments";
   if (role === "app_owner") return "/apps/new";
-  return "/admin/users";
+  return "/dashboard";
 }
 
 function isExpiredState(state: unknown): boolean {

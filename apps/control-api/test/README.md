@@ -87,6 +87,7 @@ await app.close();
 | POST | `/api/session/logout` | 已登入 |
 | GET | `/api/session/me` | 已登入 |
 | GET | `/api/admin/users` | `platform_admin` |
+| POST | `/api/admin/users` | `platform_admin`；body `{ username, password, role }` |
 | GET | `/api/apps/:appId` | 該應用之 `app_owner` |
 | GET | `/api/apps/:appId/map` | 該應用之 `app_owner` |
 | GET | `/api/judgments` | `operator` |
